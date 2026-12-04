@@ -49,7 +49,8 @@ async function fetchAll(t: Table, ownerId: string, since?: string, cols = '*'): 
   for (let from = 0; ; from += 1000) {
     let q = db().from(t).select(cols).eq(ownerCol(t), ownerId);
     if (since) q = q.gte('updated_at', since);
-    const { data, error } = await q.order('id').range(from, from + 999);
+    // profiles는 id 열이 없고 user_id가 기본 키다
+    const { data, error } = await q.order(t === 'profiles' ? 'user_id' : 'id').range(from, from + 999);
     if (error) throw error;
     all.push(...(data as unknown as Record<string, unknown>[]));
     if (data.length < 1000) break;

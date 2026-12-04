@@ -42,13 +42,12 @@ function useScrollTop() {
 
 /** 불러오는 중 · 오류 · 본문 */
 function Loaded({ children }: { children: ReactNode }) {
-  const { ready, loadError, reload } = useStore();
+  const { ready, loadError } = useStore();
   if (loadError)
     return (
       <div className="center">
-        <p className="err">불러오기 실패: {loadError}</p>
-        <button className="btn" onClick={() => location.reload()}>다시 시도</button>
-        <button className="btn ghost" onClick={() => reload().catch(() => {})}>재시도 (화면 유지)</button>
+        <p className="err" style={{ textAlign: 'center' }}>기록을 불러오지 못했습니다.<br /><span style={{ fontSize: 13 }}>{loadError}</span></p>
+        <button className="btn primary" onClick={() => location.reload()}>다시 시도</button>
       </div>
     );
   if (!ready) return <div className="center muted">불러오는 중…</div>;
