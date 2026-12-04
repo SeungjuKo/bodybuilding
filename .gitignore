@@ -4,3 +4,4 @@ dist
 .env.local
 .claude
 .DS_Store
+*.tsbuildinfo
