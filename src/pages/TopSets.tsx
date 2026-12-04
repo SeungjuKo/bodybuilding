@@ -1,0 +1,207 @@
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { LineChart } from '../components/LineChart';
+import { PageHead, Sheet } from '../components/ui';
+import { useStore } from '../data/store';
+import { distinctLoads, progressByReps, progressByWeight } from '../domain/calc';
+import { isDateKey, shortDate } from '../domain/dates';
+import { TOPSET_GROUPS } from '../domain/muscles';
+import type { Exercise, LoadBasis, TopSet } from '../domain/types';
+
+const basisLabel = (b: LoadBasis) => (b === 'per_side' ? '한쪽당 중량' : '총중량');
+const exTitle = (e: Exercise) => [e.name, e.equipmentVariant, e.subpart].filter(Boolean).join(' · ');
+
+export function TopSets() {
+  const { snap, patch } = useStore();
+  const [params, setParams] = useSearchParams();
+  const group = params.get('g') ?? TOPSET_GROUPS[0].code;
+  const exId = params.get('ex');
+  const [addEx, setAddEx] = useState(false);
+  const [setForm, setSetForm] = useState<TopSet | 'new' | null>(null);
+  const [mode, setMode] = useState<'weight' | 'reps'>('weight');
+  const [load, setLoad] = useState<number | null>(null);
+
+  const exercises = snap.exercises.filter((e) => e.muscleGroup === group && !e.archived);
+  const ex = snap.exercises.find((e) => e.id === exId && e.muscleGroup === group) ?? null;
+  const sets = useMemo(() => snap.topSets.filter((s) => s.exerciseId === ex?.id), [snap.topSets, ex]);
+  const loads = distinctLoads(sets);
+  const activeLoad = load != null && loads.includes(load) ? load : loads[0] ?? null;
+  const points = mode === 'weight' ? progressByWeight(sets) : activeLoad != null ? progressByReps(sets, activeLoad) : [];
+  const table = [...sets].sort((a, b) => (a.localDate === b.localDate ? b.loadKg - a.loadKg : a.localDate < b.localDate ? 1 : -1));
+
+  const select = (g: string, e?: string) => setParams(e ? { g, ex: e } : { g }, { replace: true });
+
+  return (
+    <>
+      <PageHead title="탑세트 기록장" />
+      <div className="tabs" role="tablist">
+        {TOPSET_GROUPS.map((g) => (
+          <button key={g.code} role="tab" aria-selected={g.code === group} className={`tab ${g.code === group ? 'active' : ''}`} onClick={() => select(g.code)}>
+            {g.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="tabs">
+        {exercises.map((e) => (
+          <button key={e.id} className={`tab ${e.id === ex?.id ? 'active' : ''}`} onClick={() => select(group, e.id)}>{exTitle(e)}</button>
+        ))}
+        <button className="tab" onClick={() => setAddEx(true)}>+ 종목 추가</button>
+      </div>
+
+      {!ex ? (
+        <div className="card empty">{exercises.length ? '운동 종류를 선택하세요.' : '이 부위에 등록된 종목이 없습니다. 종목을 추가하세요.'}</div>
+      ) : (
+        <>
+          <section className="card">
+            <div className="card-title">
+              <span>{exTitle(ex)} <span className="badge gray">{basisLabel(ex.loadBasis)}</span></span>
+              <button className="btn small primary" onClick={() => setSetForm('new')}>기록 추가</button>
+            </div>
+            {sets.length === 0 ? (
+              <div className="empty">
+                <p>아직 기록이 없습니다.</p>
+                <button className="btn primary" onClick={() => setSetForm('new')}>첫 기록 추가</button>
+              </div>
+            ) : (
+              <>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8, alignItems: 'center' }}>
+                  <div className="seg">
+                    <button className={mode === 'weight' ? 'on' : ''} onClick={() => setMode('weight')}>중량</button>
+                    <button className={mode === 'reps' ? 'on' : ''} onClick={() => setMode('reps')}>동일 중량 횟수</button>
+                  </div>
+                  {mode === 'reps' && (
+                    <select className="btn small" aria-label="중량 선택" value={activeLoad ?? ''} onChange={(e) => setLoad(Number(e.target.value))}>
+                      {loads.map((l) => <option key={l} value={l}>{l}kg</option>)}
+                    </select>
+                  )}
+                </div>
+                <LineChart
+                  key={`${mode}-${activeLoad}`}
+                  points={points}
+                  yKey={mode === 'weight' ? 'loadKg' : 'reps'}
+                  yLabel={mode === 'weight' ? `${basisLabel(ex.loadBasis)} (kg)` : `${activeLoad}kg 성공 횟수 (회)`}
+                  renderDetail={(p) => (
+                    <>
+                      <b className="num">{shortDate(p.date)}</b> · <span className="num">{p.loadKg}kg × {p.reps}회</span>
+                      {p.set.loadNote && <> · {p.set.loadNote}</>}
+                      {p.set.memo && <div className="muted">{p.set.memo}</div>}
+                    </>
+                  )}
+                />
+              </>
+            )}
+          </section>
+
+          {sets.length > 0 && (
+            <div className="table-wrap">
+              <table style={{ minWidth: 360 }}>
+                <thead><tr><th>날짜</th><th>중량 kg</th><th>횟수</th><th>표기·메모</th></tr></thead>
+                <tbody>
+                  {table.map((s) => (
+                    <tr key={s.id} className="clickable" onClick={() => setSetForm(s)}>
+                      <td className="num">{shortDate(s.localDate)}</td>
+                      <td className="num">{s.loadKg}</td>
+                      <td className="num">{s.reps}</td>
+                      <td style={{ whiteSpace: 'normal', textAlign: 'left', maxWidth: 160 }}>{[s.loadNote, s.memo].filter(Boolean).join(' · ') || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <button className="btn ghost small" onClick={() => {
+            if (confirm(`‘${exTitle(ex)}’ 종목을 보관할까요? 기록은 유지됩니다.`)) patch('exercises', ex, { archived: true }).then(() => select(group), () => {});
+          }}>종목 보관</button>
+        </>
+      )}
+
+      {addEx && <ExerciseForm group={group} onClose={() => setAddEx(false)} onSaved={(id) => { setAddEx(false); select(group, id); }} />}
+      {setForm && ex && <TopSetForm ex={ex} initial={setForm === 'new' ? null : setForm} onClose={() => setSetForm(null)} />}
+    </>
+  );
+}
+
+function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () => void; onSaved: (id: string) => void }) {
+  const { saveExercise } = useStore();
+  const [f, setF] = useState({ name: '', subpart: '', equipmentVariant: '', loadBasis: 'total' as LoadBasis });
+  const [err, setErr] = useState<string | null>(null);
+  async function save() {
+    if (!f.name.trim()) return setErr('운동 이름을 입력하세요');
+    const ex: Exercise = {
+      id: crypto.randomUUID(),
+      name: f.name.trim(),
+      muscleGroup: group,
+      subpart: f.subpart.trim() || null,
+      equipmentVariant: f.equipmentVariant.trim() || null,
+      loadBasis: f.loadBasis,
+      archived: false,
+    };
+    await saveExercise(ex).then(() => onSaved(ex.id), () => {});
+  }
+  return (
+    <Sheet title="종목 추가" onClose={onClose}>
+      <div style={{ display: 'grid', gap: 10 }}>
+        <label className="field"><span>운동 종류 *</span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="예: 레그 프레스" autoFocus /></label>
+        <label className="field"><span>기구·변형 (다른 머신, 밴드 유무 등)</span><input value={f.equipmentVariant} onChange={(e) => setF({ ...f, equipmentVariant: e.target.value })} placeholder="예: A사 머신" /></label>
+        <label className="field"><span>세부 부위</span><input value={f.subpart} onChange={(e) => setF({ ...f, subpart: e.target.value })} /></label>
+        <label className="field"><span>중량 기준 *</span>
+          <select value={f.loadBasis} onChange={(e) => setF({ ...f, loadBasis: e.target.value as LoadBasis })}>
+            <option value="total">총중량</option>
+            <option value="per_side">한쪽당 중량</option>
+          </select>
+        </label>
+        <p className="muted" style={{ fontSize: 13, margin: 0 }}>기구나 중량 기준이 다르면 별도 종목으로 등록해야 그래프에서 섞이지 않습니다.</p>
+        {err && <span className="err">{err}</span>}
+        <button className="btn primary block" onClick={save}>종목 저장</button>
+      </div>
+    </Sheet>
+  );
+}
+
+function TopSetForm({ ex, initial, onClose }: { ex: Exercise; initial: TopSet | null; onClose: () => void }) {
+  const { today, saveTopSet, deleteTopSet } = useStore();
+  const [f, setF] = useState({
+    id: initial?.id ?? crypto.randomUUID(),
+    localDate: initial?.localDate ?? today,
+    loadKg: initial ? String(initial.loadKg) : '',
+    reps: initial ? String(initial.reps) : '',
+    loadNote: initial?.loadNote ?? '',
+    memo: initial?.memo ?? '',
+  });
+  const [err, setErr] = useState<string | null>(null);
+  async function save() {
+    const kg = Number(f.loadKg.replace(',', '.')), reps = Number(f.reps);
+    if (!isDateKey(f.localDate)) return setErr('날짜를 확인하세요');
+    if (f.loadKg.trim() === '' || !Number.isFinite(kg) || kg < 0) return setErr('중량은 0 이상의 숫자');
+    if (!Number.isInteger(reps) || reps <= 0) return setErr('성공 횟수는 1 이상의 정수');
+    setErr(null);
+    const set: TopSet = {
+      id: f.id, exerciseId: ex.id, localDate: f.localDate, loadKg: kg, reps,
+      loadNote: f.loadNote.trim() || null, memo: f.memo.trim() || null, version: initial?.version ?? 1,
+    };
+    await saveTopSet(set, !initial).then(onClose, () => {});
+  }
+  return (
+    <Sheet title={`${initial ? '기록 수정' : '기록 추가'} · ${exTitle(ex)}`} onClose={onClose}>
+      <div style={{ display: 'grid', gap: 10 }}>
+        <label className="field"><span>날짜</span><input type="date" value={f.localDate} onChange={(e) => setF({ ...f, localDate: e.target.value })} /></label>
+        <div className="food-form row2" style={{ padding: 0, background: 'none' }}>
+          <label className="field"><span>중량 · {basisLabel(ex.loadBasis)}</span>
+            <span className="input-unit"><input inputMode="decimal" className="num" value={f.loadKg} onChange={(e) => setF({ ...f, loadKg: e.target.value })} autoFocus /><em>kg</em></span>
+          </label>
+          <label className="field"><span>성공 횟수</span>
+            <span className="input-unit"><input inputMode="numeric" className="num" value={f.reps} onChange={(e) => setF({ ...f, reps: e.target.value })} /><em>회</em></span>
+          </label>
+        </div>
+        <label className="field"><span>중량 표기 (선택)</span><input value={f.loadNote} onChange={(e) => setF({ ...f, loadNote: e.target.value })} placeholder="예: 40kg × 양쪽" /></label>
+        <label className="field"><span>메모 (선택)</span><input value={f.memo} onChange={(e) => setF({ ...f, memo: e.target.value })} /></label>
+        {err && <span className="err">{err}</span>}
+        <div className="form-actions" style={{ justifyContent: initial ? 'space-between' : 'flex-end' }}>
+          {initial && <button className="btn danger ghost" onClick={() => deleteTopSet(initial).then(onClose, () => {})}>삭제</button>}
+          <button className="btn primary" onClick={save}>저장</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
