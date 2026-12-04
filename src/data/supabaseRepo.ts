@@ -1,82 +1,152 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { emptySnapshot, type Snapshot } from '../domain/types';
-import { ConflictError, TABLE_KEY, type Repo, type Row, type Table } from './repo';
+import { emptySnapshot, type Profile } from '../domain/types';
+import { ConflictError, TABLE_KEY, TABLES, type Changes, type Cursors, type Repo, type Row, type Table } from './repo';
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const url = import.meta.env.VITE_SUPABASE_URL;
+const anon = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 export const supabase: SupabaseClient | null = url && anon ? createClient(url, anon) : null;
 
 const toSnake = (k: string) => k.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase());
 const toCamel = (k: string) => k.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
 
-function out(obj: Record<string, unknown>) {
+/** 서버가 채우는 열은 보내지 않는다 */
+const SERVER_COLS = new Set(['user_id', 'updated_at', 'author_id', 'author_name']);
+function out(table: Table, obj: Record<string, unknown>) {
   const o: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(obj)) o[toSnake(k)] = v;
+  for (const [k, v] of Object.entries(obj)) {
+    const sk = toSnake(k);
+    if (SERVER_COLS.has(sk) && !(table === 'foods' && sk === 'updated_at')) continue;
+    o[sk] = v;
+  }
   return o;
 }
 const NUMERIC = new Set(['measuredKg', 'legacyKcal', 'legacyProteinG', 'kcal', 'proteinG', 'loadKg', 'targetKg', 'cardioKcal']);
-function inn(obj: Record<string, unknown>): Row {
+export function inn(obj: Record<string, unknown>, keepUser = false): Row {
   const o: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) {
-    if (k === 'user_id') continue;
+    if (k === 'user_id' && !keepUser) continue;
     const ck = toCamel(k);
     o[ck] = NUMERIC.has(ck) && v != null ? Number(v) : v;
   }
   return o as Row;
 }
 
-function db(): SupabaseClient {
+export function db(): SupabaseClient {
   if (!supabase) throw new Error('Supabase가 설정되지 않았습니다.');
   return supabase;
 }
 
-/** Supabase Auth + PostgreSQL 저장소. 소유권은 RLS로 강제된다 (supabase/schema.sql). */
-export const supabaseRepo: Repo = {
-  mode: 'supabase',
-  async loadAll() {
-    const snap = emptySnapshot();
-    await Promise.all(
-      (Object.keys(TABLE_KEY) as Table[]).map(async (t) => {
-        const all: Row[] = [];
-        for (let from = 0; ; from += 1000) {
-          const { data, error } = await db().from(t).select('*').range(from, from + 999);
-          if (error) throw error;
-          all.push(...data.map(inn));
-          if (data.length < 1000) break;
-        }
-        (snap[TABLE_KEY[t]] as unknown as Row[]) = all;
-      }),
-    );
-    return snap;
-  },
-  async insert(table, row) {
-    const onConflict = table === 'daily_muscles' ? 'daily_id,muscle_code' : 'id';
-    const { error } = await db().from(table).upsert(out(row), { onConflict, ignoreDuplicates: true });
+/** 이 테이블에서 "누구의 기록인지" 나타내는 열 */
+const ownerCol = (t: Table) => (t === 'comments' ? 'owner_id' : 'user_id');
+/** 행이 지워질 수 있는 테이블 (변경분 동기화 때 id 목록으로 삭제를 감지) */
+const DELETABLE: Table[] = ['goals', 'foods', 'daily_muscles', 'exercises', 'top_sets', 'favorite_foods', 'comments'];
+/** 다른 트랜잭션이 늦게 커밋해도 놓치지 않도록 커서를 조금 앞당긴다 */
+const CURSOR_MARGIN_MS = 2 * 60_000;
+
+async function fetchAll(t: Table, ownerId: string, since?: string, cols = '*'): Promise<Record<string, unknown>[]> {
+  const all: Record<string, unknown>[] = [];
+  for (let from = 0; ; from += 1000) {
+    let q = db().from(t).select(cols).eq(ownerCol(t), ownerId);
+    if (since) q = q.gte('updated_at', since);
+    const { data, error } = await q.order('id').range(from, from + 999);
     if (error) throw error;
-  },
-  async update(table, id, changes, version) {
-    let q = db()
-      .from(table)
-      .update(out({ ...changes, ...(version != null ? { version: version + 1 } : {}) }))
-      .eq('id', id);
-    if (version != null) q = q.eq('version', version);
-    const { data, error } = await q.select();
-    if (error) throw error;
-    if (!data || data.length === 0) {
-      const latest = await db().from(table).select('*').eq('id', id).maybeSingle();
-      throw new ConflictError(latest.data ? inn(latest.data) : null);
-    }
-    return inn(data[0]);
-  },
-  async remove(table, id) {
-    const { error } = await db().from(table).delete().eq('id', id);
-    if (error) throw error;
-  },
-  async ensureDays(from, to) {
-    const { error } = from
-      ? await db().rpc('ensure_days', { p_from: from, p_to: to ?? from })
-      : await db().rpc('ensure_daily_window');
-    if (error) throw error;
-  },
-};
+    all.push(...(data as unknown as Record<string, unknown>[]));
+    if (data.length < 1000) break;
+  }
+  return all;
+}
+
+function maxUpdated(rows: Record<string, unknown>[], prev?: string) {
+  let m = prev;
+  for (const r of rows) {
+    const u = r.updated_at as string | undefined;
+    if (u && (!m || u > m)) m = u;
+  }
+  return m;
+}
+const back = (iso: string) => new Date(new Date(iso).getTime() - CURSOR_MARGIN_MS).toISOString();
+
+/**
+ * Supabase Auth + PostgreSQL 저장소. 소유권은 RLS로 강제된다.
+ * 공유받은 기록도 RLS상 읽을 수 있으므로 항상 ownerId로 걸러서 읽는다.
+ */
+export function makeSupabaseRepo(ownerId: string, tables: Table[] = TABLES): Repo {
+  return {
+    mode: 'supabase',
+    async loadAll() {
+      const snap = emptySnapshot();
+      const cursors: Cursors = {};
+      await Promise.all(
+        tables.map(async (t) => {
+          const rows = await fetchAll(t, ownerId);
+          cursors[t] = maxUpdated(rows);
+          (snap[TABLE_KEY[t]] as unknown as Row[]) = rows.map((r) => inn(r, t === 'profiles'));
+        }),
+      );
+      return { snap, cursors };
+    },
+    async refresh(cursors) {
+      const changes: Changes = { rows: {}, ids: {} };
+      const next: Cursors = { ...cursors };
+      await Promise.all(
+        tables.map(async (t) => {
+          const rows = await fetchAll(t, ownerId, cursors[t] ? back(cursors[t]!) : undefined);
+          next[t] = maxUpdated(rows, cursors[t]);
+          changes.rows[t] = rows.map((r) => inn(r, t === 'profiles'));
+          if (DELETABLE.includes(t)) changes.ids[t] = (await fetchAll(t, ownerId, undefined, 'id')).map((r) => String(r.id));
+        }),
+      );
+      return { changes, cursors: next };
+    },
+    async insert(table, row) {
+      const onConflict = table === 'daily_muscles' ? 'daily_id,muscle_code' : 'id';
+      const { error } = await db().from(table).upsert(out(table, row), { onConflict, ignoreDuplicates: true });
+      if (error) throw error;
+    },
+    async update(table, id, changes, version) {
+      let q = db()
+        .from(table)
+        .update(out(table, { ...changes, ...(version != null ? { version: version + 1 } : {}) }))
+        .eq('id', id);
+      if (version != null) q = q.eq('version', version);
+      const { data, error } = await q.select();
+      if (error) throw error;
+      if (!data || data.length === 0) {
+        const latest = await db().from(table).select('*').eq('id', id).maybeSingle();
+        throw new ConflictError(latest.data ? inn(latest.data) : null);
+      }
+      return inn(data[0]);
+    },
+    async remove(table, id) {
+      const { error } = await db().from(table).delete().eq('id', id);
+      if (error) throw error;
+    },
+    async ensureDays(from, to) {
+      const { data, error } = from
+        ? await db().rpc('ensure_days', { p_from: from, p_to: to ?? from })
+        : await db().rpc('ensure_daily_window');
+      if (error) throw error;
+      return Number(data ?? 0);
+    },
+    async saveProfile(p: Profile) {
+      const { data, error } = await db()
+        .from('profiles')
+        .upsert(
+          {
+            user_id: ownerId,
+            display_name: p.displayName,
+            time_zone: p.timeZone,
+            privacy_accepted_at: p.privacyAcceptedAt,
+            reminder_weight_hour: p.reminderWeightHour,
+            reminder_food_hour: p.reminderFoodHour,
+          },
+          { onConflict: 'user_id' },
+        )
+        .select()
+        .single();
+      if (error) throw error;
+      return inn(data, true) as unknown as Profile;
+    },
+  };
+}

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useStore } from '../data/store';
-import { recoveryFor, type Recovery } from '../domain/calc';
+import { musclesByDaily, recoveryFor, type Recovery } from '../domain/calc';
 import { MUSCLES, STAT_GROUPS } from '../domain/muscles';
 import type { DailyLog } from '../domain/types';
 import { Sheet } from './ui';
@@ -13,6 +13,7 @@ export function RecoveryBadge({ r }: { r: Recovery }) {
 
 export function MusclePicker({ daily, selected, onClose }: { daily: DailyLog; selected: string[]; onClose: () => void }) {
   const { snap, today, addMuscle, removeMuscle } = useStore();
+  const mus = useMemo(() => musclesByDaily(snap), [snap]);
   const [busy, setBusy] = useState<string | null>(null);
 
   async function toggle(code: string) {
@@ -37,7 +38,7 @@ export function MusclePicker({ daily, selected, onClose }: { daily: DailyLog; se
           <h3>{g.label}</h3>
           {MUSCLES.filter((m) => m.group === g.code).map((m) => {
             const on = selected.includes(m.code);
-            const r = recoveryFor(snap, g.code, daily.localDate, today, m.code);
+            const r = recoveryFor(snap, g.code, daily.localDate, today, m.code, mus);
             return (
               <button
                 key={m.code}

@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useStore } from '../data/store';
-import { fmtKcal, fmtProtein } from '../domain/calc';
+import { fmtKcal, fmtProtein, foodLibrary, normalizeFoodName, previousFoodDay, quickFoods, searchFoods, type FoodSuggestion } from '../domain/calc';
+import { shortDate } from '../domain/dates';
 import type { DailyLog, Food } from '../domain/types';
 
 interface Draft {
@@ -18,16 +19,28 @@ function parseNum(s: string): number | null {
   return Number.isFinite(n) && n >= 0 ? n : NaN;
 }
 
-function FoodForm({ initial, onSubmit, onCancel, submitLabel }: {
+function FoodForm({ initial, onSubmit, onCancel, submitLabel, library }: {
   initial: Draft;
   onSubmit: (d: Draft, v: { name: string; kcal: number; protein: number }) => Promise<void>;
   onCancel?: () => void;
   submitLabel: string;
+  library?: FoodSuggestion[];
 }) {
   const [d, setD] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [showSug, setShowSug] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
+  const kcalRef = useRef<HTMLInputElement>(null);
+  const suggestions = library && showSug ? searchFoods(library, d.name) : [];
+  const exact = suggestions.length === 1 && normalizeFoodName(suggestions[0].name) === normalizeFoodName(d.name) &&
+    String(suggestions[0].kcal) === d.kcal && String(suggestions[0].proteinG) === d.protein;
+
+  function pick(s: FoodSuggestion) {
+    setD({ ...d, name: s.name, kcal: String(s.kcal), protein: String(s.proteinG) });
+    setShowSug(false);
+    setErrors({});
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -45,6 +58,7 @@ function FoodForm({ initial, onSubmit, onCancel, submitLabel }: {
     try {
       await onSubmit(d, { name: d.name.trim(), kcal: kcal!, protein: protein! });
       setD(newDraft());
+      setShowSug(false);
       nameRef.current?.focus();
     } catch {
       /* 실패 시 입력값 유지 — 같은 requestId로 재시도 */
@@ -55,17 +69,33 @@ function FoodForm({ initial, onSubmit, onCancel, submitLabel }: {
 
   return (
     <form className="food-form" onSubmit={submit} noValidate>
-      <label className="field">
+      <label className="field" style={{ position: 'relative' }}>
         <span>음식 이름</span>
         <input ref={nameRef} className={errors.name ? 'invalid' : ''} value={d.name} enterKeyHint="next" autoComplete="off"
-          onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="예: 닭가슴살 샐러드" />
+          role="combobox" aria-expanded={suggestions.length > 0} aria-autocomplete="list"
+          onChange={(e) => { setD({ ...d, name: e.target.value }); setShowSug(true); }}
+          onBlur={() => setTimeout(() => setShowSug(false), 150)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && suggestions.length && !exact) { e.preventDefault(); pick(suggestions[0]); kcalRef.current?.focus(); } }}
+          placeholder="예: 닭가슴살 샐러드" />
+        {suggestions.length > 0 && !exact && (
+          <ul className="suggest" role="listbox">
+            {suggestions.map((s) => (
+              <li key={s.name} role="option" aria-selected={false}>
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(s)}>
+                  <span>{s.favoriteId && <span className="star on">★</span>}{s.name}</span>
+                  <span className="muted num">{fmtKcal(s.kcal)} kcal · {fmtProtein(s.proteinG)} g</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {errors.name && <span className="err">{errors.name}</span>}
       </label>
       <div className="row2">
         <label className="field">
           <span>칼로리</span>
           <span className="input-unit">
-            <input className={`num ${errors.kcal ? 'invalid' : ''}`} inputMode="decimal" value={d.kcal}
+            <input ref={kcalRef} className={`num ${errors.kcal ? 'invalid' : ''}`} inputMode="decimal" value={d.kcal}
               onChange={(e) => setD({ ...d, kcal: e.target.value })} placeholder="0" />
             <em>kcal</em>
           </span>
@@ -90,8 +120,22 @@ function FoodForm({ initial, onSubmit, onCancel, submitLabel }: {
 }
 
 export function FoodSection({ daily, foods, isFuture, legacy }: { daily: DailyLog; foods: Food[]; isFuture: boolean; legacy: boolean }) {
-  const { saveFood, deleteFood } = useStore();
+  const { snap, saveFood, deleteFood, copyFoods, addFavorite, removeFavorite, readOnly } = useStore();
   const [editing, setEditing] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const library = useMemo(() => (readOnly ? [] : foodLibrary(snap.foods, snap.favorites)), [snap.foods, snap.favorites, readOnly]);
+  const quick = useMemo(() => quickFoods(library), [library]);
+  const favByName = useMemo(() => new Map(snap.favorites.map((f) => [normalizeFoodName(f.name), f.id])), [snap.favorites]);
+  const prev = useMemo(() => (readOnly || foods.length ? null : previousFoodDay(snap, daily.localDate)), [snap, daily.localDate, foods.length, readOnly]);
+
+  const addFood = (v: { name: string; kcal: number; protein: number }, id: string = crypto.randomUUID()) => {
+    const now = new Date().toISOString();
+    return saveFood({ id, dailyId: daily.id, name: v.name, kcal: v.kcal, proteinG: v.protein, createdAt: now, updatedAt: now, version: 1 }, true);
+  };
+  const toggleFav = (f: { name: string; kcal: number; proteinG: number }) => {
+    const id = favByName.get(normalizeFoodName(f.name));
+    return (id ? removeFavorite(id) : addFavorite(f)).catch(() => {});
+  };
 
   return (
     <section className="card">
@@ -121,29 +165,54 @@ export function FoodSection({ daily, foods, isFuture, legacy }: { daily: DailyLo
               </li>
             ) : (
               <li key={f.id} className="food-item">
-                <button className="name" style={{ background: 'none', border: 0, textAlign: 'left', padding: 0, minHeight: 44, cursor: 'pointer' }}
-                  onClick={() => setEditing(f.id)}>
-                  {f.name}
-                </button>
+                {!readOnly && (
+                  <button className={`star-btn ${favByName.has(normalizeFoodName(f.name)) ? 'on' : ''}`} aria-label={`${f.name} 즐겨찾기`}
+                    aria-pressed={favByName.has(normalizeFoodName(f.name))} onClick={() => toggleFav(f)}>★</button>
+                )}
+                {readOnly ? <span className="name">{f.name}</span> : (
+                  <button className="name" style={{ background: 'none', border: 0, textAlign: 'left', padding: 0, minHeight: 44, cursor: 'pointer' }}
+                    onClick={() => setEditing(f.id)}>
+                    {f.name}
+                  </button>
+                )}
                 <span className="nums num">{fmtKcal(f.kcal)} kcal · {fmtProtein(f.proteinG)} g</span>
-                <button className="icon-btn" aria-label={`${f.name} 삭제`} onClick={() => deleteFood(f).catch(() => {})}>✕</button>
+                {!readOnly && <button className="icon-btn" aria-label={`${f.name} 삭제`} onClick={() => deleteFood(f).catch(() => {})}>✕</button>}
               </li>
             ),
           )}
         </ul>
       )}
-      <FoodForm
-        key={daily.id}
-        submitLabel="+ 음식 추가"
-        initial={newDraft()}
-        onSubmit={async (d, v) => {
-          const now = new Date().toISOString();
-          await saveFood(
-            { id: d.requestId, dailyId: daily.id, name: v.name, kcal: v.kcal, proteinG: v.protein, createdAt: now, updatedAt: now, version: 1 },
-            true,
-          );
-        }}
-      />
+      {!readOnly && (
+        <>
+          {prev && (
+            <button className="btn block" style={{ marginBottom: 10 }} disabled={busy} onClick={async () => {
+              setBusy(true);
+              await copyFoods(daily, prev.foods).catch(() => {});
+              setBusy(false);
+            }}>
+              {shortDate(prev.daily.localDate)} 식단 그대로 복사 ({prev.foods.length}건 · {fmtKcal(prev.foods.reduce((s, f) => s + f.kcal, 0))} kcal)
+            </button>
+          )}
+          {quick.length > 0 && (
+            <div className="quick">
+              <div className="muted" style={{ fontSize: 13, marginBottom: 6 }}>한 번에 추가 · 즐겨찾기와 자주 먹은 음식</div>
+              <div className="chips" style={{ justifyContent: 'flex-start' }}>
+                {quick.map((q) => (
+                  <button key={q.name} className="chip-btn" disabled={busy} onClick={async () => {
+                    setBusy(true);
+                    await addFood({ name: q.name, kcal: q.kcal, protein: q.proteinG }).catch(() => {});
+                    setBusy(false);
+                  }}>
+                    {q.favoriteId && <span className="star on">★</span>}{q.name} <span className="muted num">{fmtKcal(q.kcal)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <FoodForm key={daily.id} submitLabel="+ 음식 추가" initial={newDraft()} library={library}
+            onSubmit={(d, v) => addFood(v, d.requestId)} />
+        </>
+      )}
     </section>
   );
 }

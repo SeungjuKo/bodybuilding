@@ -1,0 +1,249 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { PageHead } from '../components/ui';
+import { authErrorKo, rpcErrorKo } from '../data/authErrors';
+import { cloud } from '../data/cloud';
+import { appVersion } from '../data/errorLog';
+import { exportCsv, exportJson } from '../data/exportData';
+import { importLocal } from '../data/localRepo';
+import { currentSubscription, disablePush, enablePush, pushSupported } from '../data/push';
+import { errMsg, useStore } from '../data/store';
+import { supabase } from '../data/supabaseRepo';
+import { isValidTimeZone } from '../domain/dates';
+
+const ZONES = ['Asia/Seoul', 'Asia/Tokyo', 'Asia/Shanghai', 'Asia/Singapore', 'Asia/Bangkok', 'Asia/Kolkata', 'Asia/Dubai',
+  'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Denver',
+  'America/Los_Angeles', 'America/Vancouver', 'Australia/Sydney', 'Pacific/Auckland', 'Pacific/Honolulu', 'UTC'];
+const HOURS = Array.from({ length: 24 }, (_, h) => h);
+const ENV = import.meta.env.VITE_VERCEL_ENV || (import.meta.env.DEV ? 'development' : 'local');
+
+export function Settings() {
+  const { mode } = useStore();
+  return (
+    <>
+      <PageHead back="/more" title="설정" />
+      {mode === 'supabase' && <AccountSection />}
+      <TimeZoneSection />
+      {mode === 'supabase' && <ReminderSection />}
+      <DataSection />
+      {mode === 'supabase' && <PasswordSection />}
+      <DangerSection />
+      <p className="muted" style={{ fontSize: 12, textAlign: 'center' }}>
+        {mode === 'supabase' ? '클라우드 저장' : '로컬 저장'} · {ENV} · {appVersion} · <Link to="/privacy" className="link">개인정보 처리방침</Link>
+      </p>
+    </>
+  );
+}
+
+function AccountSection() {
+  const { profile, saveProfile } = useStore();
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState(profile?.displayName ?? '');
+  useEffect(() => {
+    supabase?.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ''));
+  }, []);
+  return (
+    <>
+      <div className="section-title">계정</div>
+      <section className="card" style={{ display: 'grid', gap: 10 }}>
+        <div className="muted" style={{ fontSize: 14 }}>로그인 이메일 · <b style={{ color: 'var(--text)' }}>{email || '…'}</b></div>
+        <label className="field"><span>표시 이름 (공유·그룹·댓글에 보임)</span>
+          <input value={name} maxLength={30} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <div className="form-actions">
+          <button className="btn primary" disabled={!name.trim() || name.trim() === profile?.displayName}
+            onClick={() => saveProfile({ displayName: name.trim() }).catch(() => {})}>이름 저장</button>
+        </div>
+        <button className="btn block" onClick={() => supabase?.auth.signOut()}>로그아웃</button>
+      </section>
+    </>
+  );
+}
+
+function TimeZoneSection() {
+  const { timeZone, saveProfile, today } = useStore();
+  const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zones = [...new Set([timeZone, device, ...ZONES])].filter(isValidTimeZone);
+  return (
+    <>
+      <div className="section-title">시간대</div>
+      <section className="card" style={{ display: 'grid', gap: 8 }}>
+        <label className="field"><span>하루가 바뀌는 기준 (오늘: {today})</span>
+          <select value={timeZone} onChange={(e) => saveProfile({ timeZone: e.target.value }).catch(() => {})}>
+            {zones.map((z) => <option key={z} value={z}>{z}{z === device ? ' (이 기기)' : ''}</option>)}
+          </select>
+        </label>
+        <p className="muted" style={{ fontSize: 13, margin: 0 }}>해외에 머무는 동안 바꾸면 그 나라 자정에 날짜가 넘어갑니다. 이미 쓴 기록의 날짜는 바뀌지 않습니다.</p>
+      </section>
+    </>
+  );
+}
+
+function ReminderSection() {
+  const { profile, saveProfile } = useStore();
+  const [on, setOn] = useState<boolean | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const supported = pushSupported();
+  useEffect(() => {
+    currentSubscription().then((s) => setOn(!!s)).catch(() => setOn(false));
+  }, []);
+  async function toggle() {
+    setMsg(null);
+    try {
+      if (on) await disablePush();
+      else await enablePush();
+      setOn(!on);
+    } catch (e) {
+      setMsg(errMsg(e));
+    }
+  }
+  const hourSelect = (label: string, key: 'reminderWeightHour' | 'reminderFoodHour') => (
+    <label className="field"><span>{label}</span>
+      <select value={profile?.[key] ?? ''} onChange={(e) => saveProfile({ [key]: e.target.value === '' ? null : Number(e.target.value) }).catch(() => {})}>
+        <option value="">보내지 않음</option>
+        {HOURS.map((h) => <option key={h} value={h}>{h}시</option>)}
+      </select>
+    </label>
+  );
+  return (
+    <>
+      <div className="section-title">알림</div>
+      <section className="card" style={{ display: 'grid', gap: 10 }}>
+        {!supported ? (
+          <p className="muted" style={{ margin: 0, fontSize: 14 }}>
+            이 브라우저에서는 알림을 받을 수 없습니다. iPhone은 Safari에서 ‘홈 화면에 추가’한 앱에서 설정하세요.
+            {!import.meta.env.VITE_VAPID_PUBLIC_KEY && ' (운영자가 알림 키를 아직 설정하지 않았습니다)'}
+          </p>
+        ) : (
+          <>
+            <div className="list-row" style={{ padding: 0, border: 0 }}>
+              <span>이 기기로 알림 받기</span>
+              <button className={`btn small ${on ? '' : 'primary'}`} disabled={on == null} onClick={toggle}>{on ? '끄기' : '켜기'}</button>
+            </div>
+            {hourSelect('체중 기록 알림 (그날 체중이 비어 있으면)', 'reminderWeightHour')}
+            {hourSelect('식단 기록 알림 (그날 음식이 비어 있으면)', 'reminderFoodHour')}
+            <p className="muted" style={{ fontSize: 13, margin: 0 }}>내 시간대 기준으로, 기록하지 않은 날에만 보냅니다.</p>
+          </>
+        )}
+        {msg && <span className="err">{msg}</span>}
+      </section>
+    </>
+  );
+}
+
+function DataSection() {
+  const { snap, mode, reload } = useStore();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <>
+      <div className="section-title">데이터 내보내기</div>
+      <section className="card" style={{ display: 'grid', gap: 8 }}>
+        <p className="muted" style={{ fontSize: 13, margin: 0 }}>CSV는 엑셀·구글 시트에서 바로 열 수 있습니다.</p>
+        <div className="grid2">
+          <button className="btn" onClick={() => exportCsv(snap, 'daily')}>일일 기록 CSV</button>
+          <button className="btn" onClick={() => exportCsv(snap, 'foods')}>음식 CSV</button>
+          <button className="btn" onClick={() => exportCsv(snap, 'topsets')}>탑세트 CSV</button>
+          <button className="btn" onClick={() => exportJson(snap)}>전체 백업 JSON</button>
+        </div>
+        {mode === 'local' && (
+          <>
+            <p className="muted" style={{ fontSize: 13, margin: '8px 0 0' }}>로컬 모드는 이 브라우저에만 저장됩니다. 기기를 바꾸기 전 백업 파일을 받아 두세요.</p>
+            <button className="btn" onClick={() => fileRef.current?.click()}>백업 파일 가져오기</button>
+            <input ref={fileRef} type="file" accept="application/json" hidden onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file || !confirm('현재 기기의 기록을 백업 파일 내용으로 교체할까요?')) return;
+              try {
+                importLocal(await file.text());
+                await reload();
+                setMsg('가져오기 완료');
+              } catch (err) {
+                setMsg(errMsg(err));
+              }
+            }} />
+          </>
+        )}
+        {msg && <span className="muted">{msg}</span>}
+      </section>
+    </>
+  );
+}
+
+function PasswordSection() {
+  const [pw, setPw] = useState('');
+  const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
+  async function save() {
+    if (pw.length < 8) return setMsg({ text: '8자 이상으로 정하세요.' });
+    const { error } = await supabase!.auth.updateUser({ password: pw });
+    if (error) return setMsg({ text: authErrorKo(error) });
+    setPw('');
+    setMsg({ ok: true, text: '비밀번호를 바꿨습니다.' });
+  }
+  return (
+    <>
+      <div className="section-title">비밀번호 변경</div>
+      <section className="card" style={{ display: 'grid', gap: 8 }}>
+        <label className="field"><span>새 비밀번호 (8자 이상)</span>
+          <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+        </label>
+        {msg && <span className={msg.ok ? 'ok' : 'err'}>{msg.text}</span>}
+        <div className="form-actions"><button className="btn primary" disabled={!pw} onClick={save}>변경</button></div>
+      </section>
+    </>
+  );
+}
+
+function DangerSection() {
+  const { mode, snap } = useStore();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const word = mode === 'supabase' ? '탈퇴' : '삭제';
+
+  async function run() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      if (mode === 'local') {
+        localStorage.removeItem('bodybuilding-log:v2');
+        localStorage.removeItem('bodybuilding-log:v1');
+        location.href = '/';
+        return;
+      }
+      const r = await cloud.deleteMyAccount();
+      alert(r === 'deleted'
+        ? '모든 기록과 계정을 삭제했습니다.'
+        : '모든 기록을 삭제했습니다. 로그인 계정(이메일)은 운영자가 확인 후 삭제합니다.');
+      await supabase!.auth.signOut();
+    } catch (e) {
+      setMsg(rpcErrorKo(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <div className="section-title">{mode === 'supabase' ? '회원 탈퇴' : '기록 초기화'}</div>
+      <section className="card" style={{ display: 'grid', gap: 8 }}>
+        {!open ? (
+          <button className="btn danger block" onClick={() => setOpen(true)}>{mode === 'supabase' ? '탈퇴하고 모든 기록 삭제' : '이 기기의 모든 기록 삭제'}</button>
+        ) : (
+          <>
+            <p style={{ margin: 0, fontSize: 14 }}>
+              일일 기록 {snap.dailies.length}일, 음식 {snap.foods.length}건, 탑세트 {snap.topSets.length}건이 <b>되돌릴 수 없게</b> 삭제됩니다.
+              {mode === 'supabase' && ' 공유·그룹·댓글도 함께 사라집니다.'} 먼저 위에서 데이터를 내보내 두세요.
+            </p>
+            <label className="field"><span>확인을 위해 ‘{word}’를 입력하세요</span><input value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
+            {msg && <span className="err">{msg}</span>}
+            <div className="form-actions">
+              <button className="btn ghost" onClick={() => { setOpen(false); setTyped(''); }}>취소</button>
+              <button className="btn danger" disabled={typed !== word || busy} onClick={run}>{busy ? '삭제 중…' : '영구 삭제'}</button>
+            </div>
+          </>
+        )}
+      </section>
+    </>
+  );
+}

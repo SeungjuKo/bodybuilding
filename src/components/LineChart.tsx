@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { shortDate } from '../domain/dates';
 import type { ProgressPoint } from '../domain/calc';
 
-export function LineChart({ points, yKey, yLabel, renderDetail }: {
+export function LineChart({ points, yKey, yLabel, renderDetail, badges }: {
   points: ProgressPoint[];
-  yKey: 'loadKg' | 'reps';
+  yKey: 'loadKg' | 'reps' | 'e1rm';
+  badges?: Map<string, unknown>;
   yLabel: string;
   renderDetail: (p: ProgressPoint) => React.ReactNode;
 }) {
@@ -38,7 +39,7 @@ export function LineChart({ points, yKey, yLabel, renderDetail }: {
         {points.map((p, i) => (
           <g key={p.set.id} onClick={() => setSel(sel === i ? null : i)}>
             <circle cx={x(i)} cy={y(p[yKey])} r={14} fill="transparent" style={{ cursor: 'pointer' }} />
-            <circle className={`pt ${sel === i ? 'sel' : ''}`} cx={x(i)} cy={y(p[yKey])} r={5} />
+            <circle className={`pt ${sel === i ? 'sel' : ''} ${badges?.has(p.set.id) ? 'pr' : ''}`} cx={x(i)} cy={y(p[yKey])} r={5} />
           </g>
         ))}
       </svg>

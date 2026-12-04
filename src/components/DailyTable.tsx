@@ -6,7 +6,7 @@ import { groupLabel, groupOf } from '../domain/muscles';
 import type { DailyLog } from '../domain/types';
 
 export function DailyTable({ dailies, onOpen }: { dailies: DailyLog[]; onOpen?: () => void }) {
-  const { snap, today } = useStore();
+  const { snap, today, ledger, base } = useStore();
   const nav = useNavigate();
   const foodsBy = indexFoods(snap.foods);
   const mus = musclesByDaily(snap);
@@ -19,12 +19,12 @@ export function DailyTable({ dailies, onOpen }: { dailies: DailyLog[]; onOpen?: 
         </thead>
         <tbody>
           {dailies.map((d) => {
-            const v = buildDailyView(snap, d, today, foodsBy, mus);
+            const v = buildDailyView(snap, d, today, ledger, foodsBy, mus);
             const groups = [...new Set(v.muscles.map(groupOf))].map(groupLabel).join('·');
             return (
               <tr key={d.id} className={`clickable ${d.localDate === today ? 'today' : ''}`}
-                onClick={() => { onOpen?.(); nav(`/daily/${d.localDate}`); }}>
-                <td className="num">{d.title}</td>
+                onClick={() => { onOpen?.(); nav(`${base}/daily/${d.localDate}`); }}>
+                <td className="num">{v.title}</td>
                 <td className="num">{fmtKg(d.measuredKg)}</td>
                 <td className="num">{fmtKcal(v.totals.kcal)}</td>
                 <td className="num">{fmtProtein(v.totals.protein)}</td>

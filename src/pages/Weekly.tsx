@@ -8,7 +8,7 @@ import { fmtKcal, fmtKg, weekStats } from '../domain/calc';
 import { addDays, isDateKey, mondayOf, shortDate } from '../domain/dates';
 
 export function WeeklyList() {
-  const { snap, today } = useStore();
+  const { snap, today, base } = useStore();
   const thisMonday = mondayOf(today);
   const weeks = useMemo(
     () => snap.weeks.filter((w) => w.monday <= thisMonday).sort((a, b) => (a.monday < b.monday ? 1 : -1)),
@@ -21,7 +21,7 @@ export function WeeklyList() {
         {weeks.map((w) => {
           const st = weekStats(snap, w.monday, today);
           return (
-            <Link key={w.id} to={`/weekly/${w.monday}`} className="list-row">
+            <Link key={w.id} to={`${base}/weekly/${w.monday}`} className="list-row">
               <span>
                 <div style={{ fontWeight: 600 }}>
                   {shortDate(w.monday)} ~ {shortDate(addDays(w.monday, 6))}
@@ -43,16 +43,16 @@ export function WeeklyList() {
 
 export function WeekDetail() {
   const { monday } = useParams();
-  const { snap, today } = useStore();
+  const { snap, today, base } = useStore();
   const valid = isDateKey(monday) && mondayOf(monday) === monday;
   const st = useMemo(() => (valid ? weekStats(snap, monday!, today) : null), [snap, monday, today, valid]);
-  if (!valid || !st) return <Navigate to="/weekly" replace />;
+  if (!valid || !st) return <Navigate to={`${base}/weekly`} replace />;
   const days = snap.dailies
     .filter((d) => d.localDate >= monday! && d.localDate <= addDays(monday!, 6))
     .sort((a, b) => (a.localDate < b.localDate ? -1 : 1));
   return (
     <>
-      <PageHead back="/weekly" title={<span className="num" style={{ fontSize: 20 }}>{shortDate(monday!)} ~ {shortDate(addDays(monday!, 6))}</span>} />
+      <PageHead back={`${base}/weekly`} title={<span className="num" style={{ fontSize: 20 }}>{shortDate(monday!)} ~ {shortDate(addDays(monday!, 6))}</span>} />
       <section className="card"><StatsView stats={st} /></section>
       <div className="section-title">날짜별 기록 <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>통계는 오늘까지만 집계</span></div>
       <DailyTable dailies={days} />

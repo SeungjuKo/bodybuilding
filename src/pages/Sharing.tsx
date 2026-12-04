@@ -1,0 +1,115 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { PageHead } from '../components/ui';
+import { rpcErrorKo } from '../data/authErrors';
+import { cloud, type Invite, type Peer } from '../data/cloud';
+import { useStore } from '../data/store';
+
+const inviteUrl = (token: string) => `${window.location.origin}/invite/${token}`;
+
+export async function shareLink(url: string, title: string) {
+  if (navigator.share) {
+    try {
+      await navigator.share({ title, url });
+      return '공유 창을 열었습니다.';
+    } catch {
+      /* 취소하면 복사로 */
+    }
+  }
+  await navigator.clipboard.writeText(url);
+  return '링크를 복사했습니다.';
+}
+
+export function Sharing() {
+  const { userId } = useStore();
+  const [peers, setPeers] = useState<Peer[] | null>(null);
+  const [invites, setInvites] = useState<Invite[]>([]);
+  const [canComment, setCanComment] = useState(true);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [p, i] = await Promise.all([cloud.peers(), cloud.invites()]);
+      setPeers(p);
+      setInvites(i);
+    } catch (e) {
+      setMsg(rpcErrorKo(e));
+    }
+  }, []);
+  useEffect(() => void load(), [load]);
+
+  const act = async (fn: () => Promise<unknown>, done?: string) => {
+    setMsg(null);
+    try {
+      await fn();
+      if (done) setMsg(done);
+      await load();
+    } catch (e) {
+      setMsg(rpcErrorKo(e));
+    }
+  };
+
+  const viewers = (peers ?? []).filter((p) => p.iShare);
+  const owners = (peers ?? []).filter((p) => p.sharesWithMe);
+  const live = invites.filter((i) => new Date(i.expiresAt) > new Date());
+
+  return (
+    <>
+      <PageHead back="/more" title="기록 공유" />
+
+      <div className="section-title">공유받은 기록</div>
+      <section className="card" style={{ padding: '4px 16px' }}>
+        {owners.map((p) => (
+          <div key={p.userId} className="list-row">
+            <Link to={`/shared/${p.userId}`} style={{ flex: 1 }}>
+              <div style={{ fontWeight: 600 }}>{p.displayName}</div>
+              <div className="muted" style={{ fontSize: 13 }}>{p.iCanComment ? '읽기 · 댓글 가능' : '읽기 전용'}</div>
+            </Link>
+            <button className="btn small ghost" onClick={() => confirm(`${p.displayName}님의 기록을 더 이상 보지 않을까요?`) && act(() => cloud.leaveShare(p.userId, userId!))}>그만 보기</button>
+          </div>
+        ))}
+        {peers && !owners.length && <div className="empty">공유받은 기록이 없습니다. 상대가 보낸 초대 링크를 열면 여기에 나타납니다.</div>}
+        {!peers && <div className="empty">불러오는 중…</div>}
+      </section>
+
+      <div className="section-title">내 기록을 보는 사람</div>
+      <section className="card" style={{ padding: '4px 16px' }}>
+        {viewers.map((p) => (
+          <div key={p.userId} className="list-row">
+            <span style={{ flex: 1 }}>
+              <div style={{ fontWeight: 600 }}>{p.displayName}</div>
+              <label className="check-row" style={{ fontSize: 13 }}>
+                <input type="checkbox" checked={p.canCommentOnMe} onChange={(e) => act(() => cloud.setViewerComment(p.userId, userId!, e.target.checked))} />
+                <span>댓글 허용</span>
+              </label>
+            </span>
+            <button className="btn small danger ghost" onClick={() => confirm(`${p.displayName}님이 더 이상 내 기록을 보지 못하게 할까요?`) && act(() => cloud.revokeViewer(p.userId, userId!))}>공유 중단</button>
+          </div>
+        ))}
+        {peers && !viewers.length && <div className="empty">아직 아무도 내 기록을 보지 않습니다.</div>}
+      </section>
+
+      <div className="section-title">초대 링크 만들기</div>
+      <section className="card" style={{ display: 'grid', gap: 10 }}>
+        <p className="muted" style={{ margin: 0, fontSize: 14 }}>링크를 받은 사람이 로그인하면 내 기록 전체(체중·식단·운동·목표 메모)를 <b>읽기 전용</b>으로 볼 수 있습니다. 링크는 7일 뒤 만료되고 한 번 쓰면 사라집니다.</p>
+        <label className="check-row"><input type="checkbox" checked={canComment} onChange={(e) => setCanComment(e.target.checked)} /><span>댓글 허용 (코치 피드백용)</span></label>
+        <button className="btn primary block" onClick={() => act(async () => {
+          const inv = await cloud.createInvite(canComment);
+          setMsg(await shareLink(inviteUrl(inv.token), '내 운동 기록 공유'));
+        })}>링크 만들어 보내기</button>
+        {live.map((i) => (
+          <div key={i.token} className="list-row" style={{ padding: 0 }}>
+            <span className="muted" style={{ fontSize: 13 }}>
+              {i.canComment ? '댓글 허용' : '읽기 전용'} · {new Date(i.expiresAt).toLocaleDateString('ko-KR')}까지
+            </span>
+            <span style={{ display: 'flex', gap: 4 }}>
+              <button className="btn small" onClick={() => shareLink(inviteUrl(i.token), '내 운동 기록 공유').then(setMsg)}>보내기</button>
+              <button className="btn small ghost" onClick={() => act(() => cloud.deleteInvite(i.token))}>취소</button>
+            </span>
+          </div>
+        ))}
+        {msg && <span className="muted" role="status">{msg}</span>}
+      </section>
+    </>
+  );
+}

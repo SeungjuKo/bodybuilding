@@ -1,4 +1,7 @@
 export type LoadBasis = 'total' | 'per_side';
+export type GoalType = 'cut' | 'maintain' | 'bulk';
+/** daily_delta: 기준일부터 하루 변화량 고정 · reach_target: 마감일에 목표 체중 도달 */
+export type PathMode = 'daily_delta' | 'reach_target';
 
 export interface Goal {
   id: string;
@@ -11,6 +14,8 @@ export interface Goal {
   weightBaseDate: string;
   baseWeightTenths: number;
   dailyDeltaTenths: number;
+  goalType: GoalType;
+  pathMode: PathMode;
   memo: string;
   version: number;
 }
@@ -23,10 +28,11 @@ export interface Week {
 export interface DailyLog {
   id: string;
   localDate: string;
-  title: string;
   weekId: string;
-  goalId: string | null;
-  targetTenths: number;
+  /** 직접 지정한 제목 (null이면 목표 기준 자동 제목) */
+  titleOverride: string | null;
+  /** 이관된 날짜별 목표 체중 예외값 (null이면 목표 경로) */
+  targetOverrideTenths: number | null;
   measuredKg: number | null;
   cardioKcal: number;
   legacyKcal: number | null;
@@ -72,6 +78,33 @@ export interface TopSet {
   version: number;
 }
 
+export interface FavoriteFood {
+  id: string;
+  name: string;
+  kcal: number;
+  proteinG: number;
+  createdAt: string;
+}
+
+export interface Profile {
+  userId: string;
+  displayName: string;
+  timeZone: string;
+  privacyAcceptedAt: string | null;
+  reminderWeightHour: number | null;
+  reminderFoodHour: number | null;
+}
+
+export interface Comment {
+  id: string;
+  ownerId: string;
+  authorId: string;
+  authorName: string;
+  localDate: string;
+  body: string;
+  createdAt: string;
+}
+
 export interface Snapshot {
   goals: Goal[];
   weeks: Week[];
@@ -80,6 +113,9 @@ export interface Snapshot {
   dailyMuscles: DailyMuscle[];
   exercises: Exercise[];
   topSets: TopSet[];
+  favorites: FavoriteFood[];
+  profiles: Profile[];
+  comments: Comment[];
 }
 
 export const emptySnapshot = (): Snapshot => ({
@@ -90,4 +126,9 @@ export const emptySnapshot = (): Snapshot => ({
   dailyMuscles: [],
   exercises: [],
   topSets: [],
+  favorites: [],
+  profiles: [],
+  comments: [],
 });
+
+export const DEFAULT_TIME_ZONE = 'Asia/Seoul';

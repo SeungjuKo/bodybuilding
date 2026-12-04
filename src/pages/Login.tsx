@@ -1,39 +1,103 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { captchaEnabled, Turnstile } from '../components/Turnstile';
+import { authErrorKo } from '../data/authErrors';
 import { supabase } from '../data/supabaseRepo';
+
+const SIGNUP_OPEN = import.meta.env.VITE_SIGNUP !== 'off';
+const KAKAO = import.meta.env.VITE_AUTH_KAKAO === 'on';
+type Mode = 'in' | 'up' | 'forgot';
 
 export function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [mode, setMode] = useState<'in' | 'up'>('in');
-  const [msg, setMsg] = useState<string | null>(null);
+  const [agree, setAgree] = useState(false);
+  const [mode, setMode] = useState<Mode>('in');
+  const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [resetKey, setResetKey] = useState(0);
+  const onToken = useCallback((t: string | null) => setCaptcha(t), []);
+  const pendingJoin = sessionStorage.getItem('after-login');
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!supabase) return;
+    if (mode === 'up' && !agree) return setMsg({ text: '개인정보 수집·이용에 동의해야 가입할 수 있습니다.' });
+    if (mode === 'up' && password.length < 8) return setMsg({ text: '비밀번호는 8자 이상으로 정하세요.' });
+    if (captchaEnabled && !captcha) return setMsg({ text: '봇 확인을 마쳐 주세요.' });
     setBusy(true);
     setMsg(null);
-    const { error } = mode === 'in'
-      ? await supabase.auth.signInWithPassword({ email, password })
-      : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } });
+    const captchaToken = captcha ?? undefined;
+    const origin = window.location.origin;
+    const { error } =
+      mode === 'in'
+        ? await supabase.auth.signInWithPassword({ email, password, options: { captchaToken } })
+        : mode === 'up'
+          ? await supabase.auth.signUp({
+              email, password,
+              options: { emailRedirectTo: origin, captchaToken, data: { privacy_accepted_at: new Date().toISOString() } },
+            })
+          : await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/reset-password`, captchaToken });
     setBusy(false);
-    if (error) setMsg(error.message);
-    else if (mode === 'up') setMsg('가입 확인 메일을 확인한 뒤 로그인하세요.');
+    setResetKey((k) => k + 1);
+    if (error) return setMsg({ text: authErrorKo(error) });
+    if (mode === 'up') setMsg({ ok: true, text: `${email}로 가입 확인 메일을 보냈습니다. 메일의 링크를 누른 뒤 로그인하세요. (메일이 없으면 스팸함도 확인하세요)` });
+    if (mode === 'forgot') setMsg({ ok: true, text: '비밀번호 재설정 메일을 보냈습니다. 메일의 링크를 눌러 새 비밀번호를 정하세요.' });
   }
 
+  async function kakao() {
+    if (!supabase) return;
+    const { error } = await supabase.auth.signInWithOAuth({ provider: 'kakao', options: { redirectTo: window.location.origin } });
+    if (error) setMsg({ text: authErrorKo(error) });
+  }
+
+  const title = mode === 'in' ? '로그인' : mode === 'up' ? '계정 만들기' : '비밀번호 재설정';
   return (
     <div className="app">
-      <div className="center">
-        <h1 style={{ margin: 0 }}>보디빌딩</h1>
-        <form onSubmit={submit} className="card" style={{ width: '100%', display: 'grid', gap: 10 }}>
-          <label className="field"><span>이메일</span><input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
-          <label className="field"><span>비밀번호</span><input type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} /></label>
-          {msg && <span className="muted">{msg}</span>}
-          <button className="btn primary block" disabled={busy}>{mode === 'in' ? '로그인' : '가입'}</button>
-          <button type="button" className="btn ghost block" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
-            {mode === 'in' ? '계정 만들기' : '이미 계정이 있어요'}
+      <div className="center" style={{ minHeight: '80dvh' }}>
+        <div style={{ textAlign: 'center' }}>
+          <img src="/icon.svg" alt="" width={56} height={56} style={{ borderRadius: 14 }} />
+          <h1 style={{ margin: '8px 0 0' }}>보디빌딩</h1>
+          <p className="muted" style={{ margin: '4px 0 0', fontSize: 14 }}>체중 · 식단 · 운동 기록</p>
+        </div>
+        {pendingJoin && <p className="banner" style={{ width: '100%' }}>로그인하면 받은 초대를 이어서 확인합니다.</p>}
+        <form onSubmit={submit} className="card" style={{ width: '100%', display: 'grid', gap: 10 }} noValidate>
+          <div className="card-title" style={{ marginBottom: 0 }}>{title}</div>
+          <label className="field"><span>이메일</span>
+            <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </label>
+          {mode !== 'forgot' && (
+            <label className="field"><span>비밀번호{mode === 'up' && ' (8자 이상)'}</span>
+              <input type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={password}
+                onChange={(e) => setPassword(e.target.value)} required minLength={mode === 'up' ? 8 : 6} />
+            </label>
+          )}
+          {mode === 'up' && (
+            <label className="check-row">
+              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+              <span>
+                <Link to="/privacy" target="_blank" className="link">개인정보 수집·이용</Link>에 동의합니다 (필수).
+                이메일과 직접 입력한 체중·식단·운동 기록을 기록 보관 목적으로 저장합니다.
+              </span>
+            </label>
+          )}
+          <Turnstile onToken={onToken} resetKey={resetKey} />
+          {msg && <span className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</span>}
+          <button className="btn primary block" disabled={busy}>
+            {busy ? '처리 중…' : mode === 'in' ? '로그인' : mode === 'up' ? '가입하기' : '재설정 메일 보내기'}
           </button>
+          {KAKAO && mode === 'in' && (
+            <button type="button" className="btn block kakao" onClick={kakao}>카카오로 계속하기</button>
+          )}
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
+            {mode !== 'in' && <button type="button" className="btn ghost small" onClick={() => { setMode('in'); setMsg(null); }}>로그인으로</button>}
+            {mode === 'in' && SIGNUP_OPEN && <button type="button" className="btn ghost small" onClick={() => { setMode('up'); setMsg(null); }}>계정 만들기</button>}
+            {mode === 'in' && <button type="button" className="btn ghost small" onClick={() => { setMode('forgot'); setMsg(null); }}>비밀번호를 잊었어요</button>}
+          </div>
+          {!SIGNUP_OPEN && mode === 'in' && <p className="muted" style={{ fontSize: 13, margin: 0 }}>지금은 초대받은 사람만 가입할 수 있습니다.</p>}
         </form>
+        <Link to="/privacy" className="muted" style={{ fontSize: 13 }}>개인정보 처리방침</Link>
       </div>
     </div>
   );

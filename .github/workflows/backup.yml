@@ -1,0 +1,43 @@
+name: DB backup
+# Supabase 무료 플랜은 자동 백업이 없어 매일 덤프를 암호화해 Actions 아티팩트(30일)로 보관한다.
+# 필요 Secrets: SUPABASE_DB_URL (Session pooler 연결 문자열, 비밀번호 포함), BACKUP_PASSPHRASE
+on:
+  schedule:
+    - cron: '30 18 * * *' # 매일 03:30 KST
+  workflow_dispatch:
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check secrets
+        id: check
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DB" ] || [ -z "$PASS" ]; then echo "백업 Secrets가 없어 건너뜁니다."; echo "skip=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: supabase/setup-cli@v1
+        if: steps.check.outputs.skip != '1'
+        with:
+          version: latest
+      - name: Dump and encrypt
+        if: steps.check.outputs.skip != '1'
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          mkdir backup
+          supabase db dump --db-url "$DB" -f backup/roles.sql --role-only
+          supabase db dump --db-url "$DB" -f backup/schema.sql
+          supabase db dump --db-url "$DB" -f backup/data.sql --use-copy --data-only
+          tar czf backup.tgz backup
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$PASS" --symmetric --cipher-algo AES256 -o "backup-$(date -u +%Y%m%d).tgz.gpg" backup.tgz
+          rm -rf backup backup.tgz
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.skip != '1'
+        with:
+          name: db-backup-${{ github.run_id }}
+          path: backup-*.tgz.gpg
+          retention-days: 30

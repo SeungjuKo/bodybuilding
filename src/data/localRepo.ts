@@ -1,26 +1,56 @@
 import { planDays, windowDates } from '../domain/calc';
-import { rangeDates, seoulToday } from '../domain/dates';
-import { emptySnapshot, type Snapshot } from '../domain/types';
-import { ConflictError, TABLE_KEY, type Repo, type Row, type Table } from './repo';
+import { rangeDates, todayIn } from '../domain/dates';
+import { DEFAULT_TIME_ZONE, emptySnapshot, type Snapshot } from '../domain/types';
+import { ConflictError, rowKey, TABLE_KEY, TABLES, type Changes, type Repo, type Row, type Table } from './repo';
 
-const KEY = 'bodybuilding-log:v1';
+const KEY = 'bodybuilding-log:v2';
+const OLD_KEY = 'bodybuilding-log:v1';
+
+/** v1(제목·목표 체중·목표 연결 저장) → v2(계산값) */
+export function migrateV1(old: Record<string, unknown[]>): Snapshot {
+  const s = { ...emptySnapshot(), ...old } as Snapshot;
+  s.dailies = (old.dailies as Record<string, unknown>[] ?? []).map(({ title: _t, targetTenths: _w, goalId: _g, ...d }) => ({
+    ...d, titleOverride: null, targetOverrideTenths: null,
+  })) as unknown as Snapshot['dailies'];
+  s.goals = s.goals.map((g) => ({ ...g, goalType: g.goalType ?? 'cut', pathMode: g.pathMode ?? 'daily_delta' }));
+  return s;
+}
 
 function read(): Snapshot {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? { ...emptySnapshot(), ...JSON.parse(raw) } : emptySnapshot();
+    if (raw) return { ...emptySnapshot(), ...JSON.parse(raw) };
+    const old = localStorage.getItem(OLD_KEY);
+    if (old) {
+      const s = migrateV1(JSON.parse(old));
+      write(s);
+      return s;
+    }
   } catch {
-    return emptySnapshot();
+    /* 손상된 저장값은 빈 상태로 시작 */
   }
+  return emptySnapshot();
 }
 const write = (s: Snapshot) => localStorage.setItem(KEY, JSON.stringify(s));
 const rows = (s: Snapshot, t: Table) => s[TABLE_KEY[t]] as unknown as Row[];
+
+function fullChanges(s: Snapshot): Changes {
+  const c: Changes = { rows: {}, ids: {} };
+  for (const t of TABLES) {
+    c.rows[t] = rows(s, t);
+    c.ids[t] = rows(s, t).map((r) => rowKey(t, r));
+  }
+  return c;
+}
 
 /** 이 기기의 브라우저 저장소에만 기록하는 저장소 (계정 없이 바로 사용) */
 export const localRepo: Repo = {
   mode: 'local',
   async loadAll() {
-    return read();
+    return { snap: read(), cursors: {} };
+  },
+  async refresh() {
+    return { changes: fullChanges(read()), cursors: {} };
   },
   async insert(table, row) {
     const s = read();
@@ -44,27 +74,25 @@ export const localRepo: Repo = {
   },
   async remove(table, id) {
     const s = read();
-    const key = TABLE_KEY[table];
-    (s[key] as unknown as Row[]) = rows(s, table).filter((r) => r.id !== id);
-    if (table === 'daily_logs') {
-      s.foods = s.foods.filter((f) => f.dailyId !== id);
-      s.dailyMuscles = s.dailyMuscles.filter((m) => m.dailyId !== id);
-    }
+    (s[TABLE_KEY[table]] as unknown as Row[]) = rows(s, table).filter((r) => r.id !== id);
     write(s);
   },
   async ensureDays(from, to) {
     const s = read();
-    const dates = from ? rangeDates(from, to ?? from) : windowDates(seoulToday());
+    const tz = s.profiles[0]?.timeZone ?? DEFAULT_TIME_ZONE;
+    const dates = from ? rangeDates(from, to ?? from) : windowDates(todayIn(tz));
     const plan = planDays(s, dates, () => crypto.randomUUID());
-    if (!plan.newWeeks.length && !plan.newDailies.length && !plan.patchedDailies.length) return;
+    if (!plan.newWeeks.length && !plan.newDailies.length) return 0;
     s.weeks.push(...plan.newWeeks);
     s.dailies.push(...plan.newDailies);
-    for (const p of plan.patchedDailies) {
-      const d = s.dailies.find((x) => x.id === p.id)!;
-      if (p.weekId) d.weekId = p.weekId;
-      if (p.goalId) d.goalId = p.goalId;
-    }
     write(s);
+    return plan.newDailies.length;
+  },
+  async saveProfile(profile) {
+    const s = read();
+    s.profiles = [profile];
+    write(s);
+    return profile;
   },
 };
 
@@ -74,5 +102,6 @@ export function exportLocal(): string {
 export function importLocal(json: string) {
   const data = JSON.parse(json);
   if (!data || !Array.isArray(data.dailies)) throw new Error('올바른 백업 파일이 아닙니다.');
-  write({ ...emptySnapshot(), ...data });
+  const isV1 = data.dailies.some((d: Record<string, unknown>) => 'title' in d || 'targetTenths' in d);
+  write(isV1 ? migrateV1(data) : { ...emptySnapshot(), ...data });
 }

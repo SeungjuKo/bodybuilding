@@ -1,72 +1,178 @@
-import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { BottomNav } from './components/BottomNav';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { StatusBar } from './components/StatusBar';
-import { repo, StoreProvider, useSession, useStore } from './data/store';
+import { PageHead } from './components/ui';
+import { rpcErrorKo } from './data/authErrors';
+import { cloud, type Peer } from './data/cloud';
+import { MODE, OwnStoreProvider, SharedStoreProvider, useSession, useStore } from './data/store';
 import { DailyDetail } from './pages/DailyDetail';
 import { DailyList } from './pages/DailyList';
-import { GoalPage } from './pages/GoalPage';
+import { GoalNew, GoalPage, GoalsList } from './pages/GoalPage';
 import { Home } from './pages/Home';
 import { Login } from './pages/Login';
-import { TopSets } from './pages/TopSets';
+import { More } from './pages/More';
 import { WeekDetail, WeeklyList } from './pages/Weekly';
+import { WeightPage } from './pages/WeightPage';
 
-function Shell() {
-  const { ready, loadError, reload } = useStore();
+// 자주 쓰지 않는 화면은 필요할 때 불러온다 (첫 화면을 빠르게)
+const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })));
+const GroupsList = named(() => import('./pages/Groups'), 'GroupsList');
+const GroupDetail = named(() => import('./pages/Groups'), 'GroupDetail');
+const JoinGroup = named(() => import('./pages/Groups'), 'JoinGroup');
+const InviteAccept = named(() => import('./pages/InviteAccept'), 'InviteAccept');
+const Onboarding = named(() => import('./pages/Onboarding'), 'Onboarding');
+const Privacy = named(() => import('./pages/Privacy'), 'Privacy');
+const ResetPassword = lazy(() => import('./pages/ResetPassword').then((m) => ({ default: m.ResetPassword })));
+const Settings = named(() => import('./pages/Settings'), 'Settings');
+const Sharing = named(() => import('./pages/Sharing'), 'Sharing');
+const TopSets = named(() => import('./pages/TopSets'), 'TopSets');
+const Pending = () => <div className="center muted">불러오는 중…</div>;
+
+const AFTER_LOGIN = 'after-login';
+
+function useScrollTop() {
   const { pathname } = useLocation();
   useEffect(() => {
-    if (pathname !== '/daily') window.scrollTo(0, 0);
+    if (!pathname.endsWith('/daily')) window.scrollTo(0, 0);
   }, [pathname]);
+}
 
+/** 불러오는 중 · 오류 · 본문 */
+function Loaded({ children }: { children: ReactNode }) {
+  const { ready, loadError, reload } = useStore();
+  if (loadError)
+    return (
+      <div className="center">
+        <p className="err">불러오기 실패: {loadError}</p>
+        <button className="btn" onClick={() => location.reload()}>다시 시도</button>
+        <button className="btn ghost" onClick={() => reload().catch(() => {})}>재시도 (화면 유지)</button>
+      </div>
+    );
+  if (!ready) return <div className="center muted">불러오는 중…</div>;
+  return <Suspense fallback={<Pending />}>{children}</Suspense>;
+}
+
+/** 기록 화면 (내 기록 · 공유받은 기록 공용) */
+function recordRoutes() {
   return (
     <>
-      <main className="app">
-        {loadError ? (
-          <div className="center">
-            <p className="err">불러오기 실패: {loadError}</p>
-            <button className="btn" onClick={() => reload().catch(() => {})}>다시 시도</button>
-          </div>
-        ) : !ready ? (
-          <div className="center muted">불러오는 중…</div>
-        ) : (
-          <>
-            {repo.mode === 'local' && pathname === '/' && (
-              <p className="banner">로컬 모드 · 이 브라우저에만 저장됩니다.</p>
-            )}
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/daily" element={<DailyList />} />
-              <Route path="/daily/:date" element={<DailyDetail />} />
-              <Route path="/weekly" element={<WeeklyList />} />
-              <Route path="/weekly/:monday" element={<WeekDetail />} />
-              <Route path="/goals/:id" element={<GoalPage />} />
-              <Route path="/topsets" element={<TopSets />} />
-              <Route path="*" element={<Home />} />
-            </Routes>
-          </>
-        )}
-      </main>
-      <StatusBar />
-      <div className="bottom-nav">
-        <nav>
-          <NavLink to="/" end><span className="ico">⌂</span>홈</NavLink>
-          <NavLink to="/daily"><span className="ico">▤</span>DAILY</NavLink>
-          <NavLink to="/weekly"><span className="ico">▦</span>WEEKLY</NavLink>
-          <NavLink to="/topsets"><span className="ico">▲</span>탑세트</NavLink>
-        </nav>
-      </div>
+      <Route path="daily" element={<DailyList />} />
+      <Route path="daily/:date" element={<DailyDetail />} />
+      <Route path="weekly" element={<WeeklyList />} />
+      <Route path="weekly/:monday" element={<WeekDetail />} />
+      <Route path="goals" element={<GoalsList />} />
+      <Route path="goals/:id" element={<GoalPage />} />
+      <Route path="topsets" element={<TopSets />} />
+      <Route path="weight" element={<WeightPage />} />
+      <Route path="more" element={<More />} />
     </>
   );
 }
 
-export function App() {
-  const { session, checked } = useSession();
-  if (repo.mode === 'supabase') {
-    if (!checked) return <div className="center muted">…</div>;
-    if (!session) return <Login />;
-  }
+function Shell() {
+  const { needsOnboarding, ready } = useStore();
+  const { pathname } = useLocation();
+  const nav = useNavigate();
+  useScrollTop();
+  // 로그인 전에 열었던 초대 링크로 이어서 이동
+  useEffect(() => {
+    const next = sessionStorage.getItem(AFTER_LOGIN);
+    if (ready && !needsOnboarding && next && next !== pathname) {
+      sessionStorage.removeItem(AFTER_LOGIN);
+      nav(next, { replace: true });
+    }
+  }, [ready, needsOnboarding, pathname, nav]);
+
+  const shared = pathname.startsWith('/shared/');
   return (
-    <StoreProvider key={session?.user.id ?? 'local'}>
-      <Shell />
-    </StoreProvider>
+    <>
+      <main className="app" style={shared ? { display: 'contents' } : undefined}>
+        <Loaded>
+          {needsOnboarding && !shared ? (
+            <Onboarding />
+          ) : (
+            <Routes>
+              <Route path="/" element={<Home />} />
+              {recordRoutes()}
+              <Route path="goals/new" element={<GoalNew />} />
+              <Route path="settings" element={<Settings />} />
+              <Route path="sharing" element={<Sharing />} />
+              <Route path="invite/:token" element={<InviteAccept />} />
+              <Route path="groups" element={<GroupsList />} />
+              <Route path="groups/:id" element={<GroupDetail />} />
+              <Route path="join/:code" element={<JoinGroup />} />
+              <Route path="shared/:ownerId/*" element={<SharedArea />} />
+              <Route path="*" element={<Home />} />
+            </Routes>
+          )}
+        </Loaded>
+      </main>
+      {!shared && <StatusBar />}
+      {!shared && !(needsOnboarding && ready) && <BottomNav />}
+    </>
+  );
+}
+
+/** 공유받은 사람의 기록 (읽기 전용) */
+function SharedArea() {
+  const { ownerId = '' } = useParams();
+  const { userId } = useStore();
+  const [peer, setPeer] = useState<Peer | null | undefined>(undefined);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    setPeer(undefined);
+    cloud.peers().then((ps) => setPeer(ps.find((p) => p.userId === ownerId && p.sharesWithMe) ?? null), (e) => setErr(rpcErrorKo(e)));
+  }, [ownerId]);
+  if (err || peer === null)
+    return (
+      <main className="app">
+        <PageHead back="/sharing" title="공유 기록" />
+        <p className="err">{err ?? '이 기록을 볼 권한이 없습니다. 공유가 끝났거나 링크가 잘못되었습니다.'}</p>
+      </main>
+    );
+  if (peer === undefined) return <main className="app"><div className="center muted">불러오는 중…</div></main>;
+  return (
+    <SharedStoreProvider key={ownerId} ownerId={ownerId} userId={userId!} canComment={peer.iCanComment} ownerName={peer.displayName}>
+      <main className="app">
+        <p className="banner shared">읽기 전용 · <b>{peer.displayName}</b>님의 기록</p>
+        <Loaded>
+          <Routes>
+            <Route index element={<Home />} />
+            {recordRoutes()}
+            <Route path="*" element={<Home />} />
+          </Routes>
+        </Loaded>
+      </main>
+      <StatusBar />
+      <BottomNav base={`/shared/${ownerId}`} />
+    </SharedStoreProvider>
+  );
+}
+
+export function App() {
+  const { session, checked, recovery } = useSession();
+  const { pathname } = useLocation();
+  const [resetDone, setResetDone] = useState(false);
+
+  if (pathname === '/privacy') return <Suspense fallback={<Pending />}><Privacy /></Suspense>;
+  if (MODE === 'supabase') {
+    if (!checked) return <div className="center muted">…</div>;
+    if (!resetDone && (recovery || pathname === '/reset-password'))
+      return <Suspense fallback={<Pending />}><ResetPassword hasSession={!!session} onDone={() => setResetDone(true)} /></Suspense>;
+    if (!session) {
+      if (/^\/(invite|join)\//.test(pathname)) sessionStorage.setItem(AFTER_LOGIN, pathname);
+      return <Login />;
+    }
+  }
+  const userId = session?.user.id ?? null;
+  return (
+    <ErrorBoundary>
+      <OwnStoreProvider key={userId ?? 'local'} userId={userId}>
+        <Shell />
+      </OwnStoreProvider>
+    </ErrorBoundary>
   );
 }

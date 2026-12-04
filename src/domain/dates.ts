@@ -1,16 +1,48 @@
-// 모든 날짜 키는 서울 달력 기준 YYYY-MM-DD. 날짜 차이는 달력 일수 차이로만 계산한다.
+// 모든 날짜 키는 사용자 시간대(기본 Asia/Seoul) 달력 기준 YYYY-MM-DD. 날짜 차이는 달력 일수 차이로만 계산한다.
 const DAY = 86_400_000;
-const seoulFmt = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Seoul',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
+const fmtCache = new Map<string, Intl.DateTimeFormat>();
+
+function formatterFor(timeZone: string): Intl.DateTimeFormat {
+  let f = fmtCache.get(timeZone);
+  if (!f) {
+    try {
+      f = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
+    } catch {
+      f = formatterFor('Asia/Seoul');
+    }
+    fmtCache.set(timeZone, f);
+  }
+  return f;
+}
+
+function partsIn(timeZone: string, now: Date) {
+  const parts = Object.fromEntries(formatterFor(timeZone).formatToParts(now).map((p) => [p.type, p.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) % 24 };
+}
 
 export const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
+/** 주어진 시간대 달력의 오늘 (YYYY-MM-DD) */
+export function todayIn(timeZone = 'Asia/Seoul', now: Date = new Date()): string {
+  return partsIn(timeZone, now).date;
+}
+
+/** 주어진 시간대의 현재 시 (0~23) */
+export function hourIn(timeZone = 'Asia/Seoul', now: Date = new Date()): number {
+  return partsIn(timeZone, now).hour;
+}
+
 export function seoulToday(now: Date = new Date()): string {
-  return seoulFmt.format(now);
+  return todayIn('Asia/Seoul', now);
+}
+
+export function isValidTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function toDayNumber(key: string): number {

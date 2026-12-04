@@ -1,36 +1,53 @@
 # 보디빌딩 기록 웹앱
 
-`prd.md` 사양을 구현한 모바일 우선 개인 기록 앱 (Vite + React + TypeScript).
+체중 · 식단 · 운동(부위·탑세트) 기록과 목표 관리를 위한 모바일 우선 웹앱 (Vite + React + TypeScript + Supabase).
+여러 사람이 각자 계정으로 쓰고, 원하면 코치·친구에게 기록을 읽기 전용으로 공유하거나 그룹 챌린지를 할 수 있습니다.
+
+운영(배포·메일·백업·알림) 체크리스트는 **[docs/OPERATIONS.md](docs/OPERATIONS.md)** 를 보세요.
 
 ## 실행
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173 (같은 Wi‑Fi의 아이폰에서는 Network 주소로 접속)
-npm test           # 도메인 규칙 검수 테스트 (A01~A08, A12)
+npm run dev        # http://localhost:5173
+npm test           # 계산 규칙 테스트 + 데이터베이스(RLS·공유·그룹·탈퇴) 테스트
 npm run build
 ```
 
-## 저장 모드
+`npm test`의 DB 테스트는 PGlite(WASM PostgreSQL)로 `supabase/migrations/*.sql`을 순서대로 적용한 뒤
+계정 간 격리, 공유 권한, 댓글 권한, 그룹 순위, 회원 탈퇴를 실제 SQL로 검사합니다. 별도 서버가 필요 없습니다.
+
+## 저장 모드와 환경 파일
 
 | 모드 | 조건 | 특징 |
 |---|---|---|
-| 로컬 | `.env` 없음 (기본) | 계정 없이 이 브라우저에만 저장. 목표 화면에서 백업 내보내기/가져오기. |
-| Supabase | `.env`에 URL·anon key 설정 | 이메일 로그인, 아이폰·맥 동기화, RLS로 계정 간 접근 차단. |
+| 로컬 | Supabase 값 없음 | 계정 없이 이 브라우저에만 저장. 설정에서 백업 내보내기/가져오기. |
+| 클라우드 | `VITE_SUPABASE_URL`·`VITE_SUPABASE_ANON_KEY` 설정 | 이메일(·카카오) 로그인, 기기 간 동기화, 공유·그룹·알림. |
 
-### Supabase 설정
-1. Supabase 프로젝트 생성 → SQL Editor에서 `supabase/schema.sql` 실행.
-2. `.env.example`을 `.env`로 복사하고 Project URL과 anon key 입력.
-3. `npm run dev` 재시작 → 가입/로그인. 첫 로그인 시 기본 목표(2027년 체중 70kg)와 오늘~+10일 행이 생성됩니다.
-4. Vercel 배포 시 같은 두 환경변수를 등록하고, SPA 라우팅을 위해 모든 경로를 `index.html`로 rewrite 하세요.
+Vite는 명령에 따라 다른 파일을 읽습니다. 운영 데이터를 개발 중에 건드리지 않도록 나눠 두세요.
+
+- `.env.development.local` → `npm run dev` 전용 (개발용 Supabase 프로젝트 권장, 없으면 로컬 모드)
+- `.env.production.local` → `npm run build` 전용 (운영 프로젝트)
+- 배포(Vercel)는 대시보드의 Environment Variables를 사용
+
+변수 목록과 설명은 [.env.example](.env.example).
+
+## 데이터베이스
+
+- `supabase/migrations/0001_init.sql` — 최초 스키마 (단일 사용자 시절)
+- `supabase/migrations/0002_multi_user.sql` — 여러 사용자용: 목표 종류(감량·유지·증량)·경로 방식, 날짜 제목/목표 체중 자동 계산,
+  프로필(이름·시간대·동의·알림), 즐겨찾기 음식, 기록 공유·댓글, 그룹 챌린지, 푸시 구독, 오류 기록, 회원 탈퇴, 변경분 동기화용 `updated_at`
+
+새 마이그레이션은 번호를 이어 붙여 만들고, 개발 프로젝트 → 테스트 → 운영 순서로 SQL Editor에서 실행합니다.
 
 ## 구조
 
-- `src/domain/` — 날짜(서울 기준), 목표 체중 경로, 합계·적립·통계·회복·성장곡선 계산. **모든 유도값은 `calc.ts` 한 곳에서만 계산.**
-- `src/data/` — 저장소 인터페이스, 로컬/Supabase 구현, 저장 상태·버전 충돌·삭제 취소를 다루는 스토어.
-- `src/pages/` — 홈, DAILY 목록/상세, WEEKLY, 목표, 탑세트.
-- `supabase/schema.sql` — 테이블, 제약, RLS, `ensure_days` / `ensure_daily_window` 함수.
-
-## 아직 하지 않은 것
-- 노션 데이터 이전 스크립트 (PRD 6장). 스키마의 `legacy_kcal`/`legacy_protein_g`와 화면의 ‘이관’ 표시는 준비되어 있음.
-- 후속 범위: 자주 먹는 음식, 오프라인 쓰기, 홈 화면 설치(PWA), 복수 목표 비교.
+- `src/domain/` — 날짜(사용자 시간대), 목표 체중 경로, 합계·마일리지·통계·회복·체중 추세·1RM·PR·음식 추천 계산.
+  **모든 유도값은 `calc.ts` 한 곳에서만 계산** (`calc.test.ts`).
+- `src/data/` — 저장소 인터페이스(`repo.ts`), 로컬/Supabase 구현, 스토어(저장 상태·버전 충돌·삭제 취소·저장 중 새로고침 경합 방지),
+  공유·그룹 API(`cloud.ts`), 내보내기, 푸시, 오류 기록, 한국어 오류 문구.
+- `src/pages/` — 홈, DAILY, WEEKLY, 탑세트, 목표, 체중 추세, 더보기, 설정, 공유, 그룹, 로그인·비밀번호 재설정, 개인정보 처리방침.
+- `public/` — PWA 매니페스트·아이콘(`scripts/make-icons.mjs`로 생성)·알림용 서비스 워커.
+- `scripts/send-reminders.mjs` — 기록 알림 발송 (GitHub Actions에서 매시간).
+- `.github/workflows/` — CI(테스트·빌드), DB 백업(암호화), 알림.
+- `supabase/email-templates/` — 한국어 인증 메일 템플릿.

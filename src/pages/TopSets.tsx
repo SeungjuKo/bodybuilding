@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { LineChart } from '../components/LineChart';
 import { PageHead, Sheet } from '../components/ui';
 import { useStore } from '../data/store';
-import { distinctLoads, progressByReps, progressByWeight } from '../domain/calc';
+import { distinctLoads, estimate1RM, personalRecords, PR_LABEL, progressByE1RM, progressByReps, progressByWeight } from '../domain/calc';
+import { EXERCISE_PRESETS } from '../domain/exercises';
 import { isDateKey, shortDate } from '../domain/dates';
 import { TOPSET_GROUPS } from '../domain/muscles';
 import type { Exercise, LoadBasis, TopSet } from '../domain/types';
@@ -12,13 +13,13 @@ const basisLabel = (b: LoadBasis) => (b === 'per_side' ? '한쪽당 중량' : '�
 const exTitle = (e: Exercise) => [e.name, e.equipmentVariant, e.subpart].filter(Boolean).join(' · ');
 
 export function TopSets() {
-  const { snap, patch } = useStore();
+  const { snap, patch, readOnly } = useStore();
   const [params, setParams] = useSearchParams();
   const group = params.get('g') ?? TOPSET_GROUPS[0].code;
   const exId = params.get('ex');
   const [addEx, setAddEx] = useState(false);
   const [setForm, setSetForm] = useState<TopSet | 'new' | null>(null);
-  const [mode, setMode] = useState<'weight' | 'reps'>('weight');
+  const [mode, setMode] = useState<'weight' | 'reps' | 'e1rm'>('weight');
   const [load, setLoad] = useState<number | null>(null);
 
   const exercises = snap.exercises.filter((e) => e.muscleGroup === group && !e.archived);
@@ -26,7 +27,9 @@ export function TopSets() {
   const sets = useMemo(() => snap.topSets.filter((s) => s.exerciseId === ex?.id), [snap.topSets, ex]);
   const loads = distinctLoads(sets);
   const activeLoad = load != null && loads.includes(load) ? load : loads[0] ?? null;
-  const points = mode === 'weight' ? progressByWeight(sets) : activeLoad != null ? progressByReps(sets, activeLoad) : [];
+  const points = mode === 'weight' ? progressByWeight(sets) : mode === 'e1rm' ? progressByE1RM(sets) : activeLoad != null ? progressByReps(sets, activeLoad) : [];
+  const prs = useMemo(() => personalRecords(sets), [sets]);
+  const best = sets.reduce<TopSet | null>((b, s) => (!b || estimate1RM(s.loadKg, s.reps) > estimate1RM(b.loadKg, b.reps) ? s : b), null);
   const table = [...sets].sort((a, b) => (a.localDate === b.localDate ? b.loadKg - a.loadKg : a.localDate < b.localDate ? 1 : -1));
 
   const select = (g: string, e?: string) => setParams(e ? { g, ex: e } : { g }, { replace: true });
@@ -46,29 +49,30 @@ export function TopSets() {
         {exercises.map((e) => (
           <button key={e.id} className={`tab ${e.id === ex?.id ? 'active' : ''}`} onClick={() => select(group, e.id)}>{exTitle(e)}</button>
         ))}
-        <button className="tab" onClick={() => setAddEx(true)}>+ 종목 추가</button>
+        {!readOnly && <button className="tab" onClick={() => setAddEx(true)}>+ 종목 추가</button>}
       </div>
 
       {!ex ? (
-        <div className="card empty">{exercises.length ? '운동 종류를 선택하세요.' : '이 부위에 등록된 종목이 없습니다. 종목을 추가하세요.'}</div>
+        <div className="card empty">{exercises.length ? '운동 종류를 선택하세요.' : readOnly ? '이 부위에 등록된 종목이 없습니다.' : '이 부위에 등록된 종목이 없습니다. 종목을 추가하세요.'}</div>
       ) : (
         <>
           <section className="card">
             <div className="card-title">
               <span>{exTitle(ex)} <span className="badge gray">{basisLabel(ex.loadBasis)}</span></span>
-              <button className="btn small primary" onClick={() => setSetForm('new')}>기록 추가</button>
+              {!readOnly && <button className="btn small primary" onClick={() => setSetForm('new')}>기록 추가</button>}
             </div>
             {sets.length === 0 ? (
               <div className="empty">
                 <p>아직 기록이 없습니다.</p>
-                <button className="btn primary" onClick={() => setSetForm('new')}>첫 기록 추가</button>
+                {!readOnly && <button className="btn primary" onClick={() => setSetForm('new')}>첫 기록 추가</button>}
               </div>
             ) : (
               <>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8, alignItems: 'center' }}>
                   <div className="seg">
                     <button className={mode === 'weight' ? 'on' : ''} onClick={() => setMode('weight')}>중량</button>
-                    <button className={mode === 'reps' ? 'on' : ''} onClick={() => setMode('reps')}>동일 중량 횟수</button>
+                    <button className={mode === 'e1rm' ? 'on' : ''} onClick={() => setMode('e1rm')}>추정 1RM</button>
+                    <button className={mode === 'reps' ? 'on' : ''} onClick={() => setMode('reps')}>같은 중량 횟수</button>
                   </div>
                   {mode === 'reps' && (
                     <select className="btn small" aria-label="중량 선택" value={activeLoad ?? ''} onChange={(e) => setLoad(Number(e.target.value))}>
@@ -79,16 +83,23 @@ export function TopSets() {
                 <LineChart
                   key={`${mode}-${activeLoad}`}
                   points={points}
-                  yKey={mode === 'weight' ? 'loadKg' : 'reps'}
-                  yLabel={mode === 'weight' ? `${basisLabel(ex.loadBasis)} (kg)` : `${activeLoad}kg 성공 횟수 (회)`}
+                  yKey={mode === 'weight' ? 'loadKg' : mode === 'e1rm' ? 'e1rm' : 'reps'}
+                  yLabel={mode === 'weight' ? `${basisLabel(ex.loadBasis)} (kg)` : mode === 'e1rm' ? '추정 1RM (kg)' : `${activeLoad}kg 성공 횟수 (회)`}
+                  badges={prs}
                   renderDetail={(p) => (
                     <>
-                      <b className="num">{shortDate(p.date)}</b> · <span className="num">{p.loadKg}kg × {p.reps}회</span>
+                      <b className="num">{shortDate(p.date)}</b> · <span className="num">{p.loadKg}kg × {p.reps}회 · 1RM≈{p.e1rm.toFixed(1)}kg</span>
+                      {prs.get(p.set.id)?.map((k) => <span key={k} className="badge pr" style={{ marginLeft: 6 }}>PR {PR_LABEL[k]}</span>)}
                       {p.set.loadNote && <> · {p.set.loadNote}</>}
                       {p.set.memo && <div className="muted">{p.set.memo}</div>}
                     </>
                   )}
                 />
+                {best && (
+                  <p className="muted num" style={{ fontSize: 13, margin: '8px 0 0' }}>
+                    최고 추정 1RM {estimate1RM(best.loadKg, best.reps).toFixed(1)}kg ({shortDate(best.localDate)} {best.loadKg}kg × {best.reps}회) · Epley 공식 추정치
+                  </p>
+                )}
               </>
             )}
           </section>
@@ -96,13 +107,14 @@ export function TopSets() {
           {sets.length > 0 && (
             <div className="table-wrap">
               <table style={{ minWidth: 360 }}>
-                <thead><tr><th>날짜</th><th>중량 kg</th><th>횟수</th><th>표기·메모</th></tr></thead>
+                <thead><tr><th>날짜</th><th>중량 kg</th><th>횟수</th><th>1RM</th><th>표기·메모</th></tr></thead>
                 <tbody>
                   {table.map((s) => (
-                    <tr key={s.id} className="clickable" onClick={() => setSetForm(s)}>
-                      <td className="num">{shortDate(s.localDate)}</td>
+                    <tr key={s.id} className={readOnly ? '' : 'clickable'} onClick={() => !readOnly && setSetForm(s)}>
+                      <td className="num">{shortDate(s.localDate)}{prs.has(s.id) && <span className="badge pr" style={{ marginLeft: 4 }}>PR</span>}</td>
                       <td className="num">{s.loadKg}</td>
                       <td className="num">{s.reps}</td>
+                      <td className="num">{estimate1RM(s.loadKg, s.reps).toFixed(1)}</td>
                       <td style={{ whiteSpace: 'normal', textAlign: 'left', maxWidth: 160 }}>{[s.loadNote, s.memo].filter(Boolean).join(' · ') || '—'}</td>
                     </tr>
                   ))}
@@ -110,9 +122,9 @@ export function TopSets() {
               </table>
             </div>
           )}
-          <button className="btn ghost small" onClick={() => {
+          {!readOnly && <button className="btn ghost small" onClick={() => {
             if (confirm(`‘${exTitle(ex)}’ 종목을 보관할까요? 기록은 유지됩니다.`)) patch('exercises', ex, { archived: true }).then(() => select(group), () => {});
-          }}>종목 보관</button>
+          }}>종목 보관</button>}
         </>
       )}
 
@@ -123,7 +135,9 @@ export function TopSets() {
 }
 
 function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () => void; onSaved: (id: string) => void }) {
-  const { saveExercise } = useStore();
+  const { saveExercise, snap } = useStore();
+  const existing = new Set(snap.exercises.filter((e) => e.muscleGroup === group && !e.archived).map((e) => `${e.name}|${e.equipmentVariant ?? ''}`));
+  const presets = (EXERCISE_PRESETS[group] ?? []).filter((p) => !existing.has(`${p.name}|${p.equipment ?? ''}`));
   const [f, setF] = useState({ name: '', subpart: '', equipmentVariant: '', loadBasis: 'total' as LoadBasis });
   const [err, setErr] = useState<string | null>(null);
   async function save() {
@@ -142,7 +156,20 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
   return (
     <Sheet title="종목 추가" onClose={onClose}>
       <div style={{ display: 'grid', gap: 10 }}>
-        <label className="field"><span>운동 종류 *</span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="예: 레그 프레스" autoFocus /></label>
+        {presets.length > 0 && (
+          <div>
+            <div className="muted" style={{ fontSize: 13, marginBottom: 6 }}>자주 쓰는 종목에서 고르기</div>
+            <div className="chips" style={{ justifyContent: 'flex-start' }}>
+              {presets.map((p) => (
+                <button key={p.name + (p.equipment ?? '')} type="button" className={`chip-btn ${f.name === p.name ? 'on' : ''}`}
+                  onClick={() => setF({ ...f, name: p.name, equipmentVariant: p.equipment ?? '', loadBasis: p.loadBasis })}>
+                  {p.name}{p.equipment && <span className="muted"> · {p.equipment}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <label className="field"><span>운동 종류 *</span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="예: 레그 프레스" /></label>
         <label className="field"><span>기구·변형 (다른 머신, 밴드 유무 등)</span><input value={f.equipmentVariant} onChange={(e) => setF({ ...f, equipmentVariant: e.target.value })} placeholder="예: A사 머신" /></label>
         <label className="field"><span>세부 부위</span><input value={f.subpart} onChange={(e) => setF({ ...f, subpart: e.target.value })} /></label>
         <label className="field"><span>중량 기준 *</span>

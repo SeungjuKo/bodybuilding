@@ -9,7 +9,7 @@ const KEY = 'daily-list-state';
 type Tab = 'past' | 'upcoming';
 
 export function DailyList() {
-  const { snap, today } = useStore();
+  const { snap, today, base } = useStore();
   const nav = useNavigate();
   const saved = useMemo(() => {
     try { return JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as { tab: Tab; limit: number; y: number } | null; } catch { return null; }
@@ -35,7 +35,7 @@ export function DailyList() {
     <>
       <PageHead title="DAILY" right={
         <input type="date" aria-label="날짜로 이동" className="btn small" style={{ maxWidth: 150 }}
-          onChange={(e) => { if (isDateKey(e.target.value)) { remember(); nav(`/daily/${e.target.value}`); } }} />
+          onChange={(e) => { if (isDateKey(e.target.value)) { remember(); nav(`${base}/daily/${e.target.value}`); } }} />
       } />
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'past'} className={`tab ${tab === 'past' ? 'active' : ''}`} onClick={() => setTab('past')}>오늘·지난 기록</button>

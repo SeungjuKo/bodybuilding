@@ -1,0 +1,51 @@
+/** Supabase Auth 오류를 한국어로 바꾼다 */
+export function authErrorKo(e: { message?: string; code?: string; status?: number } | null | undefined): string {
+  if (!e) return '';
+  const code = e.code ?? '';
+  const m = (e.message ?? '').toLowerCase();
+  const map: Record<string, string> = {
+    invalid_credentials: '이메일 또는 비밀번호가 맞지 않습니다.',
+    email_not_confirmed: '이메일 인증을 마치지 않았습니다. 받은 메일의 확인 링크를 눌러 주세요.',
+    user_already_exists: '이미 가입된 이메일입니다. 로그인하거나 비밀번호를 재설정하세요.',
+    email_exists: '이미 가입된 이메일입니다. 로그인하거나 비밀번호를 재설정하세요.',
+    weak_password: '비밀번호가 너무 약합니다. 8자 이상, 문자와 숫자를 섞어 주세요.',
+    over_email_send_rate_limit: '메일을 너무 자주 요청했습니다. 잠시 후 다시 시도하세요.',
+    over_request_rate_limit: '요청이 너무 많습니다. 잠시 후 다시 시도하세요.',
+    signup_disabled: '지금은 새 가입을 받지 않습니다. 운영자에게 초대를 요청하세요.',
+    email_address_invalid: '사용할 수 없는 이메일 주소입니다.',
+    same_password: '이전과 다른 비밀번호를 입력하세요.',
+    captcha_failed: '봇 확인에 실패했습니다. 다시 시도하세요.',
+    otp_expired: '링크가 만료되었습니다. 다시 요청하세요.',
+    session_not_found: '로그인이 만료되었습니다. 다시 로그인하세요.',
+    reauthentication_needed: '보안을 위해 다시 로그인한 뒤 시도하세요.',
+  };
+  if (map[code]) return map[code];
+  if (m.includes('invalid login credentials')) return map.invalid_credentials;
+  if (m.includes('email not confirmed')) return map.email_not_confirmed;
+  if (m.includes('already registered')) return map.user_already_exists;
+  if (m.includes('password should be')) return map.weak_password;
+  if (m.includes('rate limit')) return map.over_email_send_rate_limit;
+  if (m.includes('signups not allowed')) return map.signup_disabled;
+  if (m.includes('captcha')) return map.captcha_failed;
+  if (m.includes('failed to fetch') || m.includes('network')) return '네트워크에 연결할 수 없습니다. 연결을 확인하세요.';
+  return e.message ?? '알 수 없는 오류가 발생했습니다.';
+}
+
+/** 서버 함수에서 던진 오류 코드 → 한국어 */
+export function rpcErrorKo(e: unknown): string {
+  const msg = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : String(e);
+  const map: Record<string, string> = {
+    invite_not_found: '초대 링크를 찾을 수 없습니다. 이미 사용했거나 취소된 링크입니다.',
+    invite_expired: '초대 링크가 만료되었습니다. 새 링크를 요청하세요.',
+    invite_self: '내가 만든 초대 링크입니다. 다른 사람에게 보내 주세요.',
+    group_not_found: '그룹을 찾을 수 없습니다. 초대 코드를 확인하세요.',
+    group_full: '그룹 인원이 가득 찼습니다 (최대 50명).',
+    not_group_owner: '그룹을 만든 사람만 할 수 있습니다.',
+    not_a_member: '그룹 멤버만 볼 수 있습니다.',
+    goal_overlap: '다른 목표와 기간이 겹칩니다.',
+  };
+  for (const [k, v] of Object.entries(map)) if (msg.includes(k)) return v;
+  if (msg.includes('goals_no_overlap') || msg.includes('conflicting key value violates exclusion constraint')) return map.goal_overlap;
+  if (msg.toLowerCase().includes('failed to fetch')) return '네트워크에 연결할 수 없습니다.';
+  return msg;
+}
