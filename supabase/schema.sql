@@ -232,3 +232,8 @@ $$;
 
 grant execute on function ensure_days(date, date) to authenticated;
 grant execute on function ensure_daily_window() to authenticated;
+
+-- 로그인 사용자에게 테이블 권한 부여 (실제 행 접근은 위 RLS 정책이 제한)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on goals, weeks, daily_logs, foods, daily_muscles, exercises, top_sets to authenticated;
+grant select on muscles to authenticated;
