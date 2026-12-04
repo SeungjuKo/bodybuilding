@@ -15,7 +15,7 @@ export function Login() {
     setMsg(null);
     const { error } = mode === 'in'
       ? await supabase.auth.signInWithPassword({ email, password })
-      : await supabase.auth.signUp({ email, password });
+      : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } });
     setBusy(false);
     if (error) setMsg(error.message);
     else if (mode === 'up') setMsg('가입 확인 메일을 확인한 뒤 로그인하세요.');
