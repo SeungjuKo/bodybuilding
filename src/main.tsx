@@ -6,6 +6,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import './components/InstallBanner';
 import { installGlobalErrorLogging } from './data/errorLog';
 import { registerServiceWorker } from './data/push';
+import '@fontsource/fraunces/latin-600.css';
 import './styles.css';
 
 installGlobalErrorLogging();

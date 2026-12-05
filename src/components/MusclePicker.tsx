@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { useStore } from '../data/store';
 import { musclesByDaily, recoveryFor, type Recovery } from '../domain/calc';
-import { MUSCLES, STAT_GROUPS } from '../domain/muscles';
+import { groupColor, groupLabel, MUSCLES } from '../domain/muscles';
 import type { DailyLog } from '../domain/types';
 import { Sheet } from './ui';
 
@@ -31,30 +31,33 @@ export function MusclePicker({ daily, selected, onClose }: { daily: DailyLog; se
   return (
     <Sheet title="운동 부위" onClose={onClose}>
       <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
-        선택한 날짜 이전의 가장 최근 운동일 기준 경과일 · 0~2일 빨강 · 3일 노랑 · 4일 이상 초록
+        눌러서 켜고 끄기 · 아래 글씨는 이 날짜 전 마지막 운동 후 지난 날 (4일 이상이면 회복)
       </p>
-      {STAT_GROUPS.map((g) => (
-        <div className="muscle-group" key={g.code}>
-          <h3>{g.label}</h3>
-          {MUSCLES.filter((m) => m.group === g.code).map((m) => {
-            const on = selected.includes(m.code);
-            const r = recoveryFor(snap, g.code, daily.localDate, today, m.code, mus);
-            return (
-              <button
-                key={m.code}
-                className={`muscle-opt ${on ? 'selected' : ''}`}
-                aria-pressed={on}
-                disabled={busy === m.code}
-                onClick={() => toggle(m.code)}
-              >
-                <span className="check">{on ? '✓' : ''}</span>
-                <span className="mname">{m.label}</span>
-                <RecoveryBadge r={r} />
-              </button>
-            );
-          })}
-        </div>
-      ))}
+      <div className="pad">
+        {MUSCLES.map((m) => {
+          const on = selected.includes(m.code);
+          const r = recoveryFor(snap, m.group, daily.localDate, today, m.code, mus);
+          const c = groupColor(m.group);
+          const sub = on ? '기록함' : r.kind === 'same-day' ? '같은 날 기록' : r.kind === 'first' ? '첫 기록' : `${r.days}일${r.days >= 4 ? ' · 회복' : ' 전'}`;
+          return (
+            <button
+              key={m.code}
+              className={`pad-key ${on ? 'on' : ''}`}
+              style={{ '--key-color': c.color, '--key-on': c.onColor } as CSSProperties}
+              aria-pressed={on}
+              aria-label={`${groupLabel(m.group)} · ${m.label}, ${sub}`}
+              disabled={busy === m.code}
+              onClick={() => toggle(m.code)}
+            >
+              <span className="pk-name">{m.label}</span>
+              <span className="pk-sub">{sub}</span>
+            </button>
+          );
+        })}
+      </div>
+      <button className="btn primary block" style={{ marginTop: 16 }} onClick={onClose}>
+        완료 · {selected.length}개 부위
+      </button>
     </Sheet>
   );
 }

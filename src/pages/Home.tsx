@@ -1,98 +1,243 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { InstallBanner } from '../components/InstallBanner';
 import { MemoSheet } from '../components/MemoSheet';
-import { StatsView } from '../components/StatsView';
+import { MusclePicker } from '../components/MusclePicker';
 import { TrendChart } from '../components/TrendChart';
-import { MuscleChips, PageHead, Signed } from '../components/ui';
+import { Signed } from '../components/ui';
 import { useCurrentGoal, useDailyView } from '../data/selectors';
 import { useStore } from '../data/store';
-import { fmtKcal, fmtKg, fmtProtein, goalStats, MILEAGE_LABEL, tenthsToKg, weekStats } from '../domain/calc';
+import {
+  fmtKcal, fmtKg, fmtProtein, foodLibrary, MILEAGE_LABEL, musclesByDaily, quickFoods, recoveryFor, weekStats,
+} from '../domain/calc';
 import { addDays, dRemaining, mondayOf, shortDate } from '../domain/dates';
+import { groupColor, STAT_GROUPS } from '../domain/muscles';
+import type { GoalType } from '../domain/types';
 import { useWeightTrend } from './WeightPage';
 
+const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
+function longDate(key: string) {
+  const [y, m, d] = key.split('-').map(Number);
+  return `${m}월 ${d}일 ${WEEKDAY[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}요일`;
+}
+
+/** 목표 대비 차이가 목표 방향에 맞는지 */
+function onTrack(type: GoalType, diff: number) {
+  if (type === 'bulk') return diff >= 0;
+  if (type === 'maintain') return Math.abs(diff) <= 0.5;
+  return diff <= 0;
+}
+
 export function Home() {
-  const { snap, today, base, readOnly, ownerName, mode } = useStore();
+  const { snap, today, base, readOnly, ownerName, mode, ensureDay, patch } = useStore();
   const goal = useCurrentGoal();
   const v = useDailyView(today);
   const trend = useWeightTrend(30);
   const [memoOpen, setMemoOpen] = useState(false);
+  const [padOpen, setPadOpen] = useState(false);
   const monday = mondayOf(today);
   const week = useMemo(() => weekStats(snap, monday, today), [snap, monday, today]);
-  const gStats = useMemo(() => (goal ? goalStats(snap, goal, today) : null), [snap, goal, today]);
   const upcoming = goal && goal.linkStart > today;
-  const mileageLabel = v?.goal ? MILEAGE_LABEL[v.goal.goalType] : '적립 마일리지';
+
+  useEffect(() => {
+    if (!v && !readOnly) ensureDay(today).catch(() => {});
+  }, [v, readOnly, ensureDay, today]);
 
   return (
-    <>
-      <PageHead
-        title={readOnly ? <span>{ownerName || '공유받은'}님의 기록</span> : <Link to="/">보디빌딩</Link>}
-        back={readOnly ? '/sharing' : undefined}
-        right={!readOnly && goal && <button className="btn small" onClick={() => setMemoOpen(true)}>메모</button>}
-      />
+    <div className="home">
+      <header className="home-head">
+        <div>
+          <div className="home-date">{readOnly ? `${ownerName || '공유받은'}님의 기록` : longDate(today)}</div>
+          {goal ? (
+            <Link to={`${base}/goals/${goal.id}`} className="home-goal">
+              {goal.name} · {upcoming ? `${shortDate(goal.linkStart)} 시작` : dRemaining(goal.endDate, today)}
+            </Link>
+          ) : (
+            <div className="home-goal muted">진행 중인 목표 없음</div>
+          )}
+        </div>
+        {readOnly ? (
+          <Link to="/sharing" className="btn small ghost">나가기</Link>
+        ) : goal ? (
+          <button className="btn small ghost" onClick={() => setMemoOpen(true)}>메모</button>
+        ) : (
+          <Link to="/goals/new" className="btn small primary">목표 만들기</Link>
+        )}
+      </header>
+
       {mode === 'local' && !readOnly && <p className="banner">로컬 모드 · 이 브라우저에만 저장됩니다.</p>}
       {!readOnly && <InstallBanner />}
 
-      {goal ? (
-        <Link to={`${base}/goals/${goal.id}`} className="card">
-          <div className="goal-hero">
-            <div>
-              <div className="eyebrow">{upcoming ? `예정 목표 · ${shortDate(goal.linkStart)} 시작` : '목표'}</div>
-              <div style={{ fontWeight: 700, fontSize: 18 }}>{goal.name}</div>
-            </div>
-            <div className="dday num">{dRemaining(goal.endDate, today)}</div>
-          </div>
-        </Link>
-      ) : (
-        <section className="card">
-          <div className="card-title">진행 중인 목표가 없습니다</div>
-          <p className="muted" style={{ margin: '0 0 10px', fontSize: 14 }}>기록은 계속 쌓이지만 목표 체중·마일리지는 목표 기간에만 계산됩니다.</p>
-          {!readOnly && <Link to="/goals/new" className="btn primary block">새 목표 만들기</Link>}
-        </section>
-      )}
+      <WeightHero
+        measured={v?.daily.measuredKg ?? null}
+        targetTenths={v?.targetTenths ?? null}
+        goalType={v?.goal?.goalType ?? 'cut'}
+        lastKg={trend.measured.filter((p) => p.date < today).pop()?.kg ?? null}
+        readOnly={readOnly || !v}
+        onSave={(kg) => (v ? patch('daily_logs', v.daily, { measuredKg: kg }) : Promise.resolve())}
+      />
 
-      {v && (
-        <Link to={`${base}/daily/${today}`} className="card">
-          <div className="card-title">
-            <span>오늘 · <span className="num">{v.title}</span></span>
-            <span className="chev">{readOnly ? '보기' : '편집'} ›</span>
-          </div>
-          <div className="mini-grid">
-            <div><div className="k">목표 체중</div><div className="v num">{tenthsToKg(v.targetTenths)}<span className="unit"> kg</span></div></div>
-            <div><div className="k">실측 체중</div><div className="v num">{fmtKg(v.daily.measuredKg)}<span className="unit"> kg</span></div></div>
-            <div><div className="k">총칼로리</div><div className="v num">{v.totals.kcal == null ? <span className="muted" style={{ fontSize: 14 }}>기록 없음</span> : <>{fmtKcal(v.totals.kcal)}<span className="unit"> kcal</span></>}</div></div>
-            <div><div className="k">총단백질</div><div className="v num">{fmtProtein(v.totals.protein)}<span className="unit"> g</span></div></div>
-            <div><div className="k">{mileageLabel}</div><div className="v"><Signed n={v.accrued} /></div></div>
-            <div><div className="k">유산소</div><div className="v num">{fmtKcal(v.daily.cardioKcal)}<span className="unit"> kcal</span></div></div>
-            <div style={{ gridColumn: '1 / -1' }}><div className="k">운동 부위</div><div style={{ display: 'flex' }}><MuscleChips codes={v.muscles} /></div></div>
-          </div>
-        </Link>
-      )}
-
-      <Link to={`${base}/weight`} className="card">
-        <div className="card-title"><span>체중 추세 <span className="muted" style={{ fontWeight: 400, fontSize: 14 }}>최근 30일</span></span><span className="chev">›</span></div>
+      <Link to={`${base}/weight`} className="home-section" aria-label="체중 추세 자세히">
+        <h2>체중 추세 <span className="muted">최근 30일</span></h2>
         <TrendChart {...trend} compact />
       </Link>
 
-      <Link to={`${base}/weekly/${monday}`} className="card">
-        <div className="card-title">
-          <span>이번 주 <span className="muted" style={{ fontWeight: 400, fontSize: 14 }}>{shortDate(monday)}~{shortDate(addDays(monday, 6))}</span></span>
-          <span className="chev">›</span>
+      {v && <DietPanel />}
+
+      <section className="home-section">
+        <div className="home-row">
+          <h2>운동 부위 <span className="muted">마지막 운동 후</span></h2>
+          {!readOnly && v && <button className="btn small primary" onClick={() => setPadOpen(true)}>오늘 기록</button>}
         </div>
-        <StatsView stats={week} compact />
+        <RecoveryBars />
+      </section>
+
+      <Link to={`${base}/weekly/${monday}`} className="home-section">
+        <h2>이번 주 <span className="muted">{shortDate(monday)}~{shortDate(addDays(monday, 6))}</span></h2>
+        <div className="week-row">
+          <div><b className="serif">{fmtKg(week.avgWeight)}</b><span>평균 체중 kg</span></div>
+          <div><b className="serif">{fmtKcal(week.avgKcal)}</b><span>평균 kcal</span></div>
+          <div><b className="serif">{fmtKcal(week.totalCardio)}</b><span>유산소 kcal</span></div>
+        </div>
       </Link>
 
-      {goal && gStats && !upcoming && (
-        <Link to={`${base}/goals/${goal.id}`} className="card">
-          <div className="card-title">
-            <span>목표 기간 통계 <span className="muted" style={{ fontWeight: 400, fontSize: 14 }}>{shortDate(goal.statsStart)}~{shortDate(gStats.to < goal.statsStart ? goal.statsStart : gStats.to)}</span></span>
-            <span className="chev">›</span>
-          </div>
-          <StatsView stats={gStats} compact />
-        </Link>
-      )}
-
       {memoOpen && goal && <MemoSheet goal={goal} onClose={() => setMemoOpen(false)} />}
-    </>
+      {padOpen && v && <MusclePicker daily={v.daily} selected={v.muscles} onClose={() => setPadOpen(false)} />}
+    </div>
+  );
+}
+
+/** 오늘 체중: 큰 숫자 + ±0.1 조절 + 기록 */
+function WeightHero({ measured, targetTenths, goalType, lastKg, readOnly, onSave }: {
+  measured: number | null; targetTenths: number | null; goalType: GoalType; lastKg: number | null;
+  readOnly: boolean; onSave: (kg: number) => Promise<void>;
+}) {
+  const start = measured ?? lastKg ?? (targetTenths != null ? targetTenths / 10 : 70);
+  const [draft, setDraft] = useState(Math.round(start * 10));
+  const [busy, setBusy] = useState(false);
+  // 저장된 값이 바뀌면 (다른 기기 동기화 등) 따라간다
+  useEffect(() => { setDraft(Math.round(start * 10)); }, [start]);
+
+  const kg = draft / 10;
+  const saved = measured != null && Math.round(measured * 10) === draft;
+  const shown = readOnly ? measured : kg;
+  const diff = shown != null && targetTenths != null ? Math.round(shown * 10 - targetTenths) / 10 : null;
+
+  async function save() {
+    setBusy(true);
+    try { await onSave(kg); } catch { /* 상태 표시줄에서 재시도 */ } finally { setBusy(false); }
+  }
+
+  return (
+    <section className="hero" aria-label="오늘 체중">
+      <div className={`hero-num serif ${!readOnly && !saved ? 'draft' : ''}`}>
+        {shown == null ? '—' : shown.toFixed(1)}<span className="hero-unit">kg</span>
+      </div>
+      <div className="hero-sub">
+        {diff == null ? (
+          <span className="muted">{targetTenths == null ? '목표 기간이 아닙니다' : '아직 기록 전'}</span>
+        ) : (
+          <>
+            목표 {(targetTenths! / 10).toFixed(1)}kg보다{' '}
+            <b className={onTrack(goalType, diff) ? 'pos' : 'over'}>{diff > 0 ? '+' : diff < 0 ? '−' : '±'}{Math.abs(diff).toFixed(1)}</b>
+          </>
+        )}
+        {!readOnly && measured == null && lastKg != null && <span className="muted"> · 어제까지 {lastKg.toFixed(1)}kg</span>}
+      </div>
+      {!readOnly && (
+        <div className="stepper">
+          <button className="step" aria-label="0.1kg 빼기" onClick={() => setDraft((d) => Math.max(1, d - 1))}>−0.1</button>
+          <button className={`step save ${saved ? 'done' : ''}`} disabled={busy || saved} onClick={save}>
+            {saved ? '저장됨' : busy ? '저장 중' : '기록'}
+          </button>
+          <button className="step" aria-label="0.1kg 더하기" onClick={() => setDraft((d) => Math.min(3999, d + 1))}>+0.1</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** 오늘 식단: 남은 칼로리 + 빠른 추가 */
+function DietPanel() {
+  const { snap, today, base, readOnly, saveFood } = useStore();
+  const v = useDailyView(today)!;
+  const [added, setAdded] = useState<string | null>(null);
+  const quick = useMemo(
+    () => (readOnly ? [] : quickFoods(foodLibrary(snap.foods, snap.favorites), 4)),
+    [snap.foods, snap.favorites, readOnly],
+  );
+  const kcal = v.totals.kcal ?? 0;
+  const budget = v.inStats && v.goal ? v.goal.kcalBudget + v.daily.cardioKcal : null;
+  const left = budget != null ? budget - kcal : null;
+  const pct = budget ? Math.min(100, Math.round((kcal / budget) * 100)) : 0;
+
+  async function add(q: { name: string; kcal: number; proteinG: number }) {
+    const now = new Date().toISOString();
+    try {
+      await saveFood({ id: crypto.randomUUID(), dailyId: v.daily.id, name: q.name, kcal: q.kcal, proteinG: q.proteinG, createdAt: now, updatedAt: now, version: 1 }, true);
+      setAdded(`${q.name} 추가됨`);
+    } catch { /* 상태 표시줄에서 재시도 */ }
+  }
+
+  return (
+    <section className="home-section">
+      <div className="home-row">
+        <h2>식단</h2>
+        <Link to={`${base}/daily/${today}`} className="text-link">{readOnly ? '자세히' : '음식 기록'}</Link>
+      </div>
+      {left != null ? (
+        <div className="diet-big">
+          <b className={`serif ${left < 0 ? 'over' : ''}`}>{fmtKcal(Math.abs(left))}</b>
+          <span>kcal {left < 0 ? '초과' : '남음'}</span>
+        </div>
+      ) : (
+        <div className="diet-big"><b className="serif">{fmtKcal(v.totals.kcal)}</b><span>kcal 먹음</span></div>
+      )}
+      {budget != null && (
+        <div className="bar" role="progressbar" aria-label="섭취 칼로리" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+          <i style={{ width: `${pct}%`, background: left! < 0 ? 'var(--red)' : 'var(--accent)' }} />
+        </div>
+      )}
+      <div className="diet-stats num">
+        <span><b>{fmtKcal(v.totals.kcal)}</b> kcal</span>
+        <span><b>{fmtProtein(v.totals.protein)}</b> g 단백질</span>
+        {v.accrued != null && v.goal && <span><Signed n={v.accrued} /> {MILEAGE_LABEL[v.goal.goalType].replace(' 마일리지', '')}</span>}
+      </div>
+      {quick.length > 0 && (
+        <div className="quick-row">
+          {quick.map((q) => (
+            <button key={q.name} className="chip-btn" onClick={() => add(q)}>
+              {q.name} <span className="muted num">{fmtKcal(q.kcal)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="added" aria-live="polite">{added}</p>
+    </section>
+  );
+}
+
+/** 부위별 회복: 4일이면 막대가 가득 찬다 */
+function RecoveryBars() {
+  const { snap, today } = useStore();
+  const rows = useMemo(() => {
+    const mus = musclesByDaily(snap);
+    return STAT_GROUPS.map((g) => ({ g, r: recoveryFor(snap, g.code, today, today, undefined, mus) }));
+  }, [snap, today]);
+  return (
+    <ul className="recovery">
+      {rows.map(({ g, r }) => {
+        const days = r.kind === 'elapsed' ? r.days : null;
+        const fill = r.kind === 'elapsed' ? Math.min(days!, 4) / 4 : 0;
+        const label = r.kind === 'same-day' ? '오늘' : r.kind === 'first' ? '기록 없음' : `${days}일${days! >= 4 ? ' · 회복' : ''}`;
+        return (
+          <li key={g.code}>
+            <span className="rname">{g.label}</span>
+            <span className="rtrack"><i style={{ width: `${fill * 100}%`, background: groupColor(g.code).color }} /></span>
+            <span className="rdays num">{label}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

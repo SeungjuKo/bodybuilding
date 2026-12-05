@@ -45,3 +45,15 @@ export const MUSCLES: Muscle[] = [
 export const muscleByCode = (code: string) => MUSCLES.find((m) => m.code === code);
 export const groupOf = (code: string) => muscleByCode(code)?.group ?? code;
 export const groupLabel = (group: string) => STAT_GROUPS.find((g) => g.code === group)?.label ?? group;
+
+/** 집계 그룹별 고정 색 (막대·패드 공용). onColor는 그 색 위 글자색 */
+export const GROUP_COLOR: Record<string, { color: string; onColor: string }> = {
+  chest: { color: '#D9A21B', onColor: '#1C1B19' },
+  back: { color: '#2B8A5E', onColor: '#FFFFFF' },
+  legs: { color: '#C8402F', onColor: '#FFFFFF' },
+  shoulders: { color: '#3563C9', onColor: '#FFFFFF' },
+  biceps: { color: '#7E52C2', onColor: '#FFFFFF' },
+  triceps: { color: '#B04A82', onColor: '#FFFFFF' },
+  abs: { color: '#77736B', onColor: '#FFFFFF' },
+};
+export const groupColor = (group: string) => GROUP_COLOR[group] ?? GROUP_COLOR.abs;
