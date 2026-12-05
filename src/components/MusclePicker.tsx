@@ -3,6 +3,7 @@ import { useStore } from '../data/store';
 import { musclesByDaily, recoveryFor, type Recovery } from '../domain/calc';
 import { groupColor, groupLabel, MUSCLES } from '../domain/muscles';
 import type { DailyLog } from '../domain/types';
+import { MuscleFigure } from './MuscleFigure';
 import { Sheet } from './ui';
 
 export function RecoveryBadge({ r }: { r: Recovery }) {
@@ -49,6 +50,7 @@ export function MusclePicker({ daily, selected, onClose }: { daily: DailyLog; se
               disabled={busy === m.code}
               onClick={() => toggle(m.code)}
             >
+              <MuscleFigure code={m.code} />
               <span className="pk-name">{m.label}</span>
               <span className="pk-sub">{sub}</span>
             </button>
