@@ -8,6 +8,7 @@ import { EXERCISE_PRESETS } from '../domain/exercises';
 import { isDateKey, shortDate } from '../domain/dates';
 import { TOPSET_GROUPS } from '../domain/muscles';
 import type { Exercise, LoadBasis, TopSet } from '../domain/types';
+import { MACHINE_BRANDS, machinesFor } from '../domain/machines';
 
 const basisLabel = (b: LoadBasis) => (b === 'per_side' ? '한쪽당 중량' : '총중량');
 const exTitle = (e: Exercise) => [e.name, e.equipmentVariant, e.subpart].filter(Boolean).join(' · ');
@@ -140,6 +141,10 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
   const presets = (EXERCISE_PRESETS[group] ?? []).filter((p) => !existing.has(`${p.name}|${p.equipment ?? ''}`));
   const [f, setF] = useState({ name: '', subpart: '', equipmentVariant: '', loadBasis: 'total' as LoadBasis });
   const [err, setErr] = useState<string | null>(null);
+  const [source, setSource] = useState<'preset' | 'machine'>('preset');
+  const [brandId, setBrandId] = useState<string | null>(null);
+  const brand = MACHINE_BRANDS.find((b) => b.id === brandId) ?? null;
+  const machines = brand ? machinesFor(brand, group).filter((m) => !existing.has(`${m.name}|${brand.label}`)) : [];
   async function save() {
     if (!f.name.trim()) return setErr('운동 이름을 입력하세요');
     const ex: Exercise = {
@@ -156,9 +161,38 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
   return (
     <Sheet title="종목 추가" onClose={onClose}>
       <div style={{ display: 'grid', gap: 10 }}>
-        {presets.length > 0 && (
+        <div className="seg wide" role="tablist">
+          <button type="button" role="tab" aria-selected={source === 'preset'} className={source === 'preset' ? 'on' : ''} onClick={() => setSource('preset')}>자주 쓰는 종목</button>
+          <button type="button" role="tab" aria-selected={source === 'machine'} className={source === 'machine' ? 'on' : ''} onClick={() => setSource('machine')}>머신 회사</button>
+        </div>
+        {source === 'machine' && (
           <div>
-            <div className="muted" style={{ fontSize: 13, marginBottom: 6 }}>자주 쓰는 종목에서 고르기</div>
+            <div className="brand-grid">
+              {MACHINE_BRANDS.map((b) => (
+                <button key={b.id} type="button" className={`brand-btn ${b.id === brandId ? 'on' : ''}`} onClick={() => setBrandId(b.id)}>
+                  <b>{b.label}</b><span>{b.en}</span>
+                </button>
+              ))}
+            </div>
+            {brand && (
+              <>
+                <div className="muted" style={{ fontSize: 13, margin: '10px 0 6px' }}>{brand.label} · {brand.note}</div>
+                {machines.length ? (
+                  <div className="chips" style={{ justifyContent: 'flex-start' }}>
+                    {machines.map((m) => (
+                      <button key={m.name} type="button" className={`chip-btn ${f.name === m.name && f.equipmentVariant === brand.label ? 'on' : ''}`}
+                        onClick={() => setF({ ...f, name: m.name, equipmentVariant: brand.label, loadBasis: m.loadBasis })}>
+                        {m.name}<span className="muted"> · {m.loadBasis === 'per_side' ? '한쪽당' : '총중량'}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : <p className="muted" style={{ fontSize: 13, margin: 0 }}>이 부위 머신은 이미 다 등록했거나 목록에 없어요. 아래에 직접 입력하세요.</p>}
+              </>
+            )}
+          </div>
+        )}
+        {source === 'preset' && presets.length > 0 && (
+          <div>
             <div className="chips" style={{ justifyContent: 'flex-start' }}>
               {presets.map((p) => (
                 <button key={p.name + (p.equipment ?? '')} type="button" className={`chip-btn ${f.name === p.name ? 'on' : ''}`}
@@ -170,7 +204,7 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
           </div>
         )}
         <label className="field"><span>운동 종류 *</span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="예: 레그 프레스" /></label>
-        <label className="field"><span>기구·변형 (다른 머신, 밴드 유무 등)</span><input value={f.equipmentVariant} onChange={(e) => setF({ ...f, equipmentVariant: e.target.value })} placeholder="예: A사 머신" /></label>
+        <label className="field"><span>머신 회사 · 기구 (다른 머신, 밴드 유무 등)</span><input value={f.equipmentVariant} onChange={(e) => setF({ ...f, equipmentVariant: e.target.value })} placeholder="예: 해머 스트렝스" /></label>
         <label className="field"><span>세부 부위</span><input value={f.subpart} onChange={(e) => setF({ ...f, subpart: e.target.value })} /></label>
         <label className="field"><span>중량 기준 *</span>
           <select value={f.loadBasis} onChange={(e) => setF({ ...f, loadBasis: e.target.value as LoadBasis })}>
