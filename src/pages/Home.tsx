@@ -7,7 +7,7 @@ import { Signed } from '../components/ui';
 import { useCurrentGoal, useDailyView } from '../data/selectors';
 import { useStore } from '../data/store';
 import {
-  estimateMaintenance, fmtKcal, fmtKg, fmtProtein, foodLibrary, MILEAGE_LABEL, musclesByDaily, PR_LABEL, quickFoods,
+  estimateMaintenance, fmtKcal, fmtKg, fmtProtein, MILEAGE_LABEL, musclesByDaily, PR_LABEL, recentRepeatFoods,
   recentPRs, recommendGroups, recoveryFor, weekStats,
 } from '../domain/calc';
 import { addDays, dRemaining, mondayOf, shortDate } from '../domain/dates';
@@ -187,25 +187,13 @@ function WeightHero({ measured, targetTenths, goalType, lastKg, readOnly, onSave
   );
 }
 
-/** 기록이 쌓이기 전 보여 줄 기본 음식 (1회 제공량 기준 대략값) */
-const STARTER_FOODS = [
-  { name: '닭가슴살 100g', kcal: 165, proteinG: 31 },
-  { name: '현미밥 1공기', kcal: 300, proteinG: 6 },
-  { name: '계란 1개', kcal: 75, proteinG: 6 },
-  { name: '프로틴 1스쿱', kcal: 120, proteinG: 24 },
-];
-
 /** 오늘 식단: 남은 칼로리 + 빠른 추가 + 유산소 */
 function DietPanel() {
   const { snap, today, base, readOnly, saveFood, patch } = useStore();
   const v = useDailyView(today)!;
   const goal = useCurrentGoal();
   const [added, setAdded] = useState<string | null>(null);
-  const quick = useMemo(() => {
-    if (readOnly) return [];
-    const mine = quickFoods(foodLibrary(snap.foods, snap.favorites), 4);
-    return mine.length >= 2 ? mine : STARTER_FOODS;
-  }, [snap.foods, snap.favorites, readOnly]);
+  const quick = useMemo(() => (readOnly ? [] : recentRepeatFoods(snap, today)), [snap, today, readOnly]);
   const est = useMemo(() => estimateMaintenance(snap, today, goal), [snap, today, goal]);
   const cardio = v.daily.cardioKcal;
   const addCardio = (n: number) => patch('daily_logs', v.daily, { cardioKcal: Math.max(0, cardio + n) }).catch(() => {});
@@ -246,15 +234,20 @@ function DietPanel() {
         <span><b>{fmtProtein(v.totals.protein)}</b> g 단백질</span>
         {v.accrued != null && v.goal && <span><Signed n={v.accrued} /> {MILEAGE_LABEL[v.goal.goalType].replace(' 마일리지', '')}</span>}
       </div>
-      {quick.length > 0 && (
-        <div className="quick-row">
-          {quick.map((q) => (
-            <button key={q.name} className="chip-btn" onClick={() => add(q)}>
-              {q.name} <span className="muted num">{fmtKcal(q.kcal)}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      {!readOnly && (quick.length > 0 ? (
+        <>
+          <div className="quick-label">최근 2주 반복해서 먹은 음식 · 누르면 오늘에 추가</div>
+          <div className="quick-row">
+            {quick.map((q) => (
+              <button key={q.name} className="chip-btn" onClick={() => add(q)} aria-label={`${q.name} ${fmtKcal(q.kcal)}kcal 추가, 최근 ${q.days}일 먹음`}>
+                {q.name} <span className="muted num">{fmtKcal(q.kcal)}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className="quick-label">최근 2주 동안 이틀 이상 먹은 음식이 여기 버튼으로 나와요.</div>
+      ))}
       <p className="added" aria-live="polite">{added}</p>
 
       <div className="cardio-row">

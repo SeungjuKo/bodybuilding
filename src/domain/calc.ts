@@ -499,6 +499,30 @@ export function quickFoods(lib: FoodSuggestion[], limit = 10): FoodSuggestion[] 
   return lib.filter((e) => e.favoriteId || e.count >= 2).sort(rank).slice(0, limit);
 }
 
+/** 최근 반복해서 먹은 음식: 최근 days일 동안 서로 다른 2일 이상 먹은 음식.
+ *  먹은 날 수 → 마지막으로 먹은 때 순. 수치는 가장 최근에 먹은 값. */
+export function recentRepeatFoods(snap: Snapshot, today: string, days = 14, limit = 6): (FoodSuggestion & { days: number })[] {
+  const from = addDays(today, -(days - 1));
+  const dateOf = new Map(snap.dailies.map((d) => [d.id, d.localDate]));
+  const map = new Map<string, FoodSuggestion & { days: number; dates: Set<string> }>();
+  for (const f of snap.foods) {
+    const date = dateOf.get(f.dailyId);
+    if (!date || date < from || date > today) continue;
+    const key = normalizeFoodName(f.name);
+    const e = map.get(key) ?? { name: f.name, kcal: f.kcal, proteinG: f.proteinG, count: 0, lastUsed: '', favoriteId: null, days: 0, dates: new Set<string>() };
+    e.count++;
+    e.dates.add(date);
+    const stamp = `${date}|${f.createdAt}`;
+    if (stamp >= e.lastUsed) Object.assign(e, { name: f.name, kcal: f.kcal, proteinG: f.proteinG, lastUsed: stamp });
+    map.set(key, e);
+  }
+  return [...map.values()]
+    .map(({ dates, ...e }) => ({ ...e, days: dates.size }))
+    .filter((e) => e.days >= 2)
+    .sort((a, b) => b.days - a.days || (a.lastUsed < b.lastUsed ? 1 : a.lastUsed > b.lastUsed ? -1 : 0))
+    .slice(0, limit);
+}
+
 /** date 이전에 음식 기록이 있는 가장 최근 날짜 */
 export function previousFoodDay(snap: Snapshot, date: string): { daily: DailyLog; foods: Food[] } | null {
   const foodsBy = indexFoods(snap.foods);

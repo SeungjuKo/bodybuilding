@@ -404,3 +404,5 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line); te
 .machine-photo { display: grid; gap: 8px; margin-bottom: 12px; }
 .machine-photo img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; background: var(--surface-2); }
 .mp-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.quick-label { margin-top: 12px; font-size: 12px; color: var(--muted); }
+.quick-label + .quick-row { margin-top: 6px; }
