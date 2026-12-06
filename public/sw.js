@@ -1,7 +1,7 @@
 // 서비스 워커: 알림 + 오프라인에서도 앱 화면 열기
 // 화면(HTML)은 항상 네트워크 먼저 → 실패하면 저장해 둔 화면. 해시가 붙은 파일은 저장본 먼저.
 // 기록 데이터(Supabase)는 다른 주소라 여기서 저장하지 않는다 (앱이 따로 처리).
-const CACHE = 'shell-v1';
+const CACHE = 'shell-v2';
 
 async function precache() {
   const cache = await caches.open(CACHE);
@@ -11,7 +11,7 @@ async function precache() {
   await cache.put('/index.html', res);
   const assets = [...new Set(html.match(/\/assets\/[^"' )]+/g) ?? [])];
   await Promise.all(
-    ['/manifest.webmanifest', '/icon-192.png', '/icon.svg', ...assets].map((u) => cache.add(u).catch(() => {})),
+    ['/manifest.webmanifest', ...assets].map((u) => cache.add(u).catch(() => {})),
   );
 }
 
