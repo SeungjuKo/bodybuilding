@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { InstallBanner } from '../components/InstallBanner';
-import { MemoSheet } from '../components/MemoSheet';
 import { MusclePicker } from '../components/MusclePicker';
 import { TrendChart } from '../components/TrendChart';
 import { Signed } from '../components/ui';
 import { useCurrentGoal, useDailyView } from '../data/selectors';
 import { useStore } from '../data/store';
 import {
-  fmtKcal, fmtKg, fmtProtein, foodLibrary, MILEAGE_LABEL, musclesByDaily, quickFoods, recoveryFor, weekStats,
+  estimateMaintenance, fmtKcal, fmtKg, fmtProtein, foodLibrary, MILEAGE_LABEL, musclesByDaily, PR_LABEL, quickFoods,
+  recentPRs, recommendGroups, recoveryFor, weekStats,
 } from '../domain/calc';
 import { addDays, dRemaining, mondayOf, shortDate } from '../domain/dates';
-import { groupColor, STAT_GROUPS } from '../domain/muscles';
+import { groupColor, groupLabel, STAT_GROUPS } from '../domain/muscles';
 import type { GoalType } from '../domain/types';
 import { useWeightTrend } from './WeightPage';
 
@@ -33,11 +33,11 @@ export function Home() {
   const goal = useCurrentGoal();
   const v = useDailyView(today);
   const trend = useWeightTrend(30);
-  const [memoOpen, setMemoOpen] = useState(false);
   const [padOpen, setPadOpen] = useState(false);
   const monday = mondayOf(today);
   const week = useMemo(() => weekStats(snap, monday, today), [snap, monday, today]);
   const upcoming = goal && goal.linkStart > today;
+  const prs = useMemo(() => recentPRs(snap, today).slice(0, 2), [snap, today]);
 
   useEffect(() => {
     if (!v && !readOnly) ensureDay(today).catch(() => {});
@@ -58,9 +58,7 @@ export function Home() {
         </div>
         {readOnly ? (
           <Link to="/sharing" className="btn small ghost">나가기</Link>
-        ) : goal ? (
-          <button className="btn small ghost" onClick={() => setMemoOpen(true)}>메모</button>
-        ) : (
+        ) : goal ? null : (
           <Link to="/goals/new" className="btn small primary">목표 만들기</Link>
         )}
       </header>
@@ -77,7 +75,16 @@ export function Home() {
         onSave={(kg) => (v ? patch('daily_logs', v.daily, { measuredKg: kg }) : Promise.resolve())}
       />
 
-      <Link to={`${base}/weight`} className="home-section" aria-label="체중 추세 자세히">
+      {prs.length > 0 && (
+        <Link to={`${base}/topsets`} className="pr-strip">
+          <b>최근 신기록</b>
+          {prs.map((p) => (
+            <span key={p.set.id} className="num">{p.exerciseName} {p.set.loadKg}kg × {p.set.reps} · {p.kinds.map((k) => PR_LABEL[k]).join('·')} ({shortDate(p.set.localDate)})</span>
+          ))}
+        </Link>
+      )}
+
+      <Link to={`${base}/trend`} className="home-section" aria-label="체중 추세 자세히">
         <h2>체중 추세 <span className="muted">최근 30일</span></h2>
         <TrendChart {...trend} compact />
       </Link>
@@ -89,6 +96,7 @@ export function Home() {
           <h2>운동 부위 <span className="muted">마지막 운동 후</span></h2>
           {!readOnly && v && <button className="btn small primary" onClick={() => setPadOpen(true)}>오늘 기록</button>}
         </div>
+        <Recommend />
         <RecoveryBars />
       </section>
 
@@ -101,7 +109,6 @@ export function Home() {
         </div>
       </Link>
 
-      {memoOpen && goal && <MemoSheet goal={goal} onClose={() => setMemoOpen(false)} />}
       {padOpen && v && <MusclePicker daily={v.daily} selected={v.muscles} onClose={() => setPadOpen(false)} />}
     </div>
   );
@@ -115,6 +122,7 @@ function WeightHero({ measured, targetTenths, goalType, lastKg, readOnly, onSave
   const start = measured ?? lastKg ?? (targetTenths != null ? targetTenths / 10 : 70);
   const [draft, setDraft] = useState(Math.round(start * 10));
   const [busy, setBusy] = useState(false);
+  const [typing, setTyping] = useState<string | null>(null);
   // 저장된 값이 바뀌면 (다른 기기 동기화 등) 따라간다
   useEffect(() => { setDraft(Math.round(start * 10)); }, [start]);
 
@@ -123,16 +131,37 @@ function WeightHero({ measured, targetTenths, goalType, lastKg, readOnly, onSave
   const shown = readOnly ? measured : kg;
   const diff = shown != null && targetTenths != null ? Math.round(shown * 10 - targetTenths) / 10 : null;
 
-  async function save() {
+  async function save(value = kg) {
     setBusy(true);
-    try { await onSave(kg); } catch { /* 상태 표시줄에서 재시도 */ } finally { setBusy(false); }
+    try { await onSave(value); } catch { /* 상태 표시줄에서 재시도 */ } finally { setBusy(false); }
+  }
+  /** 숫자를 눌러 직접 입력: Enter 또는 바깥을 누르면 바로 저장 */
+  function commitTyping() {
+    const n = Number((typing ?? '').trim().replace(',', '.'));
+    setTyping(null);
+    if (!Number.isFinite(n) || n <= 20 || n >= 400) return;
+    const t = Math.round(n * 10);
+    setDraft(t);
+    if (measured == null || Math.round(measured * 10) !== t) void save(t / 10);
   }
 
   return (
     <section className="hero" aria-label="오늘 체중">
-      <div className={`hero-num serif ${!readOnly && !saved ? 'draft' : ''}`}>
-        {shown == null ? '—' : shown.toFixed(1)}<span className="hero-unit">kg</span>
-      </div>
+      {typing != null ? (
+        <div className="hero-num serif">
+          <input className="hero-input serif" inputMode="decimal" aria-label="오늘 체중 직접 입력" autoFocus value={typing}
+            onChange={(e) => setTyping(e.target.value)} onBlur={commitTyping}
+            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setTyping(null); }} />
+          <span className="hero-unit">kg</span>
+        </div>
+      ) : readOnly ? (
+        <div className="hero-num serif">{shown == null ? '—' : shown.toFixed(1)}<span className="hero-unit">kg</span></div>
+      ) : (
+        <button type="button" className={`hero-num serif hero-tap ${!saved ? 'draft' : ''}`} aria-label={`오늘 체중 ${kg.toFixed(1)}kg, 눌러서 직접 입력`}
+          onClick={() => setTyping(kg.toFixed(1))}>
+          {kg.toFixed(1)}<span className="hero-unit">kg</span>
+        </button>
+      )}
       <div className="hero-sub">
         {diff == null ? (
           <span className="muted">{targetTenths == null ? '목표 기간이 아닙니다' : '아직 기록 전'}</span>
@@ -142,12 +171,13 @@ function WeightHero({ measured, targetTenths, goalType, lastKg, readOnly, onSave
             <b className={onTrack(goalType, diff) ? 'pos' : 'over'}>{diff > 0 ? '+' : diff < 0 ? '−' : '±'}{Math.abs(diff).toFixed(1)}</b>
           </>
         )}
-        {!readOnly && measured == null && lastKg != null && <span className="muted"> · 어제까지 {lastKg.toFixed(1)}kg</span>}
+        {!readOnly && measured == null && lastKg != null && <span className="muted"> · 지난 기록 {lastKg.toFixed(1)}kg</span>}
+        {!readOnly && !saved && <span className="muted"> · 숫자를 눌러 직접 입력</span>}
       </div>
       {!readOnly && (
         <div className="stepper">
           <button className="step" aria-label="0.1kg 빼기" onClick={() => setDraft((d) => Math.max(1, d - 1))}>−0.1</button>
-          <button className={`step save ${saved ? 'done' : ''}`} disabled={busy || saved} onClick={save}>
+          <button className={`step save ${saved ? 'done' : ''}`} disabled={busy || saved} onClick={() => save()}>
             {saved ? '저장됨' : busy ? '저장 중' : '기록'}
           </button>
           <button className="step" aria-label="0.1kg 더하기" onClick={() => setDraft((d) => Math.min(3999, d + 1))}>+0.1</button>
@@ -157,15 +187,28 @@ function WeightHero({ measured, targetTenths, goalType, lastKg, readOnly, onSave
   );
 }
 
-/** 오늘 식단: 남은 칼로리 + 빠른 추가 */
+/** 기록이 쌓이기 전 보여 줄 기본 음식 (1회 제공량 기준 대략값) */
+const STARTER_FOODS = [
+  { name: '닭가슴살 100g', kcal: 165, proteinG: 31 },
+  { name: '현미밥 1공기', kcal: 300, proteinG: 6 },
+  { name: '계란 1개', kcal: 75, proteinG: 6 },
+  { name: '프로틴 1스쿱', kcal: 120, proteinG: 24 },
+];
+
+/** 오늘 식단: 남은 칼로리 + 빠른 추가 + 유산소 */
 function DietPanel() {
-  const { snap, today, base, readOnly, saveFood } = useStore();
+  const { snap, today, base, readOnly, saveFood, patch } = useStore();
   const v = useDailyView(today)!;
+  const goal = useCurrentGoal();
   const [added, setAdded] = useState<string | null>(null);
-  const quick = useMemo(
-    () => (readOnly ? [] : quickFoods(foodLibrary(snap.foods, snap.favorites), 4)),
-    [snap.foods, snap.favorites, readOnly],
-  );
+  const quick = useMemo(() => {
+    if (readOnly) return [];
+    const mine = quickFoods(foodLibrary(snap.foods, snap.favorites), 4);
+    return mine.length >= 2 ? mine : STARTER_FOODS;
+  }, [snap.foods, snap.favorites, readOnly]);
+  const est = useMemo(() => estimateMaintenance(snap, today, goal), [snap, today, goal]);
+  const cardio = v.daily.cardioKcal;
+  const addCardio = (n: number) => patch('daily_logs', v.daily, { cardioKcal: Math.max(0, cardio + n) }).catch(() => {});
   const kcal = v.totals.kcal ?? 0;
   const budget = v.inStats && v.goal ? v.goal.kcalBudget + v.daily.cardioKcal : null;
   const left = budget != null ? budget - kcal : null;
@@ -213,8 +256,32 @@ function DietPanel() {
         </div>
       )}
       <p className="added" aria-live="polite">{added}</p>
+
+      <div className="cardio-row">
+        <span>유산소 <b className="num">{fmtKcal(cardio)}</b> kcal</span>
+        {!readOnly && (
+          <span className="cardio-btns">
+            <button className="chip-btn" aria-label="유산소 100kcal 빼기" disabled={cardio <= 0} onClick={() => addCardio(-100)}>−100</button>
+            <button className="chip-btn" onClick={() => addCardio(100)}>+100</button>
+            <button className="chip-btn" onClick={() => addCardio(300)}>+300</button>
+          </span>
+        )}
+      </div>
+
+      {est?.suggestedBudget != null && v.goal && Math.abs(est.suggestedBudget - v.goal.kcalBudget) >= 100 && (
+        <Link to={`${base}/trend`} className="hint-line">
+          최근 3주 추세로는 목표 칼로리 <b className="num">{fmtKcal(est.suggestedBudget)}</b>kcal이 목표 속도에 맞습니다 (지금 {fmtKcal(v.goal.kcalBudget)})
+        </Link>
+      )}
     </section>
   );
+}
+
+function Recommend() {
+  const { snap, today, readOnly } = useStore();
+  const rec = useMemo(() => recommendGroups(snap, today), [snap, today]);
+  if (readOnly || !rec.length) return null;
+  return <p className="recommend">오늘 추천 <b>{rec.map(groupLabel).join(' · ')}</b></p>;
 }
 
 /** 부위별 회복: 4일이면 막대가 가득 찬다 */

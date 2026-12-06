@@ -244,3 +244,55 @@ describe('체중 추세', () => {
     expect(C.targetPath(s.goals, '2027-01-02', '2027-01-05')).toEqual([]);
   });
 });
+
+describe('유지 칼로리 추정', () => {
+  const dates = Array.from({ length: 30 }, (_, i) => C.rangeDatesForTest('2026-11-06', '2026-12-05')[i]);
+  it('하루 0.05kg씩 빠지며 2,000kcal 먹으면 소모는 약 2,385kcal', () => {
+    const s = snapWith(dates);
+    dates.forEach((d, i) => {
+      day(s, d).measuredKg = Math.round((75 - i * 0.05) * 10) / 10;
+      day(s, d).cardioKcal = 100;
+      food(s, d, 2000);
+    });
+    const e = C.estimateMaintenance(s, '2026-12-05', null)!;
+    expect(e.intakeDays).toBe(21);
+    expect(e.weeklyChange).toBeCloseTo(-0.35, 1);
+    expect(e.tdee).toBeGreaterThanOrEqual(2350);
+    expect(e.tdee).toBeLessThanOrEqual(2450);
+    expect(e.maintenance).toBe(e.tdee - 100);
+    expect(e.suggestedBudget).toBeNull();
+  });
+  it('목표 속도에 맞춘 목표 칼로리 제안', () => {
+    const s = snapWith(dates);
+    dates.forEach((d) => { day(s, d).measuredKg = 75; food(s, d, 2500); });
+    const g = { ...goal, dailyDeltaTenths: -1 } as Goal; // 하루 0.1kg 감량 → −770kcal
+    const e = C.estimateMaintenance(s, '2026-12-05', g)!;
+    expect(e.maintenance).toBe(2500);
+    expect(e.suggestedBudget).toBe(1750);
+  });
+  it('음식 기록이 10일 미만이면 추정하지 않는다', () => {
+    const s = snapWith(dates);
+    dates.forEach((d, i) => { day(s, d).measuredKg = 75; if (i % 3 === 0) food(s, d, 2000); });
+    expect(C.estimateMaintenance(s, '2026-12-05', null)).toBeNull();
+  });
+});
+
+describe('추천 부위 · 최근 신기록', () => {
+  it('오래 쉰 부위부터, 오늘 한 부위는 제외', () => {
+    const s = snapWith(['2026-11-28', '2026-11-30', '2026-12-02', '2026-12-05']);
+    const add = (date: string, code: string) => s.dailyMuscles.push({ id: id(), dailyId: day(s, date).id, muscleCode: code });
+    add('2026-11-28', 'chest'); add('2026-11-30', 'lats'); add('2026-12-02', 'legs'); add('2026-12-05', 'biceps');
+    expect(C.recommendGroups(s, '2026-12-05')).toEqual(['chest', 'back']);
+    expect(C.recommendGroups(snapWith(['2026-12-05']), '2026-12-05')).toEqual([]);
+  });
+  it('최근 7일 신기록만', () => {
+    const s = snapWith(['2026-12-05']);
+    s.exercises.push({ id: 'b', name: '벤치프레스', muscleGroup: 'chest', subpart: null, equipmentVariant: null, loadBasis: 'total', archived: false });
+    const mk = (date: string, kg: number, reps: number): TopSet => ({ id: id(), exerciseId: 'b', localDate: date, loadKg: kg, reps, loadNote: null, memo: null, version: 1 });
+    const old = mk('2026-11-01', 80, 5), oldPr = mk('2026-11-10', 85, 5), fresh = mk('2026-12-03', 90, 5);
+    s.topSets.push(old, oldPr, fresh);
+    const r = C.recentPRs(s, '2026-12-05');
+    expect(r.map((x) => x.set.id)).toEqual([fresh.id]);
+    expect(r[0].exerciseName).toBe('벤치프레스');
+  });
+});

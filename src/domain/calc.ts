@@ -517,3 +517,105 @@ export const fmtSigned = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Ma
 
 /** 테스트·유틸용 날짜 범위 */
 export { rangeDates as rangeDatesForTest } from './dates';
+
+// ── 유지 칼로리 추정 ──────────────────────────────────
+
+/** 체지방 1kg ≈ 7,700kcal (추정용 관례값) */
+export const KCAL_PER_KG = 7700;
+
+export interface MaintenanceEstimate {
+  from: string;
+  to: string;
+  /** 음식 기록이 있는 날 수 */
+  intakeDays: number;
+  intakeAvg: number;
+  cardioAvg: number;
+  /** 7일 평균 체중의 주당 변화 (kg) */
+  weeklyChange: number;
+  /** 실제 하루 소모 칼로리 (유산소 포함) */
+  tdee: number;
+  /** 유산소를 뺀 유지 칼로리 = 목표 칼로리와 같은 기준 */
+  maintenance: number;
+  /** 목표 속도에 맞춘 목표 칼로리 제안 (목표 없으면 null) */
+  suggestedBudget: number | null;
+}
+
+const round50 = (n: number) => Math.round(n / 50) * 50;
+
+/**
+ * 최근 기간의 섭취량과 7일 평균 체중 추세로 실제 소모 칼로리를 거꾸로 계산한다.
+ * 섭취 − 소모 = 체중 변화 × 7,700. 오늘은 기록이 덜 끝났을 수 있어 어제까지만 본다.
+ * 음식 기록 10일 이상, 체중 추세 10일 이상이 있어야 추정한다.
+ */
+export function estimateMaintenance(snap: Snapshot, today: string, goal: Goal | null, windowDays = 21): MaintenanceEstimate | null {
+  const to = addDays(today, -1);
+  const from = addDays(to, -(windowDays - 1));
+  const foodsBy = indexFoods(snap.foods);
+  const days = snap.dailies.filter((d) => d.localDate >= from && d.localDate <= to);
+  const intakes = days.map((d) => dayTotals(d, foodsBy.get(d.id)).kcal).filter((k): k is number => k != null);
+  if (intakes.length < 10) return null;
+
+  const avg = movingAverage(weightPoints(snap.dailies, addDays(from, -6), to)).filter((p) => p.date >= from);
+  if (avg.length < 2 || diffDays(avg[avg.length - 1].date, avg[0].date) < 10) return null;
+  // 7일 평균 체중의 기울기 (최소제곱)
+  const xs = avg.map((p) => diffDays(p.date, from));
+  const mx = xs.reduce((a, b) => a + b, 0) / xs.length;
+  const my = avg.reduce((a, p) => a + p.kg, 0) / avg.length;
+  let num = 0, den = 0;
+  avg.forEach((p, i) => { num += (xs[i] - mx) * (p.kg - my); den += (xs[i] - mx) ** 2; });
+  const slope = den ? num / den : 0; // kg/일
+
+  const intakeAvg = intakes.reduce((a, b) => a + b, 0) / intakes.length;
+  const cardioAvg = days.length ? days.reduce((a, d) => a + d.cardioKcal, 0) / days.length : 0;
+  const tdee = intakeAvg - slope * KCAL_PER_KG;
+  const maintenance = tdee - cardioAvg;
+  const rate = goal ? goal.dailyDeltaTenths / 10 : null; // kg/일
+  return {
+    from, to,
+    intakeDays: intakes.length,
+    intakeAvg: Math.round(intakeAvg),
+    cardioAvg: Math.round(cardioAvg),
+    weeklyChange: Math.round(slope * 7 * 100) / 100,
+    tdee: round50(tdee),
+    maintenance: round50(maintenance),
+    suggestedBudget: rate == null ? null : Math.max(1200, round50(maintenance + rate * KCAL_PER_KG)),
+  };
+}
+
+// ── 오늘 추천 부위 · 최근 신기록 ───────────────────────
+
+/** 오늘 아직 안 한 부위 중 오래 쉰 순서 (4일 이상 → 3일). 한 번도 안 한 부위는 맨 뒤 */
+export function recommendGroups(snap: Snapshot, today: string, limit = 2, mus = musclesByDaily(snap)): string[] {
+  const rows = STAT_GROUPS.map((g) => ({ code: g.code, r: recoveryFor(snap, g.code, today, today, undefined, mus) }));
+  if (rows.some((x) => x.r.kind === 'elapsed' || x.r.kind === 'same-day') === false) return [];
+  const ready = rows
+    .filter((x) => x.r.kind === 'elapsed' && x.r.days >= 3)
+    .sort((a, b) => (b.r.kind === 'elapsed' ? b.r.days : 0) - (a.r.kind === 'elapsed' ? a.r.days : 0));
+  const firsts = rows.filter((x) => x.r.kind === 'first');
+  const green = ready.filter((x) => x.r.kind === 'elapsed' && x.r.days >= 4);
+  return (green.length ? green : ready).concat(green.length >= limit ? [] : firsts).slice(0, limit).map((x) => x.code);
+}
+
+export interface RecentPR {
+  set: TopSet;
+  exerciseName: string;
+  kinds: PRKind[];
+}
+
+/** 최근 며칠 안에 세운 신기록 (새 날짜 순) */
+export function recentPRs(snap: Snapshot, today: string, days = 7): RecentPR[] {
+  const since = addDays(today, -(days - 1));
+  const out: RecentPR[] = [];
+  for (const ex of snap.exercises) {
+    const sets = snap.topSets.filter((s) => s.exerciseId === ex.id);
+    if (!sets.some((s) => s.localDate >= since)) continue;
+    const prs = personalRecords(sets);
+    for (const s of sets) {
+      const kinds = prs.get(s.id);
+      if (kinds && s.localDate >= since && s.localDate <= today) {
+        out.push({ set: s, exerciseName: [ex.name, ex.equipmentVariant].filter(Boolean).join(' · '), kinds });
+      }
+    }
+  }
+  return out.sort((a, b) => (a.set.localDate < b.set.localDate ? 1 : -1));
+}

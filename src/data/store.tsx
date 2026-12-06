@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { buildLedger, type LedgerEntry } from '../domain/calc';
 import { todayIn } from '../domain/dates';
+import { groupOf } from '../domain/muscles';
 import {
   DEFAULT_TIME_ZONE, emptySnapshot,
   type Comment, type DailyLog, type Exercise, type FavoriteFood, type Food, type Goal, type Profile, type Snapshot, type TopSet,
@@ -275,6 +276,26 @@ export function StoreProvider({ children, repo, userId = null, ownerId = userId,
     [run, repo, removeLocal, insert],
   );
 
+  const markMuscleForTopSet = useCallback(
+    async (set: TopSet) => {
+      const ex = snap.exercises.find((e) => e.id === set.exerciseId);
+      if (!ex || readOnly) return;
+      let daily: DailyLog | undefined = snap.dailies.find((d) => d.localDate === set.localDate);
+      if (!daily) {
+        await repo.ensureDays(set.localDate, set.localDate);
+        const r = await repo.refresh(cursors.current);
+        cursors.current = r.cursors;
+        setSnap((s) => applyChanges(s, r.changes));
+        daily = (r.changes.rows.daily_logs as unknown as DailyLog[] | undefined)?.find((d) => d.localDate === set.localDate);
+      }
+      if (!daily) return;
+      const dailyId = daily.id;
+      if (snap.dailyMuscles.some((m) => m.dailyId === dailyId && groupOf(m.muscleCode) === ex.muscleGroup)) return;
+      await insert('daily_muscles', { id: crypto.randomUUID(), dailyId, muscleCode: ex.muscleGroup });
+    },
+    [snap.exercises, snap.dailies, snap.dailyMuscles, readOnly, repo, insert],
+  );
+
   const ledger = useMemo(() => buildLedger(snap, today), [snap, today]);
   const needsOnboarding = !readOnly && (snap.goals.length === 0 || (MODE === 'supabase' && !profile?.privacyAcceptedAt));
 
@@ -338,7 +359,12 @@ export function StoreProvider({ children, repo, userId = null, ownerId = userId,
       },
       saveExercise: (ex) => insert('exercises', asRow(ex)),
       async saveTopSet(set, isNew) {
-        if (isNew) return insert('top_sets', asRow(set));
+        if (isNew) {
+          await insert('top_sets', asRow(set));
+          // 탑세트를 기록한 날에는 그 부위도 운동한 것으로 표시 (실패해도 탑세트 저장은 유지)
+          await markMuscleForTopSet(set).catch(() => {});
+          return;
+        }
         const prev = snap.topSets.find((s) => s.id === set.id)!;
         const { localDate, loadKg, reps, loadNote, memo } = set;
         await patch('top_sets', prev, { localDate, loadKg, reps, loadNote, memo });
