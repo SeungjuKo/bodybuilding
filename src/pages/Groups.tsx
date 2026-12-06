@@ -24,7 +24,7 @@ export function GroupsList() {
       <PageHead back="/more" title="그룹 챌린지" />
       <section className="card" style={{ padding: '4px 16px' }}>
         {(groups ?? []).map((g) => (
-          <Link key={g.id} to={`/groups/${g.id}`} className="list-row"><span style={{ fontWeight: 600 }}>{g.name}</span><span className="muted">›</span></Link>
+          <Link key={g.id} to={`/groups/${g.id}`} className="list-row"><span style={{ fontWeight: 600 }}>{g.name}</span></Link>
         ))}
         {groups && !groups.length && <div className="empty">참여한 그룹이 없습니다.</div>}
         {!groups && <div className="empty">불러오는 중…</div>}

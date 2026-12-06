@@ -1,55 +1,69 @@
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DailyTable } from '../components/DailyTable';
+import { MonthCalendar } from '../components/MonthCalendar';
 import { PageHead } from '../components/ui';
 import { useStore } from '../data/store';
-import { addDays, isDateKey } from '../domain/dates';
+import { isDateKey } from '../domain/dates';
+import { WeeklyBody } from './Weekly';
 
-const KEY = 'daily-list-state';
-type Tab = 'past' | 'upcoming';
+const KEY = 'record-state';
+type Tab = 'month' | 'week';
 
+function shiftMonth(month: string, n: number) {
+  const [y, m] = month.split('-').map(Number);
+  const t = y * 12 + (m - 1) + n;
+  return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`;
+}
+
+/** 기록: 달력(월) · 주간 */
 export function DailyList() {
   const { snap, today, base } = useStore();
   const nav = useNavigate();
   const saved = useMemo(() => {
-    try { return JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as { tab: Tab; limit: number; y: number } | null; } catch { return null; }
+    try { return JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as { tab: Tab; month: string; y: number } | null; } catch { return null; }
   }, []);
-  const [tab, setTab] = useState<Tab>(saved?.tab ?? 'past');
-  const [limit, setLimit] = useState(saved?.limit ?? 30);
+  const [tab, setTab] = useState<Tab>(saved?.tab ?? 'month');
+  const [month, setMonth] = useState(saved?.month ?? today.slice(0, 7));
 
   useLayoutEffect(() => {
     if (saved?.y) window.scrollTo(0, saved.y);
   }, [saved]);
-  const remember = () => sessionStorage.setItem(KEY, JSON.stringify({ tab, limit, y: window.scrollY }));
+  const remember = () => sessionStorage.setItem(KEY, JSON.stringify({ tab, month, y: window.scrollY }));
 
-  const past = useMemo(() => {
-    const list = snap.dailies.filter((d) => d.localDate <= today).sort((a, b) => (a.localDate < b.localDate ? 1 : -1));
-    return list; // 오늘이 첫 행, 나머지 날짜 내림차순
-  }, [snap.dailies, today]);
-  const upcoming = useMemo(
-    () => snap.dailies.filter((d) => d.localDate > today && d.localDate <= addDays(today, 10)).sort((a, b) => (a.localDate < b.localDate ? -1 : 1)),
-    [snap.dailies, today],
+  const days = useMemo(
+    () => snap.dailies.filter((d) => d.localDate.startsWith(month) && d.localDate <= today).sort((a, b) => (a.localDate < b.localDate ? 1 : -1)),
+    [snap.dailies, month, today],
   );
+  const [y, m] = month.split('-').map(Number);
 
   return (
     <>
-      <PageHead title="DAILY" right={
+      <PageHead title="기록" right={
         <input type="date" aria-label="날짜로 이동" className="btn small" style={{ maxWidth: 150 }}
           onChange={(e) => { if (isDateKey(e.target.value)) { remember(); nav(`${base}/daily/${e.target.value}`); } }} />
       } />
-      <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'past'} className={`tab ${tab === 'past' ? 'active' : ''}`} onClick={() => setTab('past')}>오늘·지난 기록</button>
-        <button role="tab" aria-selected={tab === 'upcoming'} className={`tab ${tab === 'upcoming' ? 'active' : ''}`} onClick={() => setTab('upcoming')}>예정 {upcoming.length}</button>
+      <div className="seg wide" role="tablist" style={{ marginBottom: 14 }}>
+        <button role="tab" aria-selected={tab === 'month'} className={tab === 'month' ? 'on' : ''} onClick={() => setTab('month')}>달력</button>
+        <button role="tab" aria-selected={tab === 'week'} className={tab === 'week' ? 'on' : ''} onClick={() => setTab('week')}>주간 통계</button>
       </div>
-      {tab === 'past' ? (
+
+      {tab === 'month' ? (
         <>
-          <DailyTable dailies={past.slice(0, limit)} onOpen={remember} />
-          {past.length > limit && (
-            <button className="btn block" onClick={() => setLimit(limit + 30)}>더 보기 ({past.length - limit}개 남음)</button>
+          <div className="month-head">
+            <button className="icon-btn" aria-label="이전 달" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
+            <h2 className="num">{y}년 {m}월</h2>
+            <button className="icon-btn" aria-label="다음 달" onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
+          </div>
+          <MonthCalendar month={month} onOpen={remember} />
+          {month !== today.slice(0, 7) && (
+            <button className="btn small ghost" style={{ marginTop: 8 }} onClick={() => setMonth(today.slice(0, 7))}>이번 달로</button>
           )}
+          <h2 className="list-head">{m}월 기록</h2>
+          <DailyTable dailies={days} onOpen={remember} />
         </>
       ) : (
-        <DailyTable dailies={upcoming} onOpen={remember} />
+        <WeeklyBody onOpen={remember} />
       )}
     </>
   );

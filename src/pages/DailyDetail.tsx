@@ -76,7 +76,7 @@ export function DailyDetail() {
             {readOnly ? <span className="value"><MuscleChips codes={v.muscles} /></span> : (
               <button className="value" style={{ background: 'none', border: 0, minHeight: 44, cursor: 'pointer', padding: 0 }} onClick={() => setPicker(true)} aria-label="운동 부위 선택">
                 <MuscleChips codes={v.muscles} />
-                <span className="muted">›</span>
+                <span className="text-link" style={{ minHeight: 0 }}>선택</span>
               </button>
             )}
           </li>

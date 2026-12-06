@@ -21,6 +21,16 @@ export function useWeightTrend(days: number) {
 }
 
 export function WeightPage() {
+  return (
+    <>
+      <PageHead back title="체중 추세" />
+      <WeightBody />
+    </>
+  );
+}
+
+/** 기간 선택 + 체중 그래프 + 요약 (추세 화면에서도 쓴다) */
+export function WeightBody() {
   const [range, setRange] = useState<Range>(30);
   const t = useWeightTrend(range);
   const last = t.measured[t.measured.length - 1];
@@ -30,7 +40,6 @@ export function WeightPage() {
   const lastTarget = t.target[t.target.length - 1];
   return (
     <>
-      <PageHead back title="체중 추세" />
       <div className="seg wide" style={{ marginBottom: 12 }}>
         {([30, 90, 365, 0] as Range[]).map((r) => (
           <button key={r} className={range === r ? 'on' : ''} onClick={() => setRange(r)}>{r ? (r === 365 ? '1년' : `${r}일`) : '전체'}</button>

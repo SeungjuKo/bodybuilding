@@ -8,20 +8,30 @@ import { fmtKcal, fmtKg, weekStats } from '../domain/calc';
 import { addDays, isDateKey, mondayOf, shortDate } from '../domain/dates';
 
 export function WeeklyList() {
+  return (
+    <>
+      <PageHead back title="주간 통계" />
+      <WeeklyBody />
+    </>
+  );
+}
+
+/** 주별 요약 목록 (기록 화면의 주간 탭에서도 쓴다) */
+export function WeeklyBody({ onOpen }: { onOpen?: () => void }) {
   const { snap, today, base } = useStore();
   const thisMonday = mondayOf(today);
   const weeks = useMemo(
     () => snap.weeks.filter((w) => w.monday <= thisMonday).sort((a, b) => (a.monday < b.monday ? 1 : -1)),
     [snap.weeks, thisMonday],
   );
+  // 주마다 통계를 다시 계산하지 않도록 기록이 바뀔 때만 계산
+  const rows = useMemo(() => weeks.map((w) => ({ w, st: weekStats(snap, w.monday, today) })), [weeks, snap, today]);
   return (
     <>
-      <PageHead title="WEEKLY" />
       <section className="card" style={{ padding: '4px 16px' }}>
-        {weeks.map((w) => {
-          const st = weekStats(snap, w.monday, today);
+        {rows.map(({ w, st }) => {
           return (
-            <Link key={w.id} to={`${base}/weekly/${w.monday}`} className="list-row">
+            <Link key={w.id} to={`${base}/weekly/${w.monday}`} className="list-row" onClick={onOpen}>
               <span>
                 <div style={{ fontWeight: 600 }}>
                   {shortDate(w.monday)} ~ {shortDate(addDays(w.monday, 6))}
@@ -31,7 +41,6 @@ export function WeeklyList() {
                   {fmtKg(st.avgWeight)}kg · {fmtKcal(st.avgKcal)}kcal · 운동 {st.muscleCounts.reduce((s, m) => s + m.count, 0)}회
                 </div>
               </span>
-              <span className="muted">›</span>
             </Link>
           );
         })}
@@ -52,7 +61,7 @@ export function WeekDetail() {
     .sort((a, b) => (a.localDate < b.localDate ? -1 : 1));
   return (
     <>
-      <PageHead back={`${base}/weekly`} title={<span className="num" style={{ fontSize: 20 }}>{shortDate(monday!)} ~ {shortDate(addDays(monday!, 6))}</span>} />
+      <PageHead back title={<span className="num" style={{ fontSize: 20 }}>{shortDate(monday!)} ~ {shortDate(addDays(monday!, 6))}</span>} />
       <section className="card"><StatsView stats={st} /></section>
       <div className="section-title">날짜별 기록 <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>통계는 오늘까지만 집계</span></div>
       <DailyTable dailies={days} />

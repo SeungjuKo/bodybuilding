@@ -13,6 +13,7 @@ import { GoalNew, GoalPage, GoalsList } from './pages/GoalPage';
 import { Home } from './pages/Home';
 import { Login } from './pages/Login';
 import { More } from './pages/More';
+import { Trend } from './pages/Trend';
 import { WeekDetail, WeeklyList } from './pages/Weekly';
 import { WeightPage } from './pages/WeightPage';
 
@@ -66,6 +67,7 @@ function recordRoutes() {
       <Route path="goals/:id" element={<GoalPage />} />
       <Route path="topsets" element={<TopSets />} />
       <Route path="weight" element={<WeightPage />} />
+      <Route path="trend" element={<Trend />} />
       <Route path="more" element={<More />} />
     </>
   );

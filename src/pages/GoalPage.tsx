@@ -34,7 +34,6 @@ export function GoalsList() {
                 <div style={{ fontWeight: 600 }}>{g.name} <span className={`badge ${st.cls}`}>{st.label}</span></div>
                 <div className="muted num" style={{ fontSize: 13 }}>{GOAL_TYPE_LABEL[g.goalType]} · {shortDate(g.linkStart)} ~ {shortDate(g.endDate)} · {g.targetKg}kg</div>
               </span>
-              <span className="muted">›</span>
             </Link>
           );
         })}
@@ -83,8 +82,8 @@ export function GoalPage() {
         <section className="card">
           <div className="goal-hero">
             <div>
-              <div className="eyebrow">{GOAL_TYPE_LABEL[goal.goalType]} 목표</div>
               <div style={{ fontWeight: 700, fontSize: 19 }}>{goal.name}</div>
+              <div className="muted" style={{ fontSize: 13 }}>{GOAL_TYPE_LABEL[goal.goalType]} 목표</div>
             </div>
             <div className="dday num">{dRemaining(goal.endDate, today)}</div>
           </div>

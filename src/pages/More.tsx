@@ -9,16 +9,14 @@ export function More() {
   const row = (to: string, label: string, sub?: string) => (
     <Link to={to} className="list-row">
       <span><div style={{ fontWeight: 600 }}>{label}</div>{sub && <div className="muted" style={{ fontSize: 13 }}>{sub}</div>}</span>
-      <span className="muted">›</span>
     </Link>
   );
   if (readOnly) {
     return (
       <>
-        <PageHead title="더보기" />
+        <PageHead title="나" />
         <section className="card" style={{ padding: '4px 16px' }}>
-          {row(`${base}/goals`, '목표', goal?.name)}
-          {row(`${base}/weight`, '체중 추세')}
+          {row(`${base}/trend`, '추세 · 목표', goal?.name)}
           {row('/sharing', '공유 목록으로')}
           {row('/', '내 기록으로')}
         </section>
@@ -27,12 +25,8 @@ export function More() {
   }
   return (
     <>
-      <PageHead title="더보기" />
+      <PageHead title="나" />
       {mode === 'supabase' && profile && <p className="muted" style={{ marginTop: 0 }}>{profile.displayName}님</p>}
-      <section className="card" style={{ padding: '4px 16px' }}>
-        {row('/goals', '목표', goal ? `${goal.name}` : '진행 중인 목표 없음')}
-        {row('/weight', '체중 추세', '7일 평균 · 목표 경로')}
-      </section>
       {mode === 'supabase' && (
         <section className="card" style={{ padding: '4px 16px' }}>
           {row('/sharing', '기록 공유', '코치·친구에게 읽기 전용으로 보여 주기')}
