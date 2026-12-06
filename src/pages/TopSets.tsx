@@ -8,7 +8,9 @@ import { EXERCISE_PRESETS } from '../domain/exercises';
 import { isDateKey, shortDate } from '../domain/dates';
 import { TOPSET_GROUPS } from '../domain/muscles';
 import type { Exercise, LoadBasis, TopSet } from '../domain/types';
-import { MACHINE_BRANDS, machinesFor } from '../domain/machines';
+import { brandByLabel, MACHINE_BRANDS, machinePhotoSearchUrl, machinesFor } from '../domain/machines';
+import { MachinePhoto } from '../components/MachinePhoto';
+import { BrandBadge, MachineIcon } from '../components/MachineIcon';
 
 const basisLabel = (b: LoadBasis) => (b === 'per_side' ? '한쪽당 중량' : '총중량');
 const exTitle = (e: Exercise) => [e.name, e.equipmentVariant, e.subpart].filter(Boolean).join(' · ');
@@ -59,9 +61,13 @@ export function TopSets() {
         <>
           <section className="card">
             <div className="card-title">
-              <span>{exTitle(ex)} <span className="badge gray">{basisLabel(ex.loadBasis)}</span></span>
+              <span className="ex-title">
+                {brandByLabel(ex.equipmentVariant) && <MachineIcon name={ex.name} size={36} />}
+                <span>{exTitle(ex)} <span className="badge gray">{basisLabel(ex.loadBasis)}</span></span>
+              </span>
               {!readOnly && <button className="btn small primary" onClick={() => setSetForm('new')}>기록 추가</button>}
             </div>
+            <MachinePhoto ex={ex} readOnly={readOnly} />
             {sets.length === 0 ? (
               <div className="empty">
                 <p>아직 기록이 없습니다.</p>
@@ -170,7 +176,7 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
             <div className="brand-grid">
               {MACHINE_BRANDS.map((b) => (
                 <button key={b.id} type="button" className={`brand-btn ${b.id === brandId ? 'on' : ''}`} onClick={() => setBrandId(b.id)}>
-                  <b>{b.label}</b><span>{b.en}</span>
+                  <BrandBadge brand={b} /><b>{b.label}</b><span>{b.en}</span>
                 </button>
               ))}
             </div>
@@ -178,15 +184,20 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
               <>
                 <div className="muted" style={{ fontSize: 13, margin: '10px 0 6px' }}>{brand.label} · {brand.note}</div>
                 {machines.length ? (
-                  <div className="chips" style={{ justifyContent: 'flex-start' }}>
+                  <div className="machine-grid">
                     {machines.map((m) => (
-                      <button key={m.name} type="button" className={`chip-btn ${f.name === m.name && f.equipmentVariant === brand.label ? 'on' : ''}`}
+                      <button key={m.name} type="button" className={`machine-card ${f.name === m.name && f.equipmentVariant === brand.label ? 'on' : ''}`}
                         onClick={() => setF({ ...f, name: m.name, equipmentVariant: brand.label, loadBasis: m.loadBasis })}>
-                        {m.name}<span className="muted"> · {m.loadBasis === 'per_side' ? '한쪽당' : '총중량'}</span>
+                        <MachineIcon name={m.name} />
+                        <b>{m.name}</b>
+                        <span>{m.loadBasis === 'per_side' ? '한쪽당 중량' : '총중량'}</span>
                       </button>
                     ))}
                   </div>
                 ) : <p className="muted" style={{ fontSize: 13, margin: 0 }}>이 부위 머신은 이미 다 등록했거나 목록에 없어요. 아래에 직접 입력하세요.</p>}
+                {f.equipmentVariant === brand.label && f.name && (
+                  <a className="text-link" href={machinePhotoSearchUrl(brand, f.name)} target="_blank" rel="noopener noreferrer">‘{f.name}’ 실제 사진 찾아보기 ↗</a>
+                )}
               </>
             )}
           </div>
