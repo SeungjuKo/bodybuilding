@@ -7,6 +7,8 @@
 ☐ Supabase 대시보드 → SQL Editor → `supabase/migrations/0002_multi_user.sql` 전체를 붙여 넣고 실행
   - 기존 기록은 보존됩니다. 날짜 제목·목표 체중은 저장값 대신 목표에서 자동 계산하도록 바뀝니다.
   - 새 앱 코드는 이 마이그레이션이 적용된 DB에서만 동작합니다. **반드시 실행한 뒤에 배포하세요.**
+
+☐ 이어서 `supabase/migrations/0003_daily_notes.sql` 실행 (하루 메모·컨디션·수면·신체 치수 칸 추가, 다시 실행해도 안전)
 ☐ 실행 후 Database → Tables에서 `profiles`, `favorite_foods`, `shares`, `groups` 등이 생겼는지 확인
 
 ## 2. 인증(Auth) 설정
