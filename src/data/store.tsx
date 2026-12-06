@@ -42,6 +42,8 @@ export interface Store {
   ownerName: string;
   canComment: boolean;
   needsOnboarding: boolean;
+  /** 서버에 연결하지 못해 이 기기에 남아 있던 마지막 기록을 보여 주는 중 */
+  offline: boolean;
   dismissStatus(): void;
   reload(): Promise<void>;
   refresh(): Promise<void>;
@@ -103,6 +105,9 @@ export function StoreProvider({ children, repo, userId = null, ownerId = userId,
   const pending = useRef(0);
   const seq = useRef(0);
   const retryTimer = useRef<number | undefined>(undefined);
+  const [offline, setOffline] = useState(false);
+  // 내 기록(클라우드)만 이 기기에 마지막 상태를 남긴다. 공유받은 기록은 남기지 않는다
+  const cacheKey = repo.mode === 'supabase' && !readOnly && ownerId ? `${SNAP_CACHE_PREFIX}${ownerId}` : null;
 
   const upsertLocal = useCallback((table: Table, row: Row) => {
     setSnap((s) => {
@@ -153,6 +158,7 @@ export function StoreProvider({ children, repo, userId = null, ownerId = userId,
       cursors.current = r.cursors;
       lastRefresh.current = Date.now();
       setSnap((s) => applyChanges(s, r.changes));
+      setOffline(false);
     })()
       .catch((e) => {
         if (e instanceof Error && e.message === 'busy') {
@@ -173,7 +179,19 @@ export function StoreProvider({ children, repo, userId = null, ownerId = userId,
   const reload = useCallback(() => {
     if (inflight.current) return inflight.current;
     const p = (async () => {
-      const { snap: s, cursors: c } = await repo.loadAll();
+      let loaded;
+      try {
+        loaded = await repo.loadAll();
+      } catch (e) {
+        const cached = readSnapCache(cacheKey);
+        if (!cached) throw e;
+        const tz = cached.profiles.find((x) => x.userId === ownerId)?.timeZone ?? DEFAULT_TIME_ZONE;
+        setToday(todayIn(tz));
+        setSnap(cached);
+        setOffline(true);
+        return;
+      }
+      const { snap: s, cursors: c } = loaded;
       cursors.current = c;
       const tz = (ownerId ? s.profiles.find((x) => x.userId === ownerId) : s.profiles[0])?.timeZone ?? DEFAULT_TIME_ZONE;
       setToday(todayIn(tz));
@@ -189,7 +207,7 @@ export function StoreProvider({ children, repo, userId = null, ownerId = userId,
     });
     inflight.current = p;
     return p;
-  }, [repo, readOnly, ownerId]);
+  }, [repo, readOnly, ownerId, cacheKey]);
 
   useEffect(() => {
     reload()
@@ -199,6 +217,20 @@ export function StoreProvider({ children, repo, userId = null, ownerId = userId,
         setLoadError(errMsg(e));
       });
   }, [reload]);
+
+  // 마지막 기록을 이 기기에 남겨 두기 (인터넷이 끊겨도 볼 수 있게)
+  useEffect(() => {
+    if (!ready || !cacheKey || offline) return;
+    const t = window.setTimeout(() => {
+      try { localStorage.setItem(cacheKey, JSON.stringify(snap)); } catch { /* 저장 공간 부족: 무시 */ }
+    }, 1000);
+    return () => window.clearTimeout(t);
+  }, [snap, ready, cacheKey, offline]);
+  useEffect(() => {
+    const onOnline = () => void refresh().catch(() => {});
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [refresh]);
 
   // 시간대가 바뀌면 오늘도 다시 계산
   useEffect(() => setToday(todayIn(timeZone)), [timeZone]);
@@ -317,6 +349,7 @@ export function StoreProvider({ children, repo, userId = null, ownerId = userId,
       ownerName: ownerName || profile?.displayName || '',
       canComment: readOnly ? canComment : repo.mode === 'supabase',
       needsOnboarding,
+      offline,
       dismissStatus: () => setStatus({ kind: 'idle' }),
       reload,
       refresh,
@@ -429,7 +462,7 @@ export function StoreProvider({ children, repo, userId = null, ownerId = userId,
       },
     }),
     [snap, today, timeZone, profile, ledger, ready, loadError, status, repo, readOnly, base, ownerId, userId, ownerName, canComment,
-      needsOnboarding, reload, refresh, ensureDay, patch, run, insert, removeWithUndo, upsertLocal, removeLocal],
+      needsOnboarding, offline, reload, refresh, ensureDay, patch, run, insert, removeWithUndo, upsertLocal, removeLocal, markMuscleForTopSet],
   );
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
@@ -461,6 +494,21 @@ export function SharedStoreProvider({ ownerId, userId, canComment, ownerName, ch
 }
 
 /** Supabase 모드에서 로그인 세션 */
+const SNAP_CACHE_PREFIX = 'snap-cache:';
+function readSnapCache(key: string | null): Snapshot | null {
+  if (!key) return null;
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? { ...emptySnapshot(), ...(JSON.parse(raw) as Snapshot) } : null;
+  } catch {
+    return null;
+  }
+}
+/** 로그아웃·탈퇴 시 이 기기에 남긴 기록을 지운다 */
+export function clearSnapCaches() {
+  for (const k of Object.keys(localStorage)) if (k.startsWith(SNAP_CACHE_PREFIX)) localStorage.removeItem(k);
+}
+
 export function useSession(): { session: Session | null; checked: boolean; recovery: boolean } {
   const [session, setSession] = useState<Session | null>(null);
   const [checked, setChecked] = useState(!supabase);
@@ -473,6 +521,7 @@ export function useSession(): { session: Session | null; checked: boolean; recov
     });
     const { data } = supabase.auth.onAuthStateChange((e, s) => {
       if (e === 'PASSWORD_RECOVERY') setRecovery(true);
+      if (e === 'SIGNED_OUT') clearSnapCaches();
       // 토큰 갱신 때마다 화면 전체를 다시 만들지 않도록 사용자가 바뀔 때만 교체
       setSession((prev) => (prev?.user.id === s?.user.id && prev && s ? prev : s));
     });

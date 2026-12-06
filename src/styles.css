@@ -357,3 +357,4 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line); te
 .tg-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-top: 4px; font-size: 14px; }
 .tg-d { font-size: 40px; font-weight: 600; color: var(--accent); line-height: 1.1; }
 .tg-actions { display: flex; gap: 8px; margin-top: 10px; }
+.banner.offline { border-style: solid; border-color: var(--yellow); color: var(--text); }

@@ -43,7 +43,7 @@ function useScrollTop() {
 
 /** 불러오는 중 · 오류 · 본문 */
 function Loaded({ children }: { children: ReactNode }) {
-  const { ready, loadError } = useStore();
+  const { ready, loadError, offline } = useStore();
   if (loadError)
     return (
       <div className="center">
@@ -52,7 +52,12 @@ function Loaded({ children }: { children: ReactNode }) {
       </div>
     );
   if (!ready) return <div className="center muted">불러오는 중…</div>;
-  return <Suspense fallback={<Pending />}>{children}</Suspense>;
+  return (
+    <>
+      {offline && <p className="banner offline" role="status">오프라인 · 이 기기에 남아 있던 마지막 기록입니다. 연결되면 자동으로 새로 받습니다. 지금 고친 내용은 저장되지 않을 수 있어요.</p>}
+      <Suspense fallback={<Pending />}>{children}</Suspense>
+    </>
+  );
 }
 
 /** 기록 화면 (내 기록 · 공유받은 기록 공용) */
