@@ -5,6 +5,8 @@ import { useCurrentGoal } from '../data/selectors';
 import { useStore } from '../data/store';
 import { estimateMaintenance, fmtKcal, GOAL_TYPE_LABEL, MILEAGE_LABEL } from '../domain/calc';
 import { dRemaining, shortDate } from '../domain/dates';
+import { MEASURES } from '../components/DayNotes';
+import { addDays } from '../domain/dates';
 import { WeightBody } from './WeightPage';
 
 /** 추세: 체중 · 실제 유지 칼로리 · 목표 */
@@ -13,6 +15,17 @@ export function Trend() {
   const goal = useCurrentGoal();
   const est = useMemo(() => estimateMaintenance(snap, today, goal), [snap, today, goal]);
   const accrued = goal ? [...(ledger.get(goal.id) ?? [])].pop()?.accrued ?? null : null;
+  // 신체 치수: 부위별 최근 값과 90일 안 첫 값 대비 변화
+  const measures = useMemo(() => {
+    const since = addDays(today, -89);
+    const sorted = [...snap.dailies].filter((d) => d.localDate <= today).sort((a, b) => (a.localDate < b.localDate ? -1 : 1));
+    return MEASURES.map((m) => {
+      const pts = sorted.filter((d) => d[m.key] != null).map((d) => ({ date: d.localDate, v: d[m.key] as number }));
+      const last = pts[pts.length - 1];
+      const first = pts.find((p) => p.date >= since);
+      return { ...m, last, change: last && first && first !== last ? Math.round((last.v - first.v) * 10) / 10 : null, firstDate: first?.date };
+    });
+  }, [snap.dailies, today]);
   const canApply = !readOnly && goal && est?.suggestedBudget != null && est.suggestedBudget !== goal.kcalBudget;
 
   return (
@@ -68,6 +81,25 @@ export function Trend() {
           <p className="muted" style={{ margin: 0, fontSize: 14 }}>
             최근 3주 중 음식 기록 10일 이상, 체중 기록 10일 이상이 쌓이면 실제 유지 칼로리를 계산해 드립니다.
           </p>
+        )}
+      </section>
+
+      <h2 className="list-head">신체 치수</h2>
+      <section className="card">
+        {measures.some((m) => m.last) ? (
+          <ul className="props">
+            {measures.map((m) => (
+              <li key={m.key}>
+                <span className="label">{m.label}</span>
+                <span className="value num">
+                  {m.last ? <>{m.last.v.toFixed(1)}<span className="unit">cm · {shortDate(m.last.date)}</span></> : '—'}
+                  {m.change != null && <span className="muted" style={{ fontSize: 13 }}>{m.change > 0 ? '+' : ''}{m.change.toFixed(1)} ({shortDate(m.firstDate!)}부터)</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted" style={{ margin: 0, fontSize: 14 }}>기록 화면에서 날짜를 눌러 허리·가슴·팔·허벅지 둘레를 적으면 변화가 여기에 보입니다.</p>
         )}
       </section>
     </>

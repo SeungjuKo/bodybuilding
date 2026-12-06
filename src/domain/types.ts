@@ -37,6 +37,15 @@ export interface DailyLog {
   cardioKcal: number;
   legacyKcal: number | null;
   legacyProteinG: number | null;
+  /** 하루 메모 · 컨디션(1~5) · 수면(시간) — 0003 이후 */
+  memo?: string | null;
+  condition?: number | null;
+  sleepH?: number | null;
+  /** 신체 치수 (cm) */
+  waistCm?: number | null;
+  chestCm?: number | null;
+  armCm?: number | null;
+  thighCm?: number | null;
   version: number;
 }
 

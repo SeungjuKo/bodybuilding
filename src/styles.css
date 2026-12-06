@@ -358,3 +358,10 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line); te
 .tg-d { font-size: 40px; font-weight: 600; color: var(--accent); line-height: 1.1; }
 .tg-actions { display: flex; gap: 8px; margin-top: 10px; }
 .banner.offline { border-style: solid; border-color: var(--yellow); color: var(--text); }
+.cond { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.cond-btn { min-height: 56px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; padding: 4px 2px; }
+.cond-btn b { font-size: 17px; }
+.cond-btn span { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.cond-btn.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.cond-btn.on span { color: var(--on-accent); }
+.cond-btn:disabled { cursor: default; }

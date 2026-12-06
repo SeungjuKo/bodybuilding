@@ -71,6 +71,17 @@ describe('온보딩과 날짜 창', () => {
   });
 });
 
+describe('하루 메모 · 신체 치수 (0003)', () => {
+  it('저장되고, 범위를 벗어난 값은 거부', async () => {
+    const r = await one<{ memo: string; condition: number; sleep_h: string; waist_cm: string }>(A,
+      `update daily_logs set memo = '잘 잠', condition = 4, sleep_h = 7.5, waist_cm = 81.2 where local_date = $1
+       returning memo, condition, sleep_h::text, waist_cm::text`, [today]);
+    expect(r).toEqual({ memo: '잘 잠', condition: 4, sleep_h: '7.5', waist_cm: '81.2' });
+    await expect(as(A, `update daily_logs set condition = 6 where local_date = $1`, [today])).rejects.toThrow(/check/);
+    await expect(as(A, `update daily_logs set waist_cm = 0 where local_date = $1`, [today])).rejects.toThrow(/check/);
+  });
+});
+
 describe('계정 간 격리', () => {
   it('B는 A의 기록을 보거나 바꿀 수 없다', async () => {
     await as(B, `insert into profiles (display_name) values ('비')`);

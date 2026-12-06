@@ -33,7 +33,7 @@ export function exportCsv(snap: Snapshot, kind: 'daily' | 'foods' | 'topsets') {
   const dailies = [...snap.dailies].sort((a, b) => (a.localDate < b.localDate ? -1 : 1));
   if (kind === 'daily') {
     const mus = musclesByDaily(snap);
-    const rows: unknown[][] = [['날짜', '제목', '목표 체중(kg)', '실측 체중(kg)', '총칼로리(kcal)', '총단백질(g)', '유산소(kcal)', '운동 부위']];
+    const rows: unknown[][] = [['날짜', '제목', '목표 체중(kg)', '실측 체중(kg)', '총칼로리(kcal)', '총단백질(g)', '유산소(kcal)', '운동 부위', '컨디션(1~5)', '수면(시간)', '허리(cm)', '가슴(cm)', '팔(cm)', '허벅지(cm)', '메모']];
     for (const d of dailies) {
       const t = dayTotals(d, foodsBy.get(d.id));
       const target = dailyTargetTenths(snap.goals, d);
@@ -41,6 +41,7 @@ export function exportCsv(snap: Snapshot, kind: 'daily' | 'foods' | 'topsets') {
         d.localDate, dailyTitle(snap.goals, d), target == null ? '' : (target / 10).toFixed(1), d.measuredKg ?? '',
         t.kcal ?? '', t.protein ?? '', d.cardioKcal || '',
         (mus.get(d.id) ?? []).map((c) => muscleByCode(c)?.label ?? c).join(' '),
+        d.condition ?? '', d.sleepH ?? '', d.waistCm ?? '', d.chestCm ?? '', d.armCm ?? '', d.thighCm ?? '', d.memo ?? '',
       ]);
     }
     download(`bodybuilding-daily-${stamp()}.csv`, csv(rows), 'text/csv;charset=utf-8');

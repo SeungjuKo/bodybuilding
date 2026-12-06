@@ -21,7 +21,10 @@ function out(table: Table, obj: Record<string, unknown>) {
   }
   return o;
 }
-const NUMERIC = new Set(['measuredKg', 'legacyKcal', 'legacyProteinG', 'kcal', 'proteinG', 'loadKg', 'targetKg', 'cardioKcal']);
+const NUMERIC = new Set([
+  'measuredKg', 'legacyKcal', 'legacyProteinG', 'kcal', 'proteinG', 'loadKg', 'targetKg', 'cardioKcal',
+  'sleepH', 'waistCm', 'chestCm', 'armCm', 'thighCm',
+]);
 export function inn(obj: Record<string, unknown>, keepUser = false): Row {
   const o: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) {

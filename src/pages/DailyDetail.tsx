@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Comments } from '../components/Comments';
+import { BodyMeasures, DayNotes } from '../components/DayNotes';
 import { FoodSection } from '../components/FoodSection';
 import { MusclePicker } from '../components/MusclePicker';
 import { InlineNumber, MuscleChips, PageHead, Signed } from '../components/ui';
@@ -95,6 +96,8 @@ export function DailyDetail() {
       </section>
 
       <FoodSection daily={daily} foods={totals.foods} isFuture={isFuture} legacy={totals.source === 'legacy'} />
+      <DayNotes daily={daily} />
+      <BodyMeasures daily={daily} />
       <Comments date={daily.localDate} />
 
       {picker && <MusclePicker daily={daily} selected={v.muscles} onClose={() => setPicker(false)} />}
