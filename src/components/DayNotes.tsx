@@ -67,7 +67,7 @@ export function BodyMeasures({ daily }: { daily: DailyLog }) {
     <>
       <div className="section-title">신체 치수 <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>주 1회, 같은 시간에 재면 좋아요</span></div>
       <section className="card">
-        <ul className="props">
+        <ul className="props measure-grid">
           {MEASURES.map((m) => (
             <li key={m.key}>
               <span className="label">{m.label}</span>

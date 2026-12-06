@@ -27,9 +27,9 @@ export function DailyDetail() {
   if (!valid) return <Navigate to={`${base}/daily`} replace />;
   const go = (d: string) => nav(`${base}/daily/${d}`, { replace: true });
   const dayNav = (
-    <span style={{ display: 'flex', gap: 4 }}>
-      <button className="btn small ghost" aria-label="전날" onClick={() => go(addDays(date, -1))}>‹</button>
-      <button className="btn small ghost" aria-label="다음날" onClick={() => go(addDays(date, 1))}>›</button>
+    <span className="day-nav">
+      <button className="btn ghost" aria-label="전날" onClick={() => go(addDays(date, -1))}>‹</button>
+      <button className="btn ghost" aria-label="다음날" onClick={() => go(addDays(date, 1))}>›</button>
     </span>
   );
   if (!v) return <><PageHead back title={date} right={dayNav} /><div className="center muted">{err ?? '불러오는 중…'}</div></>;
@@ -43,7 +43,13 @@ export function DailyDetail() {
       <PageHead back={`${base}/daily`} title={<span className="num">{v.title}</span>} right={dayNav} />
       <section className="card">
         <ul className="props">
-          <li><span className="label">목표 체중</span><span className="value num">{tenthsToKg(v.targetTenths)}<span className="unit">kg</span></span></li>
+          <li>
+            <span className="label">목표</span>
+            <span className="value num">
+              {tenthsToKg(v.targetTenths)}<span className="unit">kg</span>
+              {v.inStats && v.goal && <span className="sub">· {fmtKcal(v.goal.kcalBudget)}kcal</span>}
+            </span>
+          </li>
           <li>
             <span className="label">실측 체중</span>
             <span className="value">
@@ -55,15 +61,14 @@ export function DailyDetail() {
               <span className="unit">kg</span>
             </span>
           </li>
-          <li><span className="label">목표 칼로리</span><span className="value num">{v.inStats && v.goal ? <>{fmtKcal(v.goal.kcalBudget)}<span className="unit">kcal</span></> : '—'}</span></li>
           <li>
-            <span className="label">총칼로리</span>
+            <span className="label">섭취</span>
             <span className="value num">
               {totals.kcal == null ? <span className="muted" style={{ fontWeight: 400 }}>음식 기록 없음</span> : <>{fmtKcal(totals.kcal)}<span className="unit">kcal</span></>}
+              {totals.protein != null && <span className="sub">· 단백질 {fmtProtein(totals.protein)}g</span>}
               {totals.source === 'legacy' && <span className="badge gray">이관</span>}
             </span>
           </li>
-          <li><span className="label">총단백질</span><span className="value num">{totals.protein == null ? '—' : <>{fmtProtein(totals.protein)}<span className="unit">g</span></>}</span></li>
           <li>
             <span className="label">{label}</span>
             <span className="value">

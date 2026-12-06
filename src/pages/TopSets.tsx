@@ -37,7 +37,7 @@ export function TopSets() {
   return (
     <>
       <PageHead title="탑세트 기록장" />
-      <div className="tabs" role="tablist">
+      <div className="tabs even" role="tablist">
         {TOPSET_GROUPS.map((g) => (
           <button key={g.code} role="tab" aria-selected={g.code === group} className={`tab ${g.code === group ? 'active' : ''}`} onClick={() => select(g.code)}>
             {g.label}

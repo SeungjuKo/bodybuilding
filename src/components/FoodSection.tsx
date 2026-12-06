@@ -91,7 +91,7 @@ function FoodForm({ initial, onSubmit, onCancel, submitLabel, library }: {
         )}
         {errors.name && <span className="err">{errors.name}</span>}
       </label>
-      <div className="row2">
+      <div className={onCancel ? 'row2' : 'row3'}>
         <label className="field">
           <span>칼로리</span>
           <span className="input-unit">
@@ -110,11 +110,14 @@ function FoodForm({ initial, onSubmit, onCancel, submitLabel, library }: {
           </span>
           {errors.protein && <span className="err">{errors.protein}</span>}
         </label>
+        {!onCancel && <button className="btn primary" disabled={saving}>{saving ? '저장…' : submitLabel}</button>}
       </div>
-      <div className="form-actions">
-        {onCancel && <button type="button" className="btn ghost" onClick={onCancel}>취소</button>}
-        <button className="btn primary" disabled={saving}>{saving ? '저장 중…' : submitLabel}</button>
-      </div>
+      {onCancel && (
+        <div className="form-actions">
+          <button type="button" className="btn ghost" onClick={onCancel}>취소</button>
+          <button className="btn primary" disabled={saving}>{saving ? '저장 중…' : submitLabel}</button>
+        </div>
+      )}
     </form>
   );
 }
@@ -209,7 +212,7 @@ export function FoodSection({ daily, foods, isFuture, legacy }: { daily: DailyLo
               </div>
             </div>
           )}
-          <FoodForm key={daily.id} submitLabel="+ 음식 추가" initial={newDraft()} library={library}
+          <FoodForm key={daily.id} submitLabel="추가" initial={newDraft()} library={library}
             onSubmit={(d, v) => addFood(v, d.requestId)} />
         </>
       )}

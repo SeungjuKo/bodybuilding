@@ -171,8 +171,8 @@ function WeightHero({ measured, targetTenths, goalType, lastKg, readOnly, onSave
             <b className={onTrack(goalType, diff) ? 'pos' : 'over'}>{diff > 0 ? '+' : diff < 0 ? '−' : '±'}{Math.abs(diff).toFixed(1)}</b>
           </>
         )}
-        {!readOnly && measured == null && lastKg != null && <span className="muted"> · 지난 기록 {lastKg.toFixed(1)}kg</span>}
-        {!readOnly && !saved && <span className="muted"> · 숫자를 눌러 직접 입력</span>}
+        {!readOnly && measured == null && lastKg != null && <span className="muted"> · 지난 {lastKg.toFixed(1)}kg</span>}
+        {!readOnly && !saved && lastKg == null && <span className="muted"> · 숫자를 눌러 입력</span>}
       </div>
       {!readOnly && (
         <div className="stepper">
@@ -296,7 +296,7 @@ function RecoveryBars() {
       {rows.map(({ g, r }) => {
         const days = r.kind === 'elapsed' ? r.days : null;
         const fill = r.kind === 'elapsed' ? Math.min(days!, 4) / 4 : 0;
-        const label = r.kind === 'same-day' ? '오늘' : r.kind === 'first' ? '기록 없음' : `${days}일${days! >= 4 ? ' · 회복' : ''}`;
+        const label = r.kind === 'same-day' ? '오늘' : r.kind === 'first' ? '—' : `${days}일`;
         return (
           <li key={g.code}>
             <span className="rname">{g.label}</span>
