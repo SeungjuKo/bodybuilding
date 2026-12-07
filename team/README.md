@@ -10,6 +10,7 @@
 | `tools/build_org.py` | 기록·JSON을 읽어 조직도 HTML 다시 만들기 |
 | `tools/route.py` | 지금 한도 기준으로 공정마다 맡을 AI |
 | `tools/org_server.py` | **실시간 조직도** — http://localhost:8787 , 기록·사용량이 바뀌면 20초 안에 화면이 스스로 새로 고침 |
+| `tools/autostart.sh` | 실시간 서버를 맥 로그인 때마다 자동 실행 `on`/`off`/`status` (지금 켜져 있음, 로그 `~/Library/Logs/team-org-server.log`) |
 | `tools/record_usage.py` | Claude·Antigravity 사용량 기록 (Codex는 `~/.codex/sessions`에서 자동) |
 | `tools/ask_codex.sh` | Codex에 카드·리뷰 맡기기 (`work`는 `codex/` 브랜치에서만) |
 

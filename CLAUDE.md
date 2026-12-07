@@ -12,4 +12,4 @@
 - **사용량 동기화**: 일을 시작할 때와 끝낼 때(그리고 긴 작업 중간에) `get_usage`(계획 사용량)를 읽어
   `python3 team/tools/record_usage.py claude "5시간=<%>@<resetsAt>" "주간 · 전체 모델=<%>@<resetsAt>"`로 기록한다.
   Antigravity 값은 대표가 알려 주거나 설정 > Models & Usage 화면을 볼 수 있을 때 `record_usage.py anti …`로. Codex는 자동.
-- 조직도 실시간 화면: 미리보기 `team-org`(또는 `python3 team/tools/org_server.py`) → http://localhost:8787
+- 조직도 실시간 화면: http://localhost:8787 (launchd 자동 실행, `team/tools/autostart.sh status`로 확인)
