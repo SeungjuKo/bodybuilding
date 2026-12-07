@@ -40,6 +40,7 @@ Vite는 명령에 따라 다른 파일을 읽습니다. 운영 데이터를 개�
   프로필(이름·시간대·동의·알림), 즐겨찾기 음식, 기록 공유·댓글, 그룹 챌린지, 푸시 구독, 오류 기록, 회원 탈퇴, 변경분 동기화용 `updated_at`
 - `supabase/migrations/0003_daily_notes.sql` — 하루 메모·컨디션·수면, 신체 치수(허리·가슴·팔·허벅지) 칸 추가
 - `supabase/migrations/0004_muscle_subparts.sql` — 운동 세부 부위(윗가슴·대퇴사두 등)와 완전휴식 추가, 그룹 순위에서 휴식일 제외
+- `supabase/migrations/0005_amino_pool.sql` — 아미노풀(단백질 게이지) 5g 알림: `profiles.amino_notify`·`amino_alert_sent_for`. 발송은 `.github/workflows/amino.yml`(5분마다)
 
 새 마이그레이션은 번호를 이어 붙여 만들고, 개발 프로젝트 → 테스트 → 운영 순서로 SQL Editor에서 실행합니다.
 
