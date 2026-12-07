@@ -98,7 +98,7 @@ def codex_usage():
     return {"source": "Codex 기록 없음", "checked": "", "windows": []}
 
 
-def main():
+def build_data():
     head, body = table_rows(LOGS / "진행표.md")
     progress = []
     for r in body:
@@ -144,13 +144,21 @@ def main():
         data["routing"] = _route.route(_rule, _u)
     except Exception as e:  # 규칙 파일이 없거나 깨져도 화면은 만든다
         data["routing"] = []
+    return data
+
+
+def render(data):
     tpl = (ORG / "_template.html").read_text(encoding="utf-8")
     js = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
-    out = ORG / "웹앱개발팀_조직도.html"
-    out.write_text(tpl.replace("__DATA__", js), encoding="utf-8")
-    pend = sum(not d["done"] for d in decisions)
-    print(f"조직도 갱신 {data['built']} · 진행표 {len(progress)}행 · 결재 {len(approvals)}건 · 결정 대기 {pend}건 → {out}")
+    return tpl.replace("__DATA__", js)
 
+
+def main():
+    data = build_data()
+    out = ORG / "웹앱개발팀_조직도.html"
+    out.write_text(render(data), encoding="utf-8")
+    pend = sum(not d["done"] for d in data["decisions"])
+    print(f"조직도 갱신 {data['built']} · 진행표 {len(data['progress'])}행 · 결재 {len(data['approvals'])}건 · 결정 대기 {pend}건 → {out}")
 
 if __name__ == "__main__":
     sys.exit(main())

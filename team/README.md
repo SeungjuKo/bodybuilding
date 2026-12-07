@@ -9,9 +9,12 @@
 | `기록/` | 진행표 · 결재대장 · 결정대기 · 재개메모 · 인계 템플릿 |
 | `tools/build_org.py` | 기록·JSON을 읽어 조직도 HTML 다시 만들기 |
 | `tools/route.py` | 지금 한도 기준으로 공정마다 맡을 AI |
+| `tools/org_server.py` | **실시간 조직도** — http://localhost:8787 , 기록·사용량이 바뀌면 20초 안에 화면이 스스로 새로 고침 |
+| `tools/record_usage.py` | Claude·Antigravity 사용량 기록 (Codex는 `~/.codex/sessions`에서 자동) |
 | `tools/ask_codex.sh` | Codex에 카드·리뷰 맡기기 (`work`는 `codex/` 브랜치에서만) |
 
 ```bash
+python3 team/tools/org_server.py      # 실시간 화면
 python3 team/tools/build_org.py
 python3 team/tools/route.py
 ```

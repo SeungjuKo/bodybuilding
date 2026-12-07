@@ -107,6 +107,9 @@ th{color:var(--sub);font-weight:600}
 </main>
 <script>
 const DATA=__DATA__;
+const LOADED=Date.now();
+const isPast=t=>!!t&&!isNaN(new Date(t))&&new Date(t)<=Date.now();
+Object.values(DATA.usage||{}).forEach(u=>{u.windows=(u.windows||[]).map(w=>isPast(w.resets_at)?{...w,used:0,was:w.used}:w)});
 const ENG=Object.fromEntries(Object.entries(DATA.org.engines).map(([k,v])=>[k,{...v,c:`var(--${k})`}]));
 const TEAMS=DATA.org.teams, FLOW=DATA.org.flow, K=DATA.approvals, DEC=DATA.decisions.filter(d=>!d.done), PROG=DATA.progress, LOG=DATA.log;
 document.querySelector('h1').textContent=DATA.org.title;
@@ -121,7 +124,7 @@ const CHARS=DATA.chars;
 const engineName=e=>ENG[e]?.n || '대표';
 const ec=e=>ENG[e]?ENG[e].c:'var(--captain)';
 const when=t=>{const d=new Date(t);return isNaN(d)?t:d.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})};
-const resetTxt=t=>{if(!t)return '';const d=new Date(t),m=Math.round((d-Date.now())/60000);if(isNaN(m))return '';if(m<=0)return '초기화 시각 지남(새 기록 필요)';const h=Math.floor(m/60);return '초기화까지 '+(h>=24?Math.floor(h/24)+'일 '+(h%24)+'시간':h+'시간 '+(m%60)+'분')};
+const resetTxt=t=>{if(!t)return '';const d=new Date(t),m=Math.round((d-Date.now())/60000);if(isNaN(m))return '';if(m<=0)return '초기화됨 · 0%부터 다시';const h=Math.floor(m/60);return '초기화까지 '+(h>=24?Math.floor(h/24)+'일 '+(h%24)+'시간':h+'시간 '+(m%60)+'분')};
 const stCls=(s='')=>s.startsWith('○')?'ok':s.startsWith('△')?'wait':s.startsWith('✕')?'no':'';
 const active=PROG.filter(p=>p.cells.some(c=>c!=='–'&&c!=='')&&!(p.cells[p.cells.length-1]||'').startsWith('○'));
 
@@ -239,8 +242,8 @@ ${officeMap()}
 <div class="grid3">${['claude','codex','anti'].map(e=>{const u=(DATA.usage||{})[e]||{windows:[]};return `
  <div class="card eng" style="--c:${ec(e)}"><div class="name"><span class="dot"></span>${ENG[e].n}<span class="badge" style="--c:${ec(e)}">${ENG[e].plan}</span>${u.windows.some(w=>w.used>=90)?'<span class="badge" style="--c:var(--warn)">새 일 금지</span>':u.windows.some(w=>w.used>=75)?'<span class="badge" style="--c:var(--captain)">주의</span>':''}</div>
  <div class="small">${ENG[e].role}</div>
- ${u.windows.length?u.windows.map(w=>`<div class="wrow"><span class="wl">${md(w.label)}</span><div class="meter"><i style="width:${Math.min(100,w.used)}%;background:${w.used>=90?'var(--warn)':w.used>=75?'var(--captain)':ec(e)}"></i></div><b class="wp" title="사용 ${w.used}%">${100-w.used}% 남음</b></div><div class="small wr">${resetTxt(w.resets_at)}</div>`).join(''):'<div class="meter"></div><div class="small">사용량: 측정 불가</div>'}
- <div class="small" style="margin-top:6px;opacity:.8">${md(u.source||'')}${u.checked?' · 확인 '+when(u.checked):''}</div></div>`}).join('')}</div>
+ ${u.windows.length?u.windows.map(w=>`<div class="wrow"><span class="wl">${md(w.label)}</span><div class="meter"><i style="width:${Math.min(100,w.used)}%;background:${w.used>=90?'var(--warn)':w.used>=75?'var(--captain)':ec(e)}"></i></div><b class="wp" title="사용 ${w.used}%">${100-w.used}% 남음</b></div><div class="small wr" data-reset="${esc(w.resets_at||'')}">${resetTxt(w.resets_at)}</div>`).join(''):'<div class="meter"></div><div class="small">사용량: 측정 불가</div>'}
+ <div class="small" style="margin-top:6px;opacity:.8">${md(u.source||'')}${u.checked?' · 확인 '+when(u.checked):''}${u.checked&&Date.now()-new Date(u.checked)>5*3600e3?' · <span class="wait">5시간 넘음(갱신 필요)</span>':''}</div></div>`}).join('')}</div>
 <h2 style="margin-top:22px">지금 하는 일</h2>
 ${active.length?active.map(p=>`<div class="card" style="margin-bottom:8px"><b>${md(p.name)}</b> <span class="badge" style="--c:var(--captain)">${md(p.note||'진행 중')}</span>
 <div class="small" style="margin-top:6px">${DATA.cols.slice(1,-1).map((c,i)=>`<span class="${stCls(p.cells[i])}">${c} ${md(p.cells[i]||'–')}</span>`).join(' · ')}</div></div>`).join(''):'<div class="card small">진행 중인 작업 없음</div>'}
@@ -301,6 +304,23 @@ document.getElementById('approve').innerHTML=`<h2>대표 결정 대기 (${DEC.le
 document.getElementById('progress').innerHTML=`<h2>진행표</h2><div style="overflow-x:auto"><table><tr>${DATA.cols.map(c=>`<th>${c}</th>`).join('')}</tr>${PROG.map(p=>`<tr><td><b>${md(p.name)}</b></td>${p.cells.map(c=>`<td class="${stCls(c)}">${md(c)}</td>`).join('')}<td class="small">${md(p.note)}</td></tr>`).join('')}</table></div><p class="small">○ 완료 · △ 진행중 · ✕ 되돌림 · – 미착수 · 원본: team/기록/진행표.md</p>`;
 
 let t='office';try{t=localStorage.getItem('tab')||'office'}catch(e){} show(t);
+// 실시간: 초기화 카운트다운은 30초마다, 서버로 열었으면 20초마다 데이터 변경 확인 후 새로 고침
+const live=document.createElement('span');live.className='badge';live.style.marginLeft='6px';
+document.querySelector('header .sub').appendChild(live);
+function setLive(ok,msg){live.style.setProperty('--c',ok?'var(--anti)':'var(--sub)');live.textContent=msg}
+setInterval(()=>{
+  document.querySelectorAll('[data-reset]').forEach(el=>{el.textContent=resetTxt(el.dataset.reset)});
+  const crossed=[...document.querySelectorAll('[data-reset]')].some(el=>{const r=new Date(el.dataset.reset);return !isNaN(r)&&r>LOADED&&r<=Date.now()});
+  if(crossed&&DATA.live)location.reload();
+},30000);
+if(DATA.live){
+  setLive(true,'● 실시간');
+  setInterval(async()=>{
+    try{const r=await fetch('/api/stamp',{cache:'no-store'});const j=await r.json();
+      if(j.stamp!==DATA.stamp)location.reload();else setLive(true,'● 실시간 · 확인 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}))}
+    catch(e){setLive(false,'○ 서버 꺼짐 — python3 team/tools/org_server.py')}
+  },20000);
+}else setLive(false,'파일 보기(실시간 아님) — python3 team/tools/org_server.py');
 document.getElementById('theme').onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='light'?'dark':'light'};
 </script>
 </body>
