@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>웹앱개발팀 조직도</title>
+<style>
+:root{
+  --bg:#0f1218; --panel:#171b23; --card:#1e2330; --line:#2a3040; --text:#e8ebf2; --sub:#9aa3b5;
+  --claude:#e08a5c; --codex:#7fb0ff; --anti:#6fd3a5; --tool:#c9a6ff; --captain:#f0c46a; --warn:#ff8f7a;
+}
+:root[data-theme="light"]{
+  --bg:#f5f6f9; --panel:#ffffff; --card:#f1f3f8; --line:#dde1ea; --text:#1b2030; --sub:#5d6678;
+  --claude:#c4622f; --codex:#2f6fd6; --anti:#178a5a; --tool:#7a4fd0; --captain:#b07d12; --warn:#c8412b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;line-height:1.5}
+header{display:flex;align-items:center;gap:12px;padding:18px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--claude),var(--codex));display:grid;place-items:center;font-weight:800;color:#fff}
+h1{font-size:18px;margin:0}
+.sub{color:var(--sub);font-size:13px}
+nav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:transparent;border:1px solid var(--line);color:var(--sub);padding:6px 12px;border-radius:999px;cursor:pointer;font-size:13px}
+nav button.on{background:var(--card);color:var(--text);border-color:var(--sub)}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
+section{display:none} section.on{display:block}
+h2{font-size:16px;margin:8px 0 14px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.eng{border-left:4px solid var(--c)}
+.eng .name{font-weight:700;display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--c);display:inline-block}
+.meter{flex:1;height:8px;border-radius:6px;background:var(--card);margin:8px 0 4px;overflow:hidden;border:1px solid var(--line)}.meter i{display:block;height:100%}.wrow{display:flex;align-items:center;gap:8px;margin-top:6px}.wl{font-size:12px;color:var(--sub);min-width:96px}.wp{font-size:12.5px;min-width:70px;text-align:right}.wr{margin:-2px 0 0 104px}
+.small{font-size:12px;color:var(--sub)}
+.badge{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--c,var(--line));color:var(--c,var(--sub));white-space:nowrap}
+.say{display:flex;gap:8px;align-items:center;margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:10px 16px;color:var(--sub);font-size:14px}
+/* Office and staff */
+.office-map{display:block;width:100%;height:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px}
+.office-map text{fill:var(--text);font-weight:700}
+.office-map .floor{fill:var(--room);fill-opacity:.19;stroke:var(--room);stroke-width:1.5}
+.office-map .seat{cursor:pointer;text-decoration:none}
+.office-map .seat:hover .nameplate,.office-map .seat:focus-visible .nameplate{stroke-width:3}
+.office-map .nameplate{fill:var(--panel);stroke:var(--engine)}
+.office-map .work{fill:var(--captain)}
+.office-map .work-label{fill:var(--bg)}
+.office-map .furniture{fill:var(--card);stroke:var(--sub);stroke-width:1.5}
+.staff-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}
+.staff-card{border-top:3px solid var(--engine);scroll-margin-top:16px}
+.staff-card:focus{outline:2px solid var(--engine);outline-offset:3px}
+.staff-head{display:flex;align-items:center;gap:12px}
+.staff-head svg{width:82px;flex:0 0 82px}
+.staff-head h3{margin:0;font-size:21px}
+.staff-head .badge{display:inline-block;margin-top:5px}
+.staff-card blockquote{margin:12px 0;padding:8px 10px;background:var(--card);border-radius:8px}
+.staff-card dl{margin:0}
+.staff-card dt{color:var(--sub);font-size:12px;margin-top:10px}
+.staff-card dd{margin:0}
+.staff-strengths{display:flex;gap:5px;flex-wrap:wrap;list-style:none;padding:0;margin:4px 0 0}
+.staff-strengths li{background:var(--card);padding:3px 7px;border-radius:6px;font-size:12px}
+.eng .name{flex-wrap:wrap}
+td{overflow-wrap:anywhere}
+/* org */
+.top{display:flex;flex-direction:column;align-items:center;gap:0}
+.node{background:var(--panel);border:1px solid var(--c);border-radius:14px;padding:10px 18px;text-align:center;min-width:220px}
+.node b{display:block;font-size:15px}
+.vline{width:2px;height:22px;background:var(--line)}
+.teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:0;position:relative}
+.hline{height:2px;background:var(--line);margin:0 8%}
+.team{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.team h3{margin:0 0 4px;font-size:14px;display:flex;justify-content:space-between}
+.team .what{font-size:12px;color:var(--sub);margin-bottom:10px}
+.mem{background:var(--card);border-radius:10px;padding:8px 10px;margin-top:6px;border-left:3px solid var(--c)}
+.mem .r1{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px;font-weight:600}
+.mem .r2{font-size:11.5px;color:var(--sub)}
+.mem code{font-size:11px;color:var(--sub)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin:14px 0 0}
+.legend span{display:flex;align-items:center;gap:6px}
+/* flow */
+.flow{display:flex;flex-wrap:wrap;gap:0;align-items:stretch}
+.step{flex:1 1 140px;min-width:130px;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:12px;padding:10px;margin:4px}
+.step .n{font-size:11px;color:var(--sub)}
+.step b{display:block;font-size:13.5px}
+.step .who{font-size:12px;color:var(--c);margin-top:4px}
+.gate{border-style:dashed;border-top-style:solid}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+th{color:var(--sub);font-weight:600}
+.ok{color:var(--anti)} .wait{color:var(--captain)} .no{color:var(--warn)}
+.theme{background:transparent;border:1px solid var(--line);color:var(--sub);border-radius:999px;padding:6px 10px;cursor:pointer}
+@media (max-width:640px){header{padding:14px 16px} nav{margin-left:0}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">AI</div>
+  <div><h1>웹앱개발팀</h1><div class="sub"></div></div>
+  <nav id="tabs"></nav>
+  <button class="theme" id="theme" title="밝게/어둡게">◐</button>
+</header>
+<main>
+  <section id="office"></section>
+  <section id="org"></section>
+  <section id="flow"></section>
+  <section id="staff"></section>
+  <section id="approve"></section>
+  <section id="progress"></section>
+</main>
+<script>
+const DATA=__DATA__;
+const ENG=Object.fromEntries(Object.entries(DATA.org.engines).map(([k,v])=>[k,{...v,c:`var(--${k})`}]));
+const TEAMS=DATA.org.teams, FLOW=DATA.org.flow, K=DATA.approvals, DEC=DATA.decisions.filter(d=>!d.done), PROG=DATA.progress, LOG=DATA.log;
+document.querySelector('h1').textContent=DATA.org.title;
+document.querySelector('header .sub').textContent=DATA.org.subtitle+' · 자동 갱신 '+DATA.built;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const md=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>');
+const TABS=[["office","사무실"],["org","조직도"],["flow","업무 흐름"],["staff","직원 소개"],["approve","결재함"],["progress","진행표"]];
+const nav=document.getElementById('tabs');
+TABS.forEach(([id,l])=>{const b=document.createElement('button');b.textContent=l+(id==='approve'&&DEC.length?' '+DEC.length:'');b.onclick=()=>show(id);b.dataset.id=id;nav.appendChild(b)});
+function show(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.id===id));try{localStorage.setItem('tab',id)}catch(e){}}
+const CHARS=DATA.chars;
+const engineName=e=>ENG[e]?.n || '대표';
+const ec=e=>ENG[e]?ENG[e].c:'var(--captain)';
+const when=t=>{const d=new Date(t);return isNaN(d)?t:d.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})};
+const resetTxt=t=>{if(!t)return '';const d=new Date(t),m=Math.round((d-Date.now())/60000);if(isNaN(m))return '';if(m<=0)return '초기화 시각 지남(새 기록 필요)';const h=Math.floor(m/60);return '초기화까지 '+(h>=24?Math.floor(h/24)+'일 '+(h%24)+'시간':h+'시간 '+(m%60)+'분')};
+const stCls=(s='')=>s.startsWith('○')?'ok':s.startsWith('△')?'wait':s.startsWith('✕')?'no':'';
+const active=PROG.filter(p=>p.cells.some(c=>c!=='–'&&c!=='')&&!(p.cells[p.cells.length-1]||'').startsWith('○'));
+
+const HAIR={
+  가르마:'M25 49Q20 17 50 15Q78 16 77 47Q64 44 53 28Q45 45 25 49Z',
+  단발:'M21 65V43Q20 15 49 15Q80 15 80 44V65L70 61V42Q50 44 38 29Q30 49 30 65Z',
+  곱슬:'M24 46Q11 35 25 28Q21 16 36 19Q42 7 51 16Q64 8 70 20Q87 18 79 34Q85 43 75 48Q66 43 65 35Q55 44 46 34Q40 43 33 34Z',
+  올림:'M26 46Q19 22 42 19A12 12 0 1 1 60 19Q80 22 76 48Q63 39 57 29Q46 44 26 46Z'
+};
+const PROPS={
+  안경:'<circle cx="39" cy="48" r="7"/><circle cx="61" cy="48" r="7"/><path d="M46 48h8"/>',
+  헤드셋:'<path d="M23 49V40a27 27 0 0 1 54 0v13q0 12-15 12"/><rect x="19" y="44" width="8" height="14" rx="4" fill="#344458"/><rect x="73" y="44" width="8" height="14" rx="4" fill="#344458"/>',
+  연필:'<path d="m66 91 10-25 5 2-10 25-6 4Z" fill="#ffd477"/>',
+  돋보기:'<circle cx="76" cy="69" r="9" fill="#d2f4ff" fill-opacity=".7"/><path d="m70 76-9 13" stroke-width="4"/>',
+  계산기:'<rect x="62" y="70" width="20" height="23" rx="4" fill="#b8ded0"/><path d="M67 76h10m-10 6h2m6 0h2m-10 5h2m6 0h2"/>',
+  붓:'<path d="m64 91 13-22 4 2-14 22Z" fill="#efc28e"/><path d="M77 69q-2-8 9-10-1 9-5 12Z" fill="#d68bb5"/>',
+  책:'<path d="M49 77q-10-6-22-3v16q12-3 22 3 10-6 22-3V74q-12-3-22 3Zm0 0v16" fill="#fff1ba"/>',
+  노트북:'<path d="M47 74h34l-4 17H43Z" fill="#c3deea"/><path d="M38 92h42" stroke-width="3"/>'
+};
+function avatar(char,x=0,y=0,size=100){
+  const {머리모양:hair,머리색:hairColor,옷색:shirt,소품:prop}=char.외형;
+  const robot=hair==='안테나';
+  const color=value=>/^#[0-9a-f]{6}$/i.test(value)?value:'#8a728c';
+  return `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true"
+    style="--engine:${ec(char.AI엔진)}">
+    <circle cx="50" cy="50" r="47" fill="var(--card)" stroke="var(--engine)" stroke-width="3"/>
+    <path d="M17 86Q19 68 50 67Q81 68 83 86Q50 105 17 86Z" fill="${color(shirt)}" stroke="var(--engine)" stroke-width="2"/>
+    ${robot?`<path d="M50 25V14" stroke="${color(hairColor)}" stroke-width="4"/><circle cx="50" cy="13" r="5" fill="var(--engine)"/>
+      <rect x="24" y="24" width="52" height="44" rx="14" fill="#dbe5ef" stroke="${color(hairColor)}" stroke-width="3"/>`:
+      `<circle cx="25" cy="49" r="6" fill="#efb392"/><circle cx="75" cy="49" r="6" fill="#efb392"/>
+      <ellipse cx="50" cy="46" rx="25" ry="27" fill="#ffd3b3"/>
+      <path d="${HAIR[hair]||HAIR.가르마}" fill="${color(hairColor)}"/>
+      <ellipse cx="32" cy="56" rx="5" ry="2.5" fill="#ed9b92"/><ellipse cx="68" cy="56" rx="5" ry="2.5" fill="#ed9b92"/>`}
+    <circle cx="39" cy="48" r="2.7" fill="#292635"/><circle cx="61" cy="48" r="2.7" fill="#292635"/>
+    <path d="M45 57q5 5 10 0" stroke="#733f46" fill="none" stroke-width="2" stroke-linecap="round"/>
+    <g fill="none" stroke="#344458" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${PROPS[prop]||''}</g>
+  </svg>`;
+}
+
+const roomStages={
+  '대표실':['승인'], '리드실':['카드','배포'],
+  '백엔드·데이터팀':['DB'], '기능개발팀':['개발'],
+  '프론트·QA팀':['UI','QA'], '리뷰·CI실':['PR·CI','리뷰']
+};
+const inProgress=DATA.cols.slice(1,-1).filter((_,i)=>PROG.some(p=>p.cells[i]?.startsWith('△')));
+function roomWorking(team){
+  const stages=roomStages[team]||[];
+  return inProgress.some(col=>stages.some(stage=>col.includes(stage))) ||
+    active.some(p=>p.note.includes(team)||stages.some(stage=>p.note.includes(stage))) ||
+    (team==='대표실' && (DEC.length>0 || active.some(p=>p.note.includes('대표 확인 대기'))));
+}
+const ROOMS=[
+  ['대표실',18,20,298,'captain'],['리드실',350,20,298,'claude'],
+  ['백엔드·데이터팀',18,164,298,'claude'],['기능개발팀',350,164,298,'codex'],
+  ['프론트·QA팀',18,308,298,'anti'],['리뷰·CI실',350,308,298,'tool']
+];
+function officeRoom([team,x,y,width,tint]){
+  const people=CHARS.filter(char=>char.소속팀===team);
+  const busy=roomWorking(team);
+  return `<g transform="translate(${x} ${y})" style="--room:${ec(tint)}">
+    <path d="M0 112H${width-19}l19-19v9l-19 19H0Z" fill="var(--room)" opacity=".36"/>
+    <path class="floor" d="M0 0H${width}v93l-19 19H0Z"/>
+    <text x="12" y="22" font-size="17">${esc(team)}</text>
+    ${busy?`<rect class="work" x="${width-79}" y="6" width="69" height="21" rx="10"/>
+      <path class="work" d="M${width-64} 24v9l9-8Z"/>
+      <text class="work-label" x="${width-44}" y="21" text-anchor="middle" font-size="13">작업 중</text>`:''}
+    ${people.map((char,i)=>{
+      const center=(width-8)*(i+.5)/people.length;
+      return `<a href="#employee-${esc(char.key)}" class="seat" data-employee="${esc(char.key)}"
+        aria-label="${esc(char.이름)} · ${esc(char.직함)}" transform="translate(${center-33} 32)"
+        style="--engine:${ec(char.AI엔진)}">
+        <rect width="66" height="74" fill="transparent"/>
+        <path class="furniture" d="M5 48H65l-9 21H0Z"/>
+        ${avatar(char,5,-3,56)}
+        <rect class="nameplate" x="1" y="52" width="64" height="22" rx="8"/>
+        <text x="33" y="68" text-anchor="middle" font-size="15">${esc(char.이름)}</text>
+      </a>`;
+    }).join('')}
+  </g>`;
+}
+
+const BOOKS=['React','Vite','TS','Supabase','Vercel','Vitest'];
+function officeMap(){
+  return `<h2>개발팀 사무실</h2>
+    <svg class="office-map" viewBox="0 0 666 548" aria-label="개발팀 사무실 평면도">
+      ${ROOMS.map(officeRoom).join('')}
+      <g transform="translate(18 452)">
+        <rect width="170" height="78" rx="10" fill="var(--card)" stroke="var(--line)"/>
+        <text x="12" y="22" font-size="16">회의실</text>
+        <path class="furniture" d="M53 34h78l-12 26H41Z"/>
+        <ellipse cx="61" cy="64" rx="10" ry="5" fill="var(--sub)"/><ellipse cx="104" cy="64" rx="10" ry="5" fill="var(--sub)"/>
+      </g>
+      <g transform="translate(201 452)">
+        <rect width="280" height="78" rx="10" fill="var(--card)" stroke="var(--line)"/>
+        <text x="12" y="22" font-size="16">서버실 · 기술 스택</text>
+        ${BOOKS.map((book,i)=>`<g transform="translate(${12+i*43} 33)">
+          <rect width="40" height="28" rx="3" fill="${ec(['captain','claude','anti','codex','tool','warn'][i])}" opacity=".28"/>
+          <path d="M3 3v22" stroke="var(--sub)"/>
+          <text x="21" y="18" text-anchor="middle" font-size="9.5">${book}</text>
+        </g>`).join('')}
+        <path d="M10 63h260" stroke="var(--sub)" stroke-width="3"/>
+      </g>
+      <a href="#approve" id="office-approvals" class="seat" aria-label="결재함 열기" transform="translate(494 452)" style="--engine:var(--captain)">
+        <rect class="nameplate" width="154" height="78" rx="10"/>
+        <text x="12" y="22" font-size="16">결재함</text>
+        <path class="furniture" d="M35 36h86l-8 28H27Z"/>
+        <path d="M49 49h48m-51 7h48" stroke="var(--captain)" stroke-width="2"/>
+      </a>
+    </svg>`;
+}
+
+document.getElementById('office').innerHTML=`
+${officeMap()}
+<h2 style="margin-top:22px">AI 3사 한도 나눠 쓰기</h2>
+<div class="grid3">${['claude','codex','anti'].map(e=>{const u=(DATA.usage||{})[e]||{windows:[]};return `
+ <div class="card eng" style="--c:${ec(e)}"><div class="name"><span class="dot"></span>${ENG[e].n}<span class="badge" style="--c:${ec(e)}">${ENG[e].plan}</span>${u.windows.some(w=>w.used>=90)?'<span class="badge" style="--c:var(--warn)">새 일 금지</span>':u.windows.some(w=>w.used>=75)?'<span class="badge" style="--c:var(--captain)">주의</span>':''}</div>
+ <div class="small">${ENG[e].role}</div>
+ ${u.windows.length?u.windows.map(w=>`<div class="wrow"><span class="wl">${md(w.label)}</span><div class="meter"><i style="width:${Math.min(100,w.used)}%;background:${w.used>=90?'var(--warn)':w.used>=75?'var(--captain)':ec(e)}"></i></div><b class="wp" title="사용 ${w.used}%">${100-w.used}% 남음</b></div><div class="small wr">${resetTxt(w.resets_at)}</div>`).join(''):'<div class="meter"></div><div class="small">사용량: 측정 불가</div>'}
+ <div class="small" style="margin-top:6px;opacity:.8">${md(u.source||'')}${u.checked?' · 확인 '+when(u.checked):''}</div></div>`}).join('')}</div>
+<h2 style="margin-top:22px">지금 하는 일</h2>
+${active.length?active.map(p=>`<div class="card" style="margin-bottom:8px"><b>${md(p.name)}</b> <span class="badge" style="--c:var(--captain)">${md(p.note||'진행 중')}</span>
+<div class="small" style="margin-top:6px">${DATA.cols.slice(1,-1).map((c,i)=>`<span class="${stCls(p.cells[i])}">${c} ${md(p.cells[i]||'–')}</span>`).join(' · ')}</div></div>`).join(''):'<div class="card small">진행 중인 작업 없음</div>'}
+<h2 style="margin-top:22px">최근 활동</h2>
+<table><tr><th>날짜</th><th>담당</th><th>한 일</th></tr>${LOG.map(r=>`<tr><td>${md(r[0])}</td><td>${md(r[1])}</td><td>${md(r[2])}</td></tr>`).join('')}</table>
+<div class="say">💬 테크 리드에게 말하기 — 예: "팀 규칙대로 '체중 그래프 주간 보기'를 카드로 나눠서 진행해 줘"</div>`;
+
+document.getElementById('org').innerHTML=`
+<div class="top">
+ <div class="node" style="--c:var(--captain)"><b>👑 대표 (PO)</b><span class="small">요청·우선순위·승인</span></div><div class="vline"></div>
+ <div class="node" style="--c:var(--claude)"><b>테크 리드 · PM · DevOps</b><span class="small">Claude Code 메인 세션 · 카드 분배·머지·배포·마이그레이션</span></div><div class="vline"></div>
+</div><div class="hline"></div>
+<div class="teams">${TEAMS.map(t=>`
+ <div class="team"><h3>${t.name}<span class="small">${t.m.length}명</span></h3><div class="what">${t.what}</div>
+ ${t.m.map(m=>`<div class="mem" style="--c:${ec(m.e)}"><div class="r1">${m.t}${m.lead?'<span class="badge">팀장</span>':''}</div>
+ <div class="r2"><span style="color:${ec(m.e)}">● ${ENG[m.e].n}</span> · <code>${m.id}</code></div></div>`).join('')}</div>`).join('')}
+</div>
+<div class="legend">${Object.values(ENG).map(x=>`<span><i class="dot" style="--c:${x.c}"></i>${x.n}</span>`).join('')}<span><i class="dot" style="--c:var(--captain)"></i>대표</span></div>`;
+
+document.getElementById('flow').innerHTML=`<h2>기능 하나가 배포되기까지</h2><div class="flow">${FLOW.map((f,i)=>`
+ <div class="step ${f[3]?'gate':''}" style="--c:${ec(f[2])}"><div class="n">${String(i+1).padStart(2,'0')}${f[3]?' · 게이트':''}</div><b>${f[0]}</b><div class="who">${f[1]}</div></div>`).join('')}</div>
+<p class="small">리뷰·QA에서 '막음' 지적이 나오면 원 작성자에게 되돌리고 같은 리뷰어가 다시 봐요. 같은 문제가 2번 반복되면 대표에게 보고해요. 점선 칸은 통과해야 다음으로 가는 게이트예요.</p>`;
+{const R=DATA.routing||[],PN={'claude':'Claude','codex':'Codex','anti:gemini':'Antigravity·Gemini','anti:claude_gpt':'Antigravity·Claude/GPT'},pc=p=>ec((p||'').split(':')[0]),lc=l=>l==='중지'?'no':l==='주의'?'wait':'ok';
+document.getElementById('flow').insertAdjacentHTML('beforeend',`<h2 style="margin-top:22px">지금 배정 (한도 기준 자동)</h2><p class="small">사용률 ${'75'}% 이상 '주의'면 여유 있는 대타에게, 90% 이상 '중지'면 반드시 대타에게 넘겨요. 확인한 지 5시간 넘은 값은 '갱신 필요'로 봐요.</p>
+<div style="overflow-x:auto"><table><tr><th>공정</th><th>지금 맡을 AI</th><th>후보 상태</th></tr>${R.map(r=>`<tr><td><b>${r['공정']}</b></td><td><span style="color:${pc(r['배정'])}">● ${PN[r['배정']]||'없음'}</span>${r['대타중']?' <span class="badge" style="--c:var(--captain)">대타</span>':''}<div class="small">${md(r['방법'])}</div></td><td class="small">${r['후보'].map(c=>`<span class="${lc(c['수준'])}">${PN[c['풀']]} ${c['사용']??'?'}% ${c['수준']}${c['비고']?'·'+c['비고']:''}</span>`).join('<br>')}</td></tr>`).join('')}</table></div>`);}
+
+document.getElementById('staff').innerHTML=`<h2>직원 소개</h2><div class="staff-grid">${CHARS.map(char=>`
+  <article class="card staff-card" id="employee-${esc(char.key)}" tabindex="-1" style="--engine:${ec(char.AI엔진)}">
+    <div class="staff-head">${avatar(char)}
+      <div><span class="small">${esc(char.소속팀)}</span><h3>${esc(char.이름)}</h3>
+        <div>${esc(char.직함)}</div><span class="badge" style="--c:var(--engine)">${esc(engineName(char.AI엔진))}</span>
+      </div>
+    </div>
+    <p>${esc(char.성격)}</p>
+    <blockquote>${esc(char.말버릇)}</blockquote>
+    <dl><dt>좌우명</dt><dd>${esc(char.좌우명)}</dd>
+      <dt>강점</dt><dd><ul class="staff-strengths">${char.강점.map(item=>`<li>${esc(item)}</li>`).join('')}</ul></dd>
+    </dl>
+  </article>`).join('')}</div>`;
+
+document.querySelectorAll('[data-employee]').forEach(link=>link.addEventListener('click',event=>{
+  event.preventDefault();
+  show('staff');
+  const card=document.getElementById('employee-'+link.dataset.employee);
+  card.focus({preventScroll:true});
+  card.scrollIntoView({block:'start'});
+}));
+document.getElementById('office-approvals').addEventListener('click',event=>{
+  event.preventDefault();
+  show('approve');
+  document.getElementById('approve').scrollIntoView();
+});
+
+document.getElementById('approve').innerHTML=`<h2>대표 결정 대기 (${DEC.length})</h2><div class="card">${DEC.length?DEC.map((d,i)=>`<div style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="wait">⏳</span> ${i+1}. ${md(d.text)}</div>`).join(''):'<span class="small">대기 중인 결정 없음</span>'}</div>
+<h2 style="margin-top:22px">결재대장</h2><table><tr><th>번호</th><th>날짜</th><th>무엇을</th><th>결과</th></tr>${K.map(k=>`<tr><td>${md(k.no)}</td><td>${md(k.date)}</td><td>${md(k.what)}</td><td class="${/승인/.test(k.result)?'ok':/거절/.test(k.result)?'no':'wait'}">${md(k.result||'대기')}</td></tr>`).join('')}</table>
+<p class="small">원본: team/기록/결정대기.md · 결재대장.md</p>`;
+
+document.getElementById('progress').innerHTML=`<h2>진행표</h2><div style="overflow-x:auto"><table><tr>${DATA.cols.map(c=>`<th>${c}</th>`).join('')}</tr>${PROG.map(p=>`<tr><td><b>${md(p.name)}</b></td>${p.cells.map(c=>`<td class="${stCls(c)}">${md(c)}</td>`).join('')}<td class="small">${md(p.note)}</td></tr>`).join('')}</table></div><p class="small">○ 완료 · △ 진행중 · ✕ 되돌림 · – 미착수 · 원본: team/기록/진행표.md</p>`;
+
+let t='office';try{t=localStorage.getItem('tab')||'office'}catch(e){} show(t);
+document.getElementById('theme').onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='light'?'dark':'light'};
+</script>
+</body>
+</html>

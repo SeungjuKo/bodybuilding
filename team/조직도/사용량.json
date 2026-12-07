@@ -1,0 +1,44 @@
+{
+  "claude": {
+    "source": "Claude 앱 사용량 카드(리드가 확인할 때 기록)",
+    "checked": "2026-12-07T07:47+09:00",
+    "windows": [
+      {
+        "label": "5시간",
+        "used": 6,
+        "resets_at": "2026-12-07T03:39:59Z"
+      },
+      {
+        "label": "주간 · 전체 모델",
+        "used": 77,
+        "resets_at": "2026-12-07T16:59:59Z"
+      }
+    ]
+  },
+  "anti": {
+    "source": "Antigravity 설정 > Models & Usage 화면(리드가 읽어 기록) · Google AI Pro",
+    "checked": "2026-12-06T22:07+09:00",
+    "windows": [
+      {
+        "label": "Gemini 5시간",
+        "used": 6,
+        "resets_at": "2026-12-06T16:49+00:00"
+      },
+      {
+        "label": "Gemini 주간",
+        "used": 2,
+        "resets_at": "2026-12-13T11:07+00:00"
+      },
+      {
+        "label": "Claude·GPT 5시간",
+        "used": 0,
+        "resets_at": ""
+      },
+      {
+        "label": "Claude·GPT 주간",
+        "used": 50,
+        "resets_at": "2026-12-10T04:07+00:00"
+      }
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "title": "대표의 웹앱개발팀",
+  "subtitle": "보디빌딩 기록 웹앱 (Vite · React · Supabase · Vercel)",
+  "engines": {
+    "claude": {"n": "Claude Code", "plan": "Claude Pro", "role": "테크 리드·PM·DevOps · DB·마이그레이션·보안(RLS) · 머지·배포"},
+    "codex": {"n": "Codex", "plan": "ChatGPT Plus", "role": "기능 구현·테스트 작성 · 다른 AI가 쓴 코드 교차 리뷰"},
+    "anti": {"n": "Antigravity", "plan": "Google AI Pro", "role": "화면(UI)·스타일 구현 · 브라우저 QA(모바일 폭) · Gemini 외 Claude·GPT 모델도 사용 가능"},
+    "tool": {"n": "자동화", "plan": "", "role": "GitHub Actions CI · Vercel 미리보기·배포"}
+  },
+  "teams": [
+    {"name": "백엔드·데이터팀", "what": "Supabase 스키마·RLS·마이그레이션, 데이터 계층(store)", "m": [
+      {"t": "DB·마이그레이션 담당", "id": "supabase/migrations/", "e": "claude", "lead": true, "d": "SQL 작성·PGlite 테스트·운영 DB 실행(리드만)"},
+      {"t": "보안·RLS 점검", "id": "supabase/tests/", "e": "claude", "d": "계정 격리·공유 권한 테스트"}
+    ]},
+    {"name": "기능개발팀", "what": "카드 단위 기능 구현과 테스트 (codex/ 브랜치)", "m": [
+      {"t": "기능 개발자", "id": "src/domain · src/data", "e": "codex", "lead": true, "d": "계산 규칙·상태 로직·페이지 기능"},
+      {"t": "테스트 작성", "id": "src/**/*.test.ts", "e": "codex", "d": "vitest 단위 테스트, 경계값"}
+    ]},
+    {"name": "프론트·QA팀", "what": "화면·스타일과 브라우저 확인 (ag/ 브랜치)", "m": [
+      {"t": "UI 개발자", "id": "src/components · styles.css", "e": "anti", "lead": true, "d": "컴포넌트·레이아웃·접근성"},
+      {"t": "브라우저 QA", "id": "Vercel 미리보기", "e": "anti", "d": "375px·데스크톱, 콘솔 오류, 스크린샷"}
+    ]},
+    {"name": "리뷰·CI실", "what": "작성자와 다른 AI가 리뷰, 자동 검사", "m": [
+      {"t": "코드 리뷰어", "id": "PR 리뷰", "e": "codex", "lead": true, "d": "Claude·Antigravity가 쓴 PR 리뷰"},
+      {"t": "CI 봇", "id": ".github/workflows/ci.yml", "e": "tool", "d": "npm test · npm run build(tsc 포함)"}
+    ]}
+  ],
+  "flow": [
+    ["요청·우선순위", "대표 (PO)", "captain", false],
+    ["이슈·작업 카드 (파일·담당·완료조건)", "테크 리드 · Claude", "claude", false],
+    ["DB 설계·마이그레이션 작성", "백엔드 · Claude (claude/ 브랜치)", "claude", false],
+    ["기능 구현 + 테스트", "기능개발 · Codex (codex/ 브랜치)", "codex", false],
+    ["UI 구현", "프론트 · Antigravity (ag/ 브랜치)", "anti", false],
+    ["PR + CI + Vercel 미리보기", "CI 봇 · 자동", "tool", true],
+    ["교차 리뷰 (작성자와 다른 AI)", "Codex ↔ Claude", "codex", true],
+    ["브라우저 QA (모바일 폭)", "QA · Antigravity", "anti", true],
+    ["승인", "대표 (PO)", "captain", true],
+    ["머지 · 마이그레이션 실행 · 배포 확인", "테크 리드 · Claude", "claude", false],
+    ["문서 갱신 (DECISIONS·진행표)", "테크 리드 · Claude", "claude", false]
+  ]
+}
