@@ -4,7 +4,7 @@
 여러 사람이 각자 계정으로 쓰고, 원하면 코치·친구에게 기록을 읽기 전용으로 공유하거나 그룹 챌린지를 할 수 있습니다.
 
 운영(배포·메일·백업·알림) 체크리스트는 **[docs/OPERATIONS.md](docs/OPERATIONS.md)** 를 보세요.
-AI 에이전트 팀(Claude Code·Codex·Antigravity) 규칙은 **[AGENTS.md](AGENTS.md)**, 구조는 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), 조직도는 `team/조직도/웹앱개발팀_조직도.html`.
+AI 에이전트 팀(Claude Code·Codex·Antigravity) 규칙은 **[AGENTS.md](AGENTS.md)**, 구조는 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), 조직도는 상위 폴더 `웹앱 개발/AI개발팀/`(실시간 http://localhost:8787).
 
 ## 실행
 

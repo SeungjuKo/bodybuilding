@@ -26,7 +26,6 @@
 | `public/` | 아이콘, manifest, 서비스워커 `sw.js` | Claude |
 | `scripts/` | 아이콘 생성, 알림 발송(Actions에서 실행) | Claude |
 | `.github/workflows/` | CI, DB 백업, 알림 | Claude(리드) |
-| `team/` | 팀 조직도·기록·도구 (앱 빌드와 무관) | Claude(리드) |
 
 ## 데이터베이스 테이블 (요약)
 `goals` · `weeks` · `daily_logs` · `foods` · `daily_muscles`(→`muscles` 코드표) · `exercises` · `top_sets` · `favorite_foods` · `profiles` · `comments` · `shares` · `groups`·`group_members`(+`group_leaderboard` 함수) · 푸시 구독 · 오류 기록.
