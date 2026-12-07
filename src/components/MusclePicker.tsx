@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useStore } from '../data/store';
 import { supabase } from '../data/supabaseRepo';
 import { musclesByDaily, recoveryFor, type Recovery } from '../domain/calc';
@@ -31,8 +31,6 @@ function useServerCodes() {
   }, [mode]);
   return codes;
 }
-
-const LONG_PRESS_MS = 450;
 
 export function MusclePicker({ daily, selected, onClose }: { daily: DailyLog; selected: string[]; onClose: () => void }) {
   const { snap, today, addMuscle, removeMuscle } = useStore();
@@ -93,18 +91,7 @@ export function MusclePicker({ daily, selected, onClose }: { daily: DailyLog; se
     return r.kind === 'same-day' ? '같은 날 기록' : r.kind === 'first' ? '첫 기록' : `${r.days}일${r.days >= 4 ? ' · 회복' : ' 전'}`;
   }
 
-  // 길게 눌러도 펼쳐진다 (보조 동작)
-  const timer = useRef<number | null>(null);
-  const longFired = useRef(false);
   const toggleOpen = (g: PadGroup) => setOpen((o) => (o?.key === g.key ? null : g));
-  const startPress = (g: PadGroup) => {
-    timer.current = window.setTimeout(() => {
-      longFired.current = true;
-      navigator.vibrate?.(15);
-      setOpen(g);
-    }, LONG_PRESS_MS);
-  };
-  const endPress = () => { if (timer.current) window.clearTimeout(timer.current); timer.current = null; };
 
   const keyStyle = (g: PadGroup) => {
     const c = groupColor(g.color);
@@ -164,12 +151,7 @@ export function MusclePicker({ daily, selected, onClose }: { daily: DailyLog; se
                   aria-pressed={on}
                   aria-label={`${g.label} 전체, ${sub}`}
                   disabled={busy}
-                  onPointerDown={() => { longFired.current = false; if (hasSubs) startPress(g); }}
-                  onPointerUp={endPress}
-                  onPointerLeave={endPress}
-                  onPointerCancel={endPress}
-                  onContextMenu={(e) => e.preventDefault()}
-                  onClick={() => { if (longFired.current) { longFired.current = false; return; } tapGroup(g); }}
+                  onClick={() => tapGroup(g)}
                 >
                   {g.key === REST ? <span className="rest-mark" aria-hidden="true">Zz</span> : <MuscleFigure code={g.key === 'arms' ? 'arms' : g.whole[0]} />}
                   <span className="pk-name">{g.label}</span>
