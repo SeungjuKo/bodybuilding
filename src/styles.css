@@ -425,3 +425,16 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line); te
 .sp-chip.on { background: var(--key-color); border-color: var(--key-color); color: var(--key-on); --fig-hi: var(--key-on); --fig-base: color-mix(in srgb, var(--key-on) 30%, var(--key-color)); --fig-line: color-mix(in srgb, var(--key-on) 55%, var(--key-color)); }
 .sp-chip:disabled { opacity: 0.6; }
 .sp-hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+
+/* 홈 아미노풀 */
+.amino-pool { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.amino-info { min-width: 0; }
+.amino-info h2 { margin-bottom: 5px; }
+.amino-info p { margin: 7px 0 0; color: var(--muted); font-size: 14px; word-break: keep-all; }
+.amino-figure { display: block; width: 55px; flex: none; }
+.amino-low .amino-figure > path { stroke: var(--red); }
+.amino-low .amino-info p { color: var(--red); }
+@media (prefers-reduced-motion: no-preference) {
+  .amino-low .amino-figure { animation: amino-pulse 2.4s ease-in-out infinite alternate; }
+  @keyframes amino-pulse { to { opacity: 0.72; } }
+}

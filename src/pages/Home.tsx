@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AminoPool } from '../components/AminoPool';
 import { InstallBanner } from '../components/InstallBanner';
 import { MusclePicker } from '../components/MusclePicker';
 import { TrendChart } from '../components/TrendChart';
@@ -90,6 +91,7 @@ export function Home() {
       </Link>
 
       {v && <DietPanel />}
+      <AminoPool />
 
       <section className="home-section">
         <div className="home-row">
