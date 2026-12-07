@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useStore } from '../data/store';
 import { supabase } from '../data/supabaseRepo';
 import { musclesByDaily, recoveryFor, type Recovery } from '../domain/calc';
@@ -93,12 +93,11 @@ export function MusclePicker({ daily, selected, onClose }: { daily: DailyLog; se
     return r.kind === 'same-day' ? '같은 날 기록' : r.kind === 'first' ? '첫 기록' : `${r.days}일${r.days >= 4 ? ' · 회복' : ' 전'}`;
   }
 
-  // 길게 누르기
+  // 길게 눌러도 펼쳐진다 (보조 동작)
   const timer = useRef<number | null>(null);
   const longFired = useRef(false);
+  const toggleOpen = (g: PadGroup) => setOpen((o) => (o?.key === g.key ? null : g));
   const startPress = (g: PadGroup) => {
-    longFired.current = false;
-    if (!g.subs.length) return;
     timer.current = window.setTimeout(() => {
       longFired.current = true;
       navigator.vibrate?.(15);
@@ -112,68 +111,78 @@ export function MusclePicker({ daily, selected, onClose }: { daily: DailyLog; se
     return { '--key-color': c.color, '--key-on': c.onColor } as CSSProperties;
   };
 
-  if (open) {
-    const subs = open.subs.filter(ok);
-    const whole = open.whole.every((c) => selected.includes(c)) && !open.subs.filter((c) => !open.whole.includes(c)).some((c) => selected.includes(c));
+  /** 펼친 부위의 세부 칩 */
+  function subPanel(g: PadGroup) {
+    const subs = g.subs.filter(ok);
+    const separateWhole = g.subs.some((c) => !g.whole.includes(c));
+    const pickedSubs = subs.filter((c) => selected.includes(c) && !g.whole.includes(c));
+    const wholeOn = separateWhole ? g.whole.every((c) => selected.includes(c)) && !pickedSubs.length : false;
     return (
-      <Sheet title={`${open.label} 세부 부위`} onClose={onClose}>
-        <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>여러 개 고를 수 있어요. 세부를 고르면 ‘전체’ 대신 세부로 기록됩니다.</p>
-        <div className="pad">
-          {open.subs.some((c) => !open.whole.includes(c)) && (
-            <button className={`pad-key ${whole ? 'on' : ''}`} style={keyStyle(open)} aria-pressed={whole} disabled={busy} onClick={() => pickWhole(open)}>
-              <MuscleFigure code={open.whole[0]} />
-              <span className="pk-name">{open.label} 전체</span>
-              <span className="pk-sub">{whole ? '기록함' : '세부 없이'}</span>
+      <div className="sub-panel" style={keyStyle(g)} role="group" aria-label={`${g.label} 세부 부위`}>
+        <div className="sp-chips">
+          {separateWhole && (
+            <button type="button" className={`sp-chip whole ${wholeOn ? 'on' : ''}`} aria-pressed={wholeOn} disabled={busy} onClick={() => pickWhole(g)}>
+              전체
             </button>
           )}
           {subs.map((code) => {
             const on = selected.includes(code);
             return (
-              <button key={code} className={`pad-key ${on ? 'on' : ''}`} style={keyStyle(open)} aria-pressed={on} disabled={busy} onClick={() => tapSub(open, code)}>
-                <MuscleFigure code={code} />
-                <span className="pk-name">{muscleByCode(code)?.label}</span>
-                <span className="pk-sub">{on ? '기록함' : ''}</span>
+              <button key={code} type="button" className={`sp-chip ${on ? 'on' : ''}`} aria-pressed={on} disabled={busy} onClick={() => tapSub(g, code)}>
+                <MuscleFigure code={code} size={22} />
+                {muscleByCode(code)?.label}
               </button>
             );
           })}
         </div>
-        <button className="btn primary block" style={{ marginTop: 16 }} onClick={() => { longFired.current = false; setOpen(null); }}>‹ 부위 목록으로</button>
-      </Sheet>
+        <p className="sp-hint">여러 개 고를 수 있어요 · 세부를 고르면 ‘전체’ 대신 세부로 기록</p>
+      </div>
     );
   }
 
+  const COLS = 3;
+  const openIdx = open ? groups.findIndex((g) => g.key === open.key) : -1;
+  const panelAfter = openIdx < 0 ? -1 : Math.min(groups.length - 1, Math.floor(openIdx / COLS) * COLS + COLS - 1);
   const count = groups.filter((g) => g.key !== REST && isOn(g)).length;
   const resting = selected.includes(REST);
   return (
     <Sheet title="운동 부위" onClose={onClose}>
       <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
-        누르면 부위 전체 · <b>길게 누르면 세부 부위</b> 선택 · 아래 글씨는 마지막 운동 후 지난 날 (4일 이상이면 회복)
+        누르면 부위 전체 · <b>▾</b>를 누르면 세부 부위 · 아래 글씨는 마지막 운동 후 지난 날 (4일 이상이면 회복)
       </p>
       <div className="pad">
-        {groups.map((g) => {
+        {groups.map((g, i) => {
           const on = isOn(g);
           const sub = subText(g);
           const hasSubs = g.subs.some(ok);
+          const expanded = open?.key === g.key;
           return (
-            <button
-              key={g.key}
-              className={`pad-key ${on ? 'on' : ''} ${g.key === REST ? 'rest' : ''}`}
-              style={keyStyle(g)}
-              aria-pressed={on}
-              aria-label={`${g.label}, ${sub}${hasSubs ? ', 길게 누르면 세부 부위' : ''}`}
-              disabled={busy}
-              onPointerDown={() => { longFired.current = false; if (hasSubs) startPress(g); }}
-              onPointerUp={endPress}
-              onPointerLeave={endPress}
-              onPointerCancel={endPress}
-              onContextMenu={(e) => e.preventDefault()}
-              onClick={() => { if (longFired.current) { longFired.current = false; return; } tapGroup(g); }}
-            >
-              {g.key === REST ? <span className="rest-mark" aria-hidden="true">Zz</span> : <MuscleFigure code={g.key === 'arms' ? 'arms' : g.whole[0]} />}
-              <span className="pk-name">{g.label}</span>
-              <span className="pk-sub">{sub}</span>
-              {hasSubs && <span className="pk-more" aria-hidden="true">···</span>}
-            </button>
+            <Fragment key={g.key}>
+              <div className={`pad-cell ${expanded ? 'expanded' : ''}`} style={keyStyle(g)}>
+                <button
+                  className={`pad-key ${on ? 'on' : ''} ${g.key === REST ? 'rest' : ''}`}
+                  aria-pressed={on}
+                  aria-label={`${g.label} 전체, ${sub}`}
+                  disabled={busy}
+                  onPointerDown={() => { longFired.current = false; if (hasSubs) startPress(g); }}
+                  onPointerUp={endPress}
+                  onPointerLeave={endPress}
+                  onPointerCancel={endPress}
+                  onContextMenu={(e) => e.preventDefault()}
+                  onClick={() => { if (longFired.current) { longFired.current = false; return; } tapGroup(g); }}
+                >
+                  {g.key === REST ? <span className="rest-mark" aria-hidden="true">Zz</span> : <MuscleFigure code={g.key === 'arms' ? 'arms' : g.whole[0]} />}
+                  <span className="pk-name">{g.label}</span>
+                  <span className="pk-sub">{sub}</span>
+                </button>
+                {hasSubs && (
+                  <button type="button" className={`pk-expand ${on ? 'on' : ''}`} aria-expanded={expanded} aria-label={`${g.label} 세부 부위 ${expanded ? '닫기' : '펼치기'}`} onClick={() => toggleOpen(g)}>
+                    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </button>
+                )}
+              </div>
+              {i === panelAfter && open && subPanel(open)}
+            </Fragment>
           );
         })}
       </div>

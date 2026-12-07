@@ -407,5 +407,21 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line); te
 .quick-label { margin-top: 12px; font-size: 12px; color: var(--muted); }
 .quick-label + .quick-row { margin-top: 6px; }
 .pad-key { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
-.pad-key .pk-more { position: absolute; left: 14px; top: 8px; font-size: 14px; line-height: 1; letter-spacing: 1px; opacity: 0.55; }
 .pad-key .rest-mark { position: absolute; top: 10px; right: 12px; font-size: 20px; font-weight: 800; font-style: italic; opacity: 0.55; }
+/* 세부 부위 펼치기 */
+.pad-cell { position: relative; display: grid; }
+.pad-cell .pad-key { width: 100%; }
+.pk-expand { position: absolute; left: 10px; top: 6px; width: 34px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 9px; background: color-mix(in srgb, var(--key-color) 14%, transparent); color: var(--text); cursor: pointer; transition: transform 0.18s, background 0.18s; }
+.pk-expand.on { background: color-mix(in srgb, var(--key-on) 22%, transparent); color: var(--key-on); }
+.pk-expand svg { transition: transform 0.18s; }
+.pad-cell.expanded .pk-expand svg { transform: rotate(180deg); }
+.pad-cell.expanded::after { content: ''; position: absolute; left: 50%; bottom: -9px; width: 14px; height: 14px; transform: translateX(-50%) rotate(45deg); background: color-mix(in srgb, var(--key-color) 10%, var(--surface)); border-left: 1px solid color-mix(in srgb, var(--key-color) 35%, var(--line)); border-top: 1px solid color-mix(in srgb, var(--key-color) 35%, var(--line)); z-index: 2; }
+.sub-panel { grid-column: 1 / -1; position: relative; z-index: 1; margin-top: 2px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--key-color) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--key-color) 35%, var(--line)); animation: sp-in 0.16s ease-out; }
+@keyframes sp-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.sp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sp-chip { --fig-base: #CDC9C1; --fig-line: #A9A499; --fig-hi: var(--key-color); display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 12px 0 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 14px; font-weight: 600; cursor: pointer; color: var(--text); -webkit-user-select: none; user-select: none; }
+@media (prefers-color-scheme: dark) { .sp-chip { --fig-base: #4A4842; --fig-line: #6E6A62; } }
+.sp-chip.whole { padding: 0 14px; }
+.sp-chip.on { background: var(--key-color); border-color: var(--key-color); color: var(--key-on); --fig-hi: var(--key-on); --fig-base: color-mix(in srgb, var(--key-on) 30%, var(--key-color)); --fig-line: color-mix(in srgb, var(--key-on) 55%, var(--key-color)); }
+.sp-chip:disabled { opacity: 0.6; }
+.sp-hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
