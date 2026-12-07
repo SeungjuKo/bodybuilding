@@ -9,6 +9,7 @@
   - 새 앱 코드는 이 마이그레이션이 적용된 DB에서만 동작합니다. **반드시 실행한 뒤에 배포하세요.**
 
 ☐ 이어서 `supabase/migrations/0003_daily_notes.sql` 실행 (하루 메모·컨디션·수면·신체 치수 칸 추가, 다시 실행해도 안전)
+☐ 이어서 `supabase/migrations/0004_muscle_subparts.sql` 실행 (세부 부위·완전휴식, 실행 전에는 앱에서 세부 부위·휴식 버튼이 숨겨짐, 다시 실행해도 안전)
 ☐ 실행 후 Database → Tables에서 `profiles`, `favorite_foods`, `shares`, `groups` 등이 생겼는지 확인
 
 ## 2. 인증(Auth) 설정

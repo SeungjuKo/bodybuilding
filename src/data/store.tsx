@@ -2,7 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { buildLedger, type LedgerEntry } from '../domain/calc';
 import { todayIn } from '../domain/dates';
-import { groupOf } from '../domain/muscles';
+import { groupOf, REST } from '../domain/muscles';
 import {
   DEFAULT_TIME_ZONE, emptySnapshot,
   type Comment, type DailyLog, type Exercise, type FavoriteFood, type Food, type Goal, type Profile, type Snapshot, type TopSet,
@@ -324,8 +324,12 @@ export function StoreProvider({ children, repo, userId = null, ownerId = userId,
       const dailyId = daily.id;
       if (snap.dailyMuscles.some((m) => m.dailyId === dailyId && groupOf(m.muscleCode) === ex.muscleGroup)) return;
       await insert('daily_muscles', { id: crypto.randomUUID(), dailyId, muscleCode: ex.muscleGroup });
+      // 운동을 기록했으면 그날의 '완전휴식' 표시는 지운다
+      for (const r of snap.dailyMuscles.filter((m) => m.dailyId === dailyId && m.muscleCode === REST)) {
+        await repo.remove('daily_muscles', r.id).then(() => removeLocal('daily_muscles', r.id), () => {});
+      }
     },
-    [snap.exercises, snap.dailies, snap.dailyMuscles, readOnly, repo, insert],
+    [snap.exercises, snap.dailies, snap.dailyMuscles, readOnly, repo, insert, removeLocal],
   );
 
   const ledger = useMemo(() => buildLedger(snap, today), [snap, today]);

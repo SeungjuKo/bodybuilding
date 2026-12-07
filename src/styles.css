@@ -406,3 +406,6 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line); te
 .mp-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .quick-label { margin-top: 12px; font-size: 12px; color: var(--muted); }
 .quick-label + .quick-row { margin-top: 6px; }
+.pad-key { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.pad-key .pk-more { position: absolute; left: 14px; top: 8px; font-size: 14px; line-height: 1; letter-spacing: 1px; opacity: 0.55; }
+.pad-key .rest-mark { position: absolute; top: 10px; right: 12px; font-size: 20px; font-weight: 800; font-style: italic; opacity: 0.55; }

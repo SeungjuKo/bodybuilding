@@ -9,7 +9,8 @@ import type { ReactNode } from 'react';
 type View = 'front' | 'back';
 type Region =
   | 'chest' | 'frontDelt' | 'sideDelt' | 'rearDelt' | 'biceps' | 'triceps'
-  | 'quads' | 'absAll' | 'absCore' | 'upperBack' | 'lats';
+  | 'quads' | 'absAll' | 'absCore' | 'upperBack' | 'lats'
+  | 'chestUpper' | 'chestMid' | 'chestLower' | 'adductors' | 'abductors' | 'glutes';
 
 // 왼쪽(그림 기준) 한쪽만 정의하고, 좌우 대칭은 mirror로 그린다
 const SHAPES: Record<Region, { el: ReactNode; mirror: boolean }> = {
@@ -24,14 +25,29 @@ const SHAPES: Record<Region, { el: ReactNode; mirror: boolean }> = {
   absCore: { el: <rect x="17.3" y="21.5" width="5.4" height="13" rx="1.5" />, mirror: false },
   upperBack: { el: <path d="M14,13 L26,13 L23.5,19.5 L20,22 L16.5,19.5 Z" />, mirror: false },
   lats: { el: <path d="M13.2,19 L17.5,21.5 L18.5,31 L15,32 Q13.6,26 13.2,19 Z" />, mirror: true },
+  chestUpper: { el: <path d="M13,14.2 L19.5,14.2 L19.5,16.4 L13,16.4 Z" />, mirror: true },
+  chestMid: { el: <path d="M13,16.6 L19.5,16.6 L19.5,18.5 L13.1,18.5 Z" />, mirror: true },
+  chestLower: { el: <path d="M13.1,18.7 L19.5,18.7 L19.5,20.5 Q16,22 13.2,19.8 Z" />, mirror: true },
+  adductors: { el: <path d="M16.6,39.5 L19.4,39.5 L19.2,50 Q17.6,49 16.8,47 Z" />, mirror: true },
+  abductors: { el: <path d="M12.6,36.5 L14.6,37.5 L14.2,47 Q12.9,45 12.8,40 Z" />, mirror: true },
+  glutes: { el: <ellipse cx="16.4" cy="38.6" rx="3.7" ry="3.2" />, mirror: true },
 };
 
 const FIGURES: Record<string, { view: View; regions: Region[] }> = {
   chest: { view: 'front', regions: ['chest'] },
+  upper_chest: { view: 'front', regions: ['chestUpper'] },
+  mid_chest: { view: 'front', regions: ['chestMid'] },
+  lower_chest: { view: 'front', regions: ['chestLower'] },
+  quads: { view: 'front', regions: ['quads'] },
+  hamstrings: { view: 'back', regions: ['quads'] },
+  adductors: { view: 'front', regions: ['adductors'] },
+  glutes: { view: 'back', regions: ['glutes'] },
+  abductors: { view: 'front', regions: ['abductors'] },
+  arms: { view: 'front', regions: ['biceps'] },
   back: { view: 'back', regions: ['upperBack', 'lats'] },
   lats: { view: 'back', regions: ['lats'] },
   upper_back: { view: 'back', regions: ['upperBack'] },
-  legs: { view: 'front', regions: ['quads'] },
+  legs: { view: 'front', regions: ['quads', 'adductors'] },
   shoulders: { view: 'front', regions: ['frontDelt', 'sideDelt'] },
   front_delt: { view: 'front', regions: ['frontDelt'] },
   side_delt: { view: 'front', regions: ['sideDelt'] },

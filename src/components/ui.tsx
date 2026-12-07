@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { muscleByCode } from '../domain/muscles';
+import { muscleByCode, MUSCLES } from '../domain/muscles';
 import { fmtSigned } from '../domain/calc';
 
 export function PageHead({ title, back, right }: { title: ReactNode; back?: string | boolean; right?: ReactNode }) {
@@ -45,10 +45,12 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 
 export function MuscleChips({ codes }: { codes: string[] }) {
   if (!codes.length) return <span className="muted">—</span>;
+  const order = (c: string) => { const i = MUSCLES.findIndex((m) => m.code === c); return i < 0 ? 99 : i; };
+  const labels = [...new Set([...codes].sort((a, b) => order(a) - order(b)).map((c) => muscleByCode(c)?.label ?? c))];
   return (
     <span className="chips">
-      {codes.map((c) => (
-        <span key={c} className="chip">{muscleByCode(c)?.label ?? c}</span>
+      {labels.map((l) => (
+        <span key={l} className="chip">{l}</span>
       ))}
     </span>
   );

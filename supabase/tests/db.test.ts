@@ -82,6 +82,19 @@ describe('하루 메모 · 신체 치수 (0003)', () => {
   });
 });
 
+describe('운동 부위 세부 항목 (0004)', () => {
+  it('세부 부위와 완전휴식을 기록할 수 있다', async () => {
+    const d = await one<{ id: string }>(A, `select id from daily_logs where local_date = $1`, [addDays(today, 9)]);
+    for (const code of ['upper_chest', 'quads', 'glutes', 'rest']) {
+      await as(A, `insert into daily_muscles (daily_id, muscle_code) values ($1, $2)`, [d.id, code]);
+    }
+    const r = await one<{ n: number }>(A, `select count(*)::int n from daily_muscles where daily_id = $1`, [d.id]);
+    expect(r.n).toBe(4);
+    expect((await one<{ label: string }>(A, `select label from muscles where code = 'front_delt'`)).label).toBe('전면어깨');
+    await expect(as(A, `insert into daily_muscles (daily_id, muscle_code) values ($1, 'nope')`, [d.id])).rejects.toThrow(/foreign key/);
+  });
+});
+
 describe('계정 간 격리', () => {
   it('B는 A의 기록을 보거나 바꿀 수 없다', async () => {
     await as(B, `insert into profiles (display_name) values ('비')`);
