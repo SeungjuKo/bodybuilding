@@ -14,9 +14,99 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>보디빌딩</title>
+    <style>
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        place-items: center;
+        background: #ECEAE5;
+        color: #1B1A17;
+        font: 700 20px/1.4 system-ui, sans-serif;
+        transition: opacity 250ms ease-out;
+      }
+      #splash-content {
+        display: grid;
+        justify-items: center;
+        gap: 16px;
+        transition: transform 250ms ease-out;
+      }
+      #splash-icon { animation: splash-pop 450ms ease-out; }
+      #splash-dumbbell {
+        transform-origin: 50% 50%;
+        animation: splash-lift 450ms ease-out;
+      }
+      #splash-title { animation: splash-rise 300ms ease-out 150ms both; }
+      #splash.splash-hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #splash.splash-hidden #splash-content { transform: scale(1.05); }
+      #launch-error {
+        position: fixed;
+        inset: 0;
+        margin: 0;
+        padding: calc(env(safe-area-inset-top) + 24px) 16px 24px;
+        background: #ECEAE5;
+        color: #1B1A17;
+        text-align: center;
+        font: 16px/1.45 system-ui, sans-serif;
+      }
+      #root:not(:empty) + #launch-error { display: none; }
+      @media (prefers-color-scheme: dark) {
+        #splash { background: #141412; color: #F2F0EA; }
+        #launch-error { color: #F2F0EA; background: #141412; }
+      }
+      @keyframes splash-pop {
+        0% { transform: scale(0.6); }
+        70% { transform: scale(1.06); }
+        100% { transform: scale(1); }
+      }
+      @keyframes splash-lift {
+        from { transform: rotate(-17deg); }
+        to { transform: rotate(0deg); }
+      }
+      @keyframes splash-rise {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #splash, #splash-content { transition: none; }
+        #splash-icon, #splash-dumbbell, #splash-title { animation: none; }
+        #splash.splash-hidden #splash-content { transform: none; }
+      }
+    </style>
   </head>
   <body>
+    <div id="splash" aria-hidden="true">
+      <div id="splash-content">
+        <svg id="splash-icon" xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 100 100">
+          <rect width="100" height="100" rx="22" fill="#C9470A" />
+          <g transform="rotate(-45 50 50)" fill="#F2F0EA">
+            <g id="splash-dumbbell">
+              <rect x="30" y="45" width="40" height="10" rx="3" />
+              <rect x="20" y="30" width="10" height="40" rx="4" />
+              <rect x="11" y="37" width="8" height="26" rx="3.5" />
+              <rect x="70" y="30" width="10" height="40" rx="4" />
+              <rect x="81" y="37" width="8" height="26" rx="3.5" />
+            </g>
+          </g>
+        </svg>
+        <span id="splash-title">보디빌딩</span>
+      </div>
+    </div>
     <div id="root"></div>
+    <p id="launch-error" role="alert" hidden>앱을 열지 못했습니다. 페이지를 다시 불러와 주세요.</p>
+    <script>
+      window.__splashStart = performance.now();
+      setTimeout(() => {
+        const splash = document.getElementById('splash');
+        if (!splash) return;
+        document.getElementById('launch-error').hidden = false;
+        splash.remove();
+      }, 3000);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
