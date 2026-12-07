@@ -10,6 +10,7 @@
 
 ☐ 이어서 `supabase/migrations/0003_daily_notes.sql` 실행 (하루 메모·컨디션·수면·신체 치수 칸 추가, 다시 실행해도 안전)
 ☐ 이어서 `supabase/migrations/0004_muscle_subparts.sql` 실행 (세부 부위·완전휴식, 실행 전에는 앱에서 세부 부위·휴식 버튼이 숨겨짐, 다시 실행해도 안전)
+☐ 이어서 `supabase/migrations/0005_amino_pool.sql` 실행 (아미노풀 5g 알림 설정 칸, 다시 실행해도 안전)
 ☐ 실행 후 Database → Tables에서 `profiles`, `favorite_foods`, `shares`, `groups` 등이 생겼는지 확인
 
 ## 2. 인증(Auth) 설정
