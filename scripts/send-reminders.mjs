@@ -1,7 +1,7 @@
 // 기록 알림 발송 (GitHub Actions에서 매시간 실행)
 // 필요 환경변수: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT(mailto:...)
 // service role 키는 RLS를 우회하므로 GitHub Secrets에만 두고 절대 앱(VITE_*)에 넣지 않는다.
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 
 const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT } = process.env;
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {

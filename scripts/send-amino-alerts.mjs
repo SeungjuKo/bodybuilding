@@ -2,7 +2,7 @@
 // 남은 단백질이 5g이 되는 시각(alertAt)이 지났고 아직 비지 않았으면 한 번 알린다.
 // 필요 환경변수: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT
 // service role 키는 RLS를 우회하므로 GitHub Secrets에만 둔다.
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 import { aminoPoolAt, intakeTime } from '../src/domain/aminoPool.ts';
 
 const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT } = process.env;
