@@ -13,29 +13,52 @@ const backgrounds = {
 };
 const orange = Buffer.from('C9470A', 'hex');
 const cream = Buffer.from('F2F0EA', 'hex');
+const lead = Buffer.from('5A1F04', 'hex');
+const band = Buffer.from('E8A27C', 'hex');
 const samplesPerAxis = 4;
 
-// index.html의 SVG와 같은 100×100 좌표계. [x, y, 너비, 높이, 모서리 반경]
+// index.html의 SVG와 같은 100×100 좌표계(연필 바벨 로고). 가로로 눕힌 좌표, 그릴 때 -45° 회전.
 const tile = [0, 0, 100, 100, 22];
-const dumbbell = [
-  [30, 45, 40, 10, 3],
-  [20, 30, 10, 40, 4], [11, 37, 8, 26, 3.5],
-  [70, 30, 10, 40, 4], [81, 37, 8, 26, 3.5],
+// [색, 모양] — 뒤에 있는 것이 위에 그려진다. 모양: [x, y, 너비, 높이, 반경] 또는 { tri: [[x,y]×3] }
+const shapes = [
+  [cream, [24, 44, 50, 12, 2]],
+  [cream, { tri: [[24, 44], [24, 56], [9, 50]] }],
+  [lead, { tri: [[14, 48], [14, 52], [9, 50]] }],
+  [band, [74, 44, 5, 12, 0]],
+  [cream, [79, 44, 9, 12, 3]],
+  [cream, [30, 29, 8, 42, 3]],
+  [cream, [24, 35, 5, 30, 2]],
+  [cream, [60, 29, 8, 42, 3]],
+  [cream, [69, 35, 5, 30, 2]],
 ];
 
 function inRoundRect(x, y, [left, top, width, height, radius]) {
+  if (x < left || x > left + width || y < top || y > top + height) return false;
+  if (!radius) return true;
   const nearestX = Math.max(left + radius, Math.min(x, left + width - radius));
   const nearestY = Math.max(top + radius, Math.min(y, top + height - radius));
   return (x - nearestX) ** 2 + (y - nearestY) ** 2 <= radius ** 2;
 }
 
+function inTriangle(x, y, [[ax, ay], [bx, by], [cx, cy]]) {
+  const d1 = (x - bx) * (ay - by) - (ax - bx) * (y - by);
+  const d2 = (x - cx) * (by - cy) - (bx - cx) * (y - cy);
+  const d3 = (x - ax) * (cy - ay) - (cx - ax) * (y - ay);
+  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+}
+
 function iconColor(x, y, background) {
   if (!inRoundRect(x, y, tile)) return background;
 
-  // 점을 +45° 돌려 가로 덤벨의 좌표와 비교한다.
+  // SVG의 rotate(-45 50 50)를 되돌려(+45°) 가로 좌표와 비교한다.
   const rotatedX = (x - y) * Math.SQRT1_2 + 50;
   const rotatedY = (x + y - 100) * Math.SQRT1_2 + 50;
-  return dumbbell.some((rect) => inRoundRect(rotatedX, rotatedY, rect)) ? cream : orange;
+  let color = orange;
+  for (const [fill, shape] of shapes) {
+    const hit = shape.tri ? inTriangle(rotatedX, rotatedY, shape.tri) : inRoundRect(rotatedX, rotatedY, shape);
+    if (hit) color = fill;
+  }
+  return color;
 }
 
 // make-icons.mjs의 PNG 인코딩 방식으로 불투명 RGB 이미지를 저장한다.
@@ -66,10 +89,10 @@ function splashPng(width, height, scale, background) {
   row.fill(background, 1);
   const pixels = Buffer.alloc(rowSize * height).fill(row);
 
-  // 96pt 아이콘, 16pt 간격, 28pt 글자 줄을 가운데 배치한 웹 스플래시와 맞춘다.
-  const size = 96 * scale;
+  // 글자 없이 112pt 아이콘만 가운데 둔 웹 스플래시와 맞춘다.
+  const size = 112 * scale;
   const left = (width - size) / 2;
-  const top = (height - size) / 2 - 22 * scale;
+  const top = (height - size) / 2;
   const sampleCount = samplesPerAxis ** 2;
   for (let y = Math.floor(top); y < Math.ceil(top + size); y++) {
     for (let x = Math.floor(left); x < Math.ceil(left + size); x++) {
