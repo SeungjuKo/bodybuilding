@@ -1,32 +1,49 @@
 // 앱 아이콘 생성 (외부 패키지 없이). 실행: node scripts/make-icons.mjs
-// 디자인: 주황 바탕(앱 강조색) 위 크림색 사선 덤벨.
+// 디자인: 주황 바탕(앱 강조색) 위 크림색 사선 연필 바벨(스플래시 로고 A2와 같음).
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const BG = hex('#C9470A');
 const FG = hex('#F2F0EA');
+const LEAD = hex('#5A1F04');
+const BAND = hex('#E8A27C');
 
-// 덤벨 (0~100 좌표, 가로로 놓인 상태): [x, y, w, h, 모서리 반경]
-const RECTS = [
-  [30, 45, 40, 10, 3], // 손잡이
-  [20, 30, 10, 40, 4], [11, 37, 8, 26, 3.5], // 왼쪽 원판
-  [70, 30, 10, 40, 4], [81, 37, 8, 26, 3.5], // 오른쪽 원판
+// 연필 바벨 (0~100 좌표, 가로로 놓인 상태). 뒤에 있는 것이 위에 그려진다.
+// rect: [x, y, w, h, 모서리 반경], tri: [[x,y]×3]
+const SHAPES = [
+  { fill: FG, rect: [24, 44, 50, 12, 2] }, // 연필 몸통 = 손잡이
+  { fill: FG, tri: [[24, 44], [24, 56], [9, 50]] }, // 깎은 나무
+  { fill: LEAD, tri: [[14, 48], [14, 52], [9, 50]] }, // 연필심
+  { fill: BAND, rect: [74, 44, 5, 12, 0] }, // 지우개 띠
+  { fill: FG, rect: [79, 44, 9, 12, 3] }, // 지우개
+  { fill: FG, rect: [30, 29, 8, 42, 3] }, { fill: FG, rect: [24, 35, 5, 30, 2] }, // 왼쪽 원판(2겹)
+  { fill: FG, rect: [60, 29, 8, 42, 3] }, { fill: FG, rect: [69, 35, 5, 30, 2] }, // 오른쪽 원판(2겹)
 ];
 const ROT = -45; // 도: 오른쪽 위로 기울임
 
 const inRoundRect = (x, y, [rx, ry, w, h, r]) => {
+  if (x < rx || x > rx + w || y < ry || y > ry + h) return false;
+  if (!r) return true;
   const cx = Math.max(rx + r, Math.min(x, rx + w - r)), cy = Math.max(ry + r, Math.min(y, ry + h - r));
   return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
+};
+const inTri = (x, y, [[ax, ay], [bx, by], [cx, cy]]) => {
+  const d1 = (x - bx) * (ay - by) - (ax - bx) * (y - by);
+  const d2 = (x - cx) * (by - cy) - (bx - cx) * (y - cy);
+  const d3 = (x - ax) * (cy - ay) - (cx - ax) * (y - ay);
+  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
 };
 const cos = Math.cos((-ROT * Math.PI) / 180), sin = Math.sin((-ROT * Math.PI) / 180);
 
 /** 이 점(0~1)의 색 */
 function shade(u, v) {
-  // 그림을 ROT만큼 돌린 것 = 점을 반대로 돌려서 가로 덤벨에 대 본다
+  // 그림을 ROT만큼 돌린 것 = 점을 반대로 돌려서 가로 그림에 대 본다
   const x = u * 100 - 50, y = v * 100 - 50;
   const px = x * cos - y * sin + 50, py = x * sin + y * cos + 50;
-  return RECTS.some((r) => inRoundRect(px, py, r)) ? FG : null;
+  let col = null;
+  for (const s of SHAPES) if (s.tri ? inTri(px, py, s.tri) : inRoundRect(px, py, s.rect)) col = s.fill;
+  return col;
 }
 
 // ── PNG ──
@@ -78,8 +95,11 @@ function icon(size, { scale = 1 } = {}) {
 
 // ── SVG (파비콘) ──
 const rgb = (c) => `rgb(${c.join(',')})`;
+const svgShape = (s) => s.tri
+  ? `<polygon points="${s.tri.map((p) => p.join(',')).join(' ')}" fill="${rgb(s.fill)}"/>`
+  : `<rect x="${s.rect[0]}" y="${s.rect[1]}" width="${s.rect[2]}" height="${s.rect[3]}" rx="${s.rect[4]}" fill="${rgb(s.fill)}"/>`;
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="${rgb(BG)}"/>`
-  + `<g transform="rotate(${ROT} 50 50)" fill="${rgb(FG)}">${RECTS.map(([x, y, w, h, r]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`).join('')}</g></svg>\n`;
+  + `<g transform="rotate(${ROT} 50 50)">${SHAPES.map(svgShape).join('')}</g></svg>\n`;
 
 writeFileSync('public/icon-192.png', icon(192));
 writeFileSync('public/icon-512.png', icon(512));
