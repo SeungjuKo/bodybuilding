@@ -13,6 +13,7 @@ export interface MachineBrand {
   en: string;
   mark: string; // 배지 이니셜 (로고를 못 불러올 때)
   domain?: string; // 로고(사이트 아이콘)를 가져올 공식 사이트
+  logo?: string; // 앱에 넣어 둔 공식 로고(가로형) — 있으면 사이트 아이콘보다 우선
   note: string;
   machines: Machine[];
 }
@@ -51,7 +52,7 @@ const PLATE_LOADED: Machine[] = [
 
 export const MACHINE_BRANDS: MachineBrand[] = [
   {
-    id: 'hammer', label: '해머 스트렝스', en: 'Hammer Strength', mark: 'HS', note: '원판 머신의 대명사',
+    id: 'hammer', label: '해머 스트렝스', en: 'Hammer Strength', mark: 'HS', logo: '/brands/hammer-strength.svg', note: '원판 머신의 대명사',
     machines: [
       plate('아이소 래터럴 체스트 프레스', 'chest'),
       plate('아이소 래터럴 인클라인 프레스', 'chest'),
@@ -87,7 +88,7 @@ export const MACHINE_BRANDS: MachineBrand[] = [
     ],
   },
   {
-    id: 'cybex', label: '싸이벡스', en: 'Cybex', mark: 'CY', note: '이글 시리즈',
+    id: 'cybex', label: '싸이벡스', en: 'Cybex', mark: 'CY', logo: '/brands/cybex.png', note: '이글 시리즈',
     machines: [...SELECTORIZED, pin('힙 어덕터', 'legs'), pin('힙 앱덕터', 'legs')],
   },
   {
@@ -135,11 +136,11 @@ export const MACHINE_BRANDS: MachineBrand[] = [
     machines: PLATE_LOADED,
   },
   {
-    id: 'newtech', label: '뉴텍', en: 'Newtech', mark: 'NT', note: '국내 헬스장에 흔함',
+    id: 'newtech', label: '뉴텍', en: 'Newtech', mark: 'NT', logo: '/brands/newtech.png', domain: 'ntws.co.kr', note: '국내 헬스장에 흔함',
     machines: [...SELECTORIZED, ...PLATE_LOADED.filter((m) => ['핵 스쿼트', '레그 프레스', '로우'].includes(m.name))],
   },
   {
-    id: 'drax', label: '드랙스', en: 'DRAX', mark: 'DX', domain: 'drax.co.kr', note: '국내 원판·핀 머신',
+    id: 'drax', label: '드랙스', en: 'DRAX', mark: 'DX', logo: '/brands/drax.png', domain: 'draxfit.com', note: '국내 원판·핀 머신',
     machines: [...SELECTORIZED, ...PLATE_LOADED.filter((m) => ['핵 스쿼트', '레그 프레스', '인클라인 프레스'].includes(m.name))],
   },
 ];
@@ -151,7 +152,8 @@ export const machinesFor = (brand: MachineBrand, group: string) => brand.machine
 export const brandByLabel = (label: string | null) => MACHINE_BRANDS.find((b) => b.label === label) ?? null;
 
 /** 회사 로고: 공식 사이트 아이콘을 그때그때 불러온다 (앱에 파일로 넣지 않음) */
-export const brandLogoUrl = (b: MachineBrand) => (b.domain ? `https://www.google.com/s2/favicons?domain=${b.domain}&sz=64` : null);
+export const brandLogoUrl = (b: MachineBrand) =>
+  b.logo ?? (b.domain ? `https://www.google.com/s2/favicons?domain=${b.domain}&sz=128` : null);
 
 /** 실제 머신 사진 검색 (새 창) */
 export const machinePhotoSearchUrl = (b: MachineBrand, machine: string) =>

@@ -401,6 +401,7 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line); te
 .machine-icon .mi-body { stroke: var(--accent); stroke-width: 2.6; }
 .ex-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .brand-logo { width: 28px; height: 28px; border-radius: 6px; object-fit: contain; background: #fff; margin-bottom: 2px; }
+.brand-logo.wide { width: auto; max-width: 84px; height: 28px; padding: 5px 7px; box-sizing: border-box; }
 .machine-photo { display: grid; gap: 8px; margin-bottom: 12px; }
 .machine-photo img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; background: var(--surface-2); }
 .mp-actions { display: flex; flex-wrap: wrap; gap: 6px; }

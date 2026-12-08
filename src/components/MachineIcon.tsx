@@ -86,6 +86,6 @@ export function MachineIcon({ name, size = 40 }: { name: string; size?: number }
 export function BrandBadge({ brand }: { brand: MachineBrand }) {
   const [failed, setFailed] = useState(false);
   const url = brandLogoUrl(brand);
-  if (url && !failed) return <img className="brand-logo" src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
+  if (url && !failed) return <img className={brand.logo ? 'brand-logo wide' : 'brand-logo'} src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
   return <span className="brand-mark" aria-hidden="true">{brand.mark}</span>;
 }
