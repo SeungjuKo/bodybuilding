@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { AminoDayBar } from '../components/AminoDayBar';
 import { Comments } from '../components/Comments';
 import { BodyMeasures, DayNotes } from '../components/DayNotes';
 import { FoodSection } from '../components/FoodSection';
@@ -12,19 +13,24 @@ import { addDays, isDateKey } from '../domain/dates';
 
 export function DailyDetail() {
   const { date } = useParams();
+  const { base } = useStore();
+  if (!isDateKey(date)) return <Navigate to={`${base}/daily`} replace />;
+  return <DailyRecord key={date} date={date} />;
+}
+
+function DailyRecord({ date }: { date: string }) {
+  const [openedAt] = useState(() => new Date());
   const { today, ensureDay, patch, readOnly, base } = useStore();
   const nav = useNavigate();
-  const valid = isDateKey(date);
-  const v = useDailyView(valid ? date : '');
+  const v = useDailyView(date);
   const [picker, setPicker] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
     setErr(null);
-    if (valid && !v) ensureDay(date).catch((e) => setErr(errMsg(e)));
-  }, [valid, v, date, ensureDay]);
+    if (!v) ensureDay(date).catch((e) => setErr(errMsg(e)));
+  }, [v, date, ensureDay]);
 
-  if (!valid) return <Navigate to={`${base}/daily`} replace />;
   const go = (d: string) => nav(`${base}/daily/${d}`, { replace: true });
   const dayNav = (
     <span className="day-nav">
@@ -100,7 +106,8 @@ export function DailyDetail() {
         </ul>
       </section>
 
-      <FoodSection daily={daily} foods={totals.foods} isFuture={isFuture} legacy={totals.source === 'legacy'} />
+      <FoodSection openedAt={openedAt} daily={daily} foods={totals.foods} isFuture={isFuture} legacy={totals.source === 'legacy'} />
+      <AminoDayBar date={daily.localDate} />
       <DayNotes daily={daily} />
       <BodyMeasures daily={daily} />
       <Comments date={daily.localDate} />

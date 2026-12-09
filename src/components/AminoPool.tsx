@@ -1,6 +1,6 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useStore } from '../data/store';
-import { AMINO_ALERT_G, AMINO_MAX, aminoPoolAt, intakeTime } from '../domain/aminoPool';
+import { AMINO_ALERT_G, AMINO_MAX, aminoPoolAt, foodIntakeAt } from '../domain/aminoPool';
 import type { AminoIntake, AminoState } from '../domain/aminoPool';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -25,25 +25,37 @@ function statusText({ poolG, emptyAt, alertAt }: AminoState, now: number) {
   return `약 ${duration} 뒤 충전 타이밍`;
 }
 
-export function AminoPool() {
+export function useAminoIntakes() {
   const { snap } = useStore();
-  const clipId = useId();
+  return useMemo(() => {
+    const dates = new Map(snap.dailies.map((day) => [day.id, day.localDate]));
+    const intakes: AminoIntake[] = [];
+    for (const food of snap.foods) {
+      if (food.proteinG <= 0) continue;
+      const dailyDate = dates.get(food.dailyId);
+      const at = dailyDate && foodIntakeAt(food.eatenAt, food.createdAt, dailyDate);
+      if (at) intakes.push({ at, proteinG: food.proteinG });
+    }
+    return intakes;
+  }, [snap.dailies, snap.foods]);
+}
+
+export function useAminoClock() {
   const [, setTick] = useState(0);
   useEffect(() => {
     const timer = window.setInterval(() => setTick((tick) => tick + 1), 30_000);
     return () => window.clearInterval(timer);
   }, []);
+  return Date.now();
+}
 
-  const now = Date.now();
-  const dates = new Map(snap.dailies.map((day) => [day.id, day.localDate]));
-  const intakes: AminoIntake[] = [];
-  for (const food of snap.foods) {
-    const created = Date.parse(food.createdAt);
-    if (food.proteinG <= 0 || created < now - DAY_MS || created > now) continue;
-    const dailyDate = dates.get(food.dailyId);
-    const at = dailyDate && intakeTime(food.createdAt, dailyDate);
-    if (at) intakes.push({ at, proteinG: food.proteinG });
-  }
+export function AminoPool() {
+  const clipId = useId();
+  const now = useAminoClock();
+  const intakes = useAminoIntakes().filter(({ at }) => {
+    const time = Date.parse(at);
+    return time >= now - DAY_MS && time <= now;
+  });
   const state = aminoPoolAt(intakes, new Date(now));
   const grams = Math.round(state.poolG * 10) / 10;
   const height = state.poolG / AMINO_MAX * 100;

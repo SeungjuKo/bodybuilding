@@ -9,8 +9,18 @@ interface Draft {
   name: string;
   kcal: string;
   protein: string;
+  time: string;
 }
-const newDraft = (): Draft => ({ requestId: crypto.randomUUID(), name: '', kcal: '', protein: '' });
+const newDraft = (time: string): Draft => ({ requestId: crypto.randomUUID(), name: '', kcal: '', protein: '', time });
+
+function clockTime(date: Date) {
+  return [date.getHours(), date.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
+}
+
+function displayTime(time: string) {
+  const [hour, minute] = time.split(':');
+  return `${Number(hour) < 12 ? '오전' : '오후'} ${Number(hour) % 12 || 12}:${minute}`;
+}
 
 function parseNum(s: string): number | null {
   const t = s.trim().replace(',', '.');
@@ -30,6 +40,7 @@ function FoodForm({ initial, onSubmit, onCancel, submitLabel, library }: {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [showSug, setShowSug] = useState(false);
+  const [showTime, setShowTime] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const kcalRef = useRef<HTMLInputElement>(null);
   const suggestions = library && showSug ? searchFoods(library, d.name) : [];
@@ -52,12 +63,17 @@ function FoodForm({ initial, onSubmit, onCancel, submitLabel, library }: {
     else if (Number.isNaN(kcal)) errs.kcal = '0 이상의 숫자';
     if (protein == null) errs.protein = '단백질을 입력하세요';
     else if (Number.isNaN(protein)) errs.protein = '0 이상의 숫자';
+    if (!d.time) {
+      errs.time = '먹은 시각을 입력하세요';
+      setShowTime(true);
+    }
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setSaving(true);
     try {
       await onSubmit(d, { name: d.name.trim(), kcal: kcal!, protein: protein! });
-      setD(newDraft());
+      setD(newDraft(initial.time));
+      setShowTime(false);
       setShowSug(false);
       nameRef.current?.focus();
     } catch {
@@ -91,6 +107,20 @@ function FoodForm({ initial, onSubmit, onCancel, submitLabel, library }: {
         )}
         {errors.name && <span className="err">{errors.name}</span>}
       </label>
+      <div className="meal-time">
+        <button type="button" className="meal-time-toggle" aria-expanded={showTime} onClick={() => setShowTime(!showTime)}>
+          {d.time ? displayTime(d.time) : '먹은 시각'} · 시간 바꾸기
+        </button>
+        {showTime && (
+          <div className="meal-time-fields">
+            <label className="field"><span>먹은 시각</span>
+              <input type="time" value={d.time} required onChange={(e) => setD({ ...d, time: e.target.value })} />
+            </label>
+            <button type="button" className="btn ghost" onClick={() => setD({ ...d, time: clockTime(new Date()) })}>지금 시각</button>
+          </div>
+        )}
+        {errors.time && !d.time && <span className="err">{errors.time}</span>}
+      </div>
       <div className={onCancel ? 'row2' : 'row3'}>
         <label className="field">
           <span>칼로리</span>
@@ -122,8 +152,9 @@ function FoodForm({ initial, onSubmit, onCancel, submitLabel, library }: {
   );
 }
 
-export function FoodSection({ daily, foods, isFuture, legacy }: { daily: DailyLog; foods: Food[]; isFuture: boolean; legacy: boolean }) {
+export function FoodSection({ daily, foods, isFuture, legacy, openedAt }: { openedAt: Date; daily: DailyLog; foods: Food[]; isFuture: boolean; legacy: boolean }) {
   const { snap, saveFood, deleteFood, copyFoods, addFavorite, removeFavorite, readOnly } = useStore();
+  const entryTime = clockTime(openedAt);
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const library = useMemo(() => (readOnly ? [] : foodLibrary(snap.foods, snap.favorites)), [snap.foods, snap.favorites, readOnly]);
@@ -131,9 +162,12 @@ export function FoodSection({ daily, foods, isFuture, legacy }: { daily: DailyLo
   const favByName = useMemo(() => new Map(snap.favorites.map((f) => [normalizeFoodName(f.name), f.id])), [snap.favorites]);
   const prev = useMemo(() => (readOnly || foods.length ? null : previousFoodDay(snap, daily.localDate)), [snap, daily.localDate, foods.length, readOnly]);
 
-  const addFood = (v: { name: string; kcal: number; protein: number }, id: string = crypto.randomUUID()) => {
+  const sortedFoods = useMemo(() => [...foods].sort((a, b) =>
+    Date.parse(a.eatenAt ?? a.createdAt) - Date.parse(b.eatenAt ?? b.createdAt)), [foods]);
+  const eatenAt = (time: string) => new Date(`${daily.localDate}T${time}:00`).toISOString();
+  const addFood = (v: { name: string; kcal: number; protein: number }, id: string = crypto.randomUUID(), time = entryTime) => {
     const now = new Date().toISOString();
-    return saveFood({ id, dailyId: daily.id, name: v.name, kcal: v.kcal, proteinG: v.protein, createdAt: now, updatedAt: now, version: 1 }, true);
+    return saveFood({ id, dailyId: daily.id, name: v.name, kcal: v.kcal, proteinG: v.protein, eatenAt: eatenAt(time), createdAt: now, updatedAt: now, version: 1 }, true);
   };
   const toggleFav = (f: { name: string; kcal: number; proteinG: number }) => {
     const id = favByName.get(normalizeFoodName(f.name));
@@ -153,15 +187,17 @@ export function FoodSection({ daily, foods, isFuture, legacy }: { daily: DailyLo
         <p className="muted" style={{ margin: '0 0 12px' }}>음식 기록 없음</p>
       ) : (
         <ul className="food-list">
-          {foods.map((f) =>
+          {sortedFoods.map((f) =>
             editing === f.id ? (
               <li key={f.id} style={{ padding: '8px 0' }}>
                 <FoodForm
                   submitLabel="수정 저장"
-                  initial={{ requestId: f.id, name: f.name, kcal: String(f.kcal), protein: String(f.proteinG) }}
+                  initial={{ requestId: f.id, name: f.name, kcal: String(f.kcal), protein: String(f.proteinG), time: clockTime(new Date(f.eatenAt ?? f.createdAt)) }}
                   onCancel={() => setEditing(null)}
-                  onSubmit={async (_d, v) => {
-                    await saveFood({ ...f, name: v.name, kcal: v.kcal, proteinG: v.protein }, false);
+                  onSubmit={async (d, v) => {
+                    const originalTime = clockTime(new Date(f.eatenAt ?? f.createdAt));
+                    await saveFood({ ...f, name: v.name, kcal: v.kcal, proteinG: v.protein,
+                      eatenAt: d.time === originalTime ? f.eatenAt : eatenAt(d.time) }, false);
                     setEditing(null);
                   }}
                 />
@@ -172,12 +208,15 @@ export function FoodSection({ daily, foods, isFuture, legacy }: { daily: DailyLo
                   <button className={`star-btn ${favByName.has(normalizeFoodName(f.name)) ? 'on' : ''}`} aria-label={`${f.name} 즐겨찾기`}
                     aria-pressed={favByName.has(normalizeFoodName(f.name))} onClick={() => toggleFav(f)}>★</button>
                 )}
-                {readOnly ? <span className="name">{f.name}</span> : (
-                  <button className="name" style={{ background: 'none', border: 0, textAlign: 'left', padding: 0, minHeight: 44, cursor: 'pointer' }}
-                    onClick={() => setEditing(f.id)}>
-                    {f.name}
-                  </button>
-                )}
+                <div className="name">
+                  <time className="food-clock" dateTime={f.eatenAt ?? f.createdAt}>{displayTime(clockTime(new Date(f.eatenAt ?? f.createdAt)))}</time>
+                  {readOnly ? f.name : (
+                    <button className="name" style={{ background: 'none', border: 0, textAlign: 'left', padding: 0, minHeight: 44, cursor: 'pointer' }}
+                      onClick={() => setEditing(f.id)}>
+                      {f.name}
+                    </button>
+                  )}
+                </div>
                 <span className="nums num">{fmtKcal(f.kcal)} kcal · {fmtProtein(f.proteinG)} g</span>
                 {!readOnly && <button className="icon-btn" aria-label={`${f.name} 삭제`} onClick={() => deleteFood(f).catch(() => {})}>✕</button>}
               </li>
@@ -212,8 +251,8 @@ export function FoodSection({ daily, foods, isFuture, legacy }: { daily: DailyLo
               </div>
             </div>
           )}
-          <FoodForm key={daily.id} submitLabel="추가" initial={newDraft()} library={library}
-            onSubmit={(d, v) => addFood(v, d.requestId)} />
+          <FoodForm key={daily.id} submitLabel="추가" initial={newDraft(entryTime)} library={library}
+            onSubmit={(d, v) => addFood(v, d.requestId, d.time)} />
         </>
       )}
     </section>

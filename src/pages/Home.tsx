@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AminoDayBar } from '../components/AminoDayBar';
 import { AminoPool } from '../components/AminoPool';
 import { InstallBanner } from '../components/InstallBanner';
 import { MusclePicker } from '../components/MusclePicker';
@@ -92,6 +93,7 @@ export function Home() {
 
       {v && <DietPanel />}
       <AminoPool />
+      <AminoDayBar date={today} />
 
       <section className="home-section">
         <div className="home-row">

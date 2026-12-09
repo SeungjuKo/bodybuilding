@@ -26,13 +26,25 @@ export function intakeTime(createdAt: string, dailyDate: string): string | null 
   return localDay - recordedDay < 2 * MS_PER_DAY ? createdAt : null;
 }
 
+export function foodIntakeAt(eatenAt: string | null | undefined, createdAt: string, dailyDate: string): string | null {
+  return eatenAt || intakeTime(createdAt, dailyDate);
+}
+
+function sortedIntakes(intakes: AminoIntake[], startMs: number, endMs: number) {
+  return intakes
+    .map(({ at, proteinG }) => ({ at, time: Date.parse(at), proteinG }))
+    .filter(({ time, proteinG }) => time >= startMs && time <= endMs && Number.isFinite(proteinG) && proteinG > 0)
+    .sort((a, b) => a.time - b.time);
+}
+
+function poolAfterIntake(pool: number, elapsedMs: number, proteinG: number) {
+  return Math.min(AMINO_MAX, Math.max(0, pool - elapsedMs / MS_PER_G) + proteinG);
+}
+
 /** 주어진 시각까지의 섭취로 남은 양과 마지막 섭취에 따른 알림·소진 시각을 구한다. */
 export function aminoPoolAt(intakes: AminoIntake[], now: Date): AminoState {
   const nowMs = now.getTime();
-  const events = intakes
-    .map(({ at, proteinG }) => ({ at, time: Date.parse(at), proteinG }))
-    .filter(({ time, proteinG }) => time <= nowMs && Number.isFinite(proteinG) && proteinG > 0)
-    .sort((a, b) => a.time - b.time);
+  const events = sortedIntakes(intakes, -Infinity, nowMs);
 
   const last = events.at(-1);
   if (!last) return { poolG: 0, lastIntakeAt: null, alertAt: null, emptyAt: null };
@@ -40,8 +52,7 @@ export function aminoPoolAt(intakes: AminoIntake[], now: Date): AminoState {
   let pool = 0;
   let previousTime = events[0].time;
   for (const event of events) {
-    const remaining = Math.max(0, pool - (event.time - previousTime) / MS_PER_G);
-    pool = Math.min(AMINO_MAX, remaining + event.proteinG);
+    pool = poolAfterIntake(pool, event.time - previousTime, event.proteinG);
     previousTime = event.time;
   }
   return {
@@ -52,4 +63,39 @@ export function aminoPoolAt(intakes: AminoIntake[], now: Date): AminoState {
       : null,
     emptyAt: new Date(last.time + pool * MS_PER_G).toISOString(),
   };
+}
+
+interface AminoSegment {
+  state: 'mtor' | 'ampk';
+  startMs: number;
+  endMs: number;
+}
+
+export function aminoDayTimeline(intakes: AminoIntake[], dayStartMs: number, dayEndMs: number, nowMs: number) {
+  const endMs = Math.min(dayEndMs, nowMs);
+  const segments: AminoSegment[] = [];
+  let cursor = dayStartMs;
+  let mtorMs = 0;
+
+  function append(state: AminoSegment['state'], untilMs: number) {
+    if (untilMs <= cursor) return;
+    const previous = segments.at(-1);
+    if (previous?.state === state) previous.endMs = untilMs;
+    else segments.push({ state, startMs: cursor, endMs: untilMs });
+    if (state === 'mtor') mtorMs += untilMs - cursor;
+    cursor = untilMs;
+  }
+
+  const events = sortedIntakes(intakes, dayStartMs - MS_PER_DAY, endMs);
+  let pool = 0;
+  let lastMs = dayStartMs - MS_PER_DAY;
+  for (const event of events) {
+    append('mtor', Math.min(lastMs + pool * MS_PER_G, event.time));
+    append('ampk', event.time);
+    pool = poolAfterIntake(pool, event.time - lastMs, event.proteinG);
+    lastMs = event.time;
+  }
+  append('mtor', Math.min(lastMs + pool * MS_PER_G, endMs));
+  append('ampk', endMs);
+  return { mtorMin: mtorMs / 60_000, ampkMin: (cursor - dayStartMs - mtorMs) / 60_000, segments };
 }

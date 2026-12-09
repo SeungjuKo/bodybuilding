@@ -439,3 +439,24 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line); te
   .amino-low .amino-figure { animation: amino-pulse 2.4s ease-in-out infinite alternate; }
   @keyframes amino-pulse { to { opacity: 0.72; } }
 }
+
+/* 음식 기록 시각 */
+.meal-time-toggle { min-height: 44px; border: 0; background: none; color: var(--muted); padding: 0; font-size: 13px; cursor: pointer; }
+.meal-time-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.meal-time-fields .field { flex: 1 1 8rem; min-width: 0; }
+.food-clock { display: block; color: var(--muted); font-size: 12px; }
+
+/* 하루 활성 시간 */
+.amino-day { min-width: 0; }
+.amino-day h2 { margin: 0 0 8px; font-size: 16px; }
+.amino-day-summary { font-size: 14px; }
+.amino-day-summary span { display: inline-block; }
+.amino-day .mtor { --state-color: var(--accent); }
+.amino-day .ampk { --state-color: var(--muted); }
+.amino-day-summary span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; background: var(--state-color); }
+.amino-day-track { position: relative; height: 10px; margin: 10px 0 4px; border-radius: 999px; overflow: hidden; background: var(--track); }
+.amino-day-track span { position: absolute; inset-block: 0; background: var(--state-color); }
+.amino-day-ticks { position: relative; height: 1.5em; font-size: 12px; color: var(--muted); }
+.amino-day-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.amino-day-ticks span:first-child { transform: none; }
+.amino-day-ticks span:last-child { transform: translateX(-100%); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aminoPoolAt, intakeTime } from './aminoPool';
+import { aminoDayTimeline, aminoPoolAt, foodIntakeAt, intakeTime } from './aminoPool';
 
 const start = Date.parse('2026-12-08T00:00:00Z');
 const after = (minutes: number) => new Date(start + minutes * 60_000);
@@ -67,5 +67,54 @@ describe('섭취 시각', () => {
     const createdAt = new Date(2026, 2, 10, 23, 59).toISOString();
     expect(intakeTime(createdAt, '2026-03-09')).toBe(createdAt);
     expect(intakeTime(createdAt, '2026-03-08')).toBeNull();
+  });
+});
+
+describe('음식의 먹은 시각', () => {
+  const createdAt = new Date(2026, 11, 8, 12, 30).toISOString();
+
+  it('뒤늦게 입력한 기록도 명시한 섭취 시각을 유지한다', () => {
+    expect(foodIntakeAt(after(0).toISOString(), createdAt, '2026-12-01')).toBe(after(0).toISOString());
+  });
+
+  it('먹은 시각이 없으면 기존 소급 기록 규칙을 따른다', () => {
+    expect(foodIntakeAt(undefined, createdAt, '2026-12-08')).toBe(createdAt);
+    expect(foodIntakeAt(null, createdAt, '2026-12-01')).toBeNull();
+  });
+});
+
+describe('하루 활성 구간', () => {
+  const end = after(1440).getTime();
+  const segment = (state: 'mtor' | 'ampk', from: number, to: number) =>
+    ({ state, startMs: after(from).getTime(), endMs: after(to).getTime() });
+
+  it('자정과 소진 순간에 들어온 섭취는 이어지고 다음 날 섭취는 제외한다', () => {
+    expect(aminoDayTimeline([intake(6, 1), intake(1440, 50), intake(0, 1)], start, end, end)).toEqual({
+      mtorMin: 12, ampkMin: 1428, segments: [segment('mtor', 0, 12), segment('ampk', 12, 1440)],
+    });
+  });
+
+  it('전날 남은 양만 이월하고 소진 뒤 다시 먹으면 새 구간을 연다', () => {
+    expect(aminoDayTimeline([intake(-30, 10), intake(40, 0.25)], start, end, end)).toEqual({
+      mtorMin: 31.5, ampkMin: 1408.5,
+      segments: [segment('mtor', 0, 30), segment('ampk', 30, 40), segment('mtor', 40, 41.5), segment('ampk', 41.5, 1440)],
+    });
+  });
+
+  it('전날부터 현재까지 매 섭취에 100g 상한을 적용한다', () => {
+    const events = [intake(-30, 100), intake(-60, 100), intake(60, 100), intake(60, 100)];
+    expect(aminoDayTimeline(events, start, end, end)).toEqual({
+      mtorMin: 660, ampkMin: 780, segments: [segment('mtor', 0, 660), segment('ampk', 660, 1440)],
+    });
+  });
+
+  it('오늘은 현재까지만 계산하고 미래 날짜는 빈 구간으로 둔다', () => {
+    const events = [intake(20, 5), intake(40, 10)];
+    expect(aminoDayTimeline(events, start, end, after(35).getTime())).toEqual({
+      mtorMin: 15, ampkMin: 20, segments: [segment('ampk', 0, 20), segment('mtor', 20, 35)],
+    });
+    expect(aminoDayTimeline(events, start, end, after(-5).getTime())).toEqual({
+      mtorMin: 0, ampkMin: 0, segments: [],
+    });
   });
 });
