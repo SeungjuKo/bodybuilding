@@ -55,6 +55,8 @@ export interface Food {
   name: string;
   kcal: number;
   proteinG: number;
+  /** 먹은 시각(ISO). 없으면 createdAt을 먹은 시각으로 본다 */
+  eatenAt?: string | null;
   createdAt: string;
   updatedAt: string;
   version: number;

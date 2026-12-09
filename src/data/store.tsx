@@ -371,9 +371,9 @@ export function StoreProvider({ children, repo, userId = null, ownerId = userId,
       },
       async saveFood(food, isNew) {
         if (isNew) return insert('foods', asRow(food));
-        const { name, kcal, proteinG } = food;
+        const { name, kcal, proteinG, eatenAt = null } = food;
         const prev = snap.foods.find((f) => f.id === food.id)!;
-        await patch('foods', prev, { name, kcal, proteinG, updatedAt: new Date().toISOString() });
+        await patch('foods', prev, { name, kcal, proteinG, eatenAt, updatedAt: new Date().toISOString() });
       },
       deleteFood: (food) => removeWithUndo('foods', asRow(food), `‘${food.name}’ 삭제됨`),
       async copyFoods(daily, foods) {

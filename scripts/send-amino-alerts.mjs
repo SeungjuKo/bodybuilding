@@ -33,13 +33,13 @@ if (!profiles.length) { console.log('알림 켠 사람 없음'); process.exit(0)
 
 // 100g이 다 빠지는 데 10시간 → 최근 24시간 기록이면 충분
 const since = new Date(now.getTime() - 24 * 3600e3).toISOString();
-const foods = await api(`foods?select=user_id,protein_g,created_at,daily_logs(local_date)&created_at=gte.${encodeURIComponent(since)}&user_id=in.${inList(profiles.map((p) => p.user_id))}`);
+const foods = await api(`foods?select=user_id,protein_g,eaten_at,created_at,daily_logs(local_date)&or=(created_at.gte.${encodeURIComponent(since)},eaten_at.gte.${encodeURIComponent(since)})&user_id=in.${inList(profiles.map((p) => p.user_id))}`);
 
 let sent = 0, removed = 0;
 for (const p of profiles) {
   const intakes = foods
     .filter((f) => f.user_id === p.user_id && Number(f.protein_g) > 0)
-    .map((f) => ({ at: intakeTime(f.created_at, f.daily_logs?.local_date ?? ''), proteinG: Number(f.protein_g) }))
+    .map((f) => ({ at: f.eaten_at ?? intakeTime(f.created_at, f.daily_logs?.local_date ?? ''), proteinG: Number(f.protein_g) })) // 먹은 시각이 있으면 그대로
     .filter((i) => i.at);
   const st = aminoPoolAt(intakes, now);
   if (!st.alertAt || !st.emptyAt) continue;
