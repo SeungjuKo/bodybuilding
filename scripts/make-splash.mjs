@@ -2,10 +2,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
-// [가로 pt, 세로 pt, 배율]
+// [가로 pt, 세로 pt, 배율, 상태 표시줄 높이 pt]
+// 상태 표시줄 스타일이 default라 웹 화면은 상태 표시줄 아래에서 시작한다.
+// 그래서 웹 스플래시의 가운데는 화면 가운데보다 상태 표시줄 절반만큼 아래 → 시작 이미지도 같이 내린다.
 const devices = [
-  [440, 956, 3], [430, 932, 3], [402, 874, 3], [393, 852, 3], [390, 844, 3],
-  [428, 926, 3], [375, 812, 3], [414, 896, 3], [414, 896, 2], [375, 667, 2],
+  [440, 956, 3, 62], [430, 932, 3, 59], [402, 874, 3, 62], [393, 852, 3, 59], [390, 844, 3, 47],
+  [428, 926, 3, 47], [375, 812, 3, 44], [414, 896, 3, 44], [414, 896, 2, 48], [375, 667, 2, 20],
 ];
 const backgrounds = {
   light: Buffer.from('ECEAE5', 'hex'),
@@ -83,7 +85,7 @@ function pngChunk(type, data) {
   return Buffer.concat([length, payload, checksum]);
 }
 
-function splashPng(width, height, scale, background) {
+function splashPng(width, height, scale, background, statusBarPt) {
   const rowSize = 1 + width * 3;
   const row = Buffer.alloc(rowSize);
   row.fill(background, 1);
@@ -92,7 +94,7 @@ function splashPng(width, height, scale, background) {
   // 글자 없이 112pt 아이콘만 가운데 둔 웹 스플래시와 맞춘다.
   const size = 112 * scale;
   const left = (width - size) / 2;
-  const top = (height - size) / 2;
+  const top = (height - size) / 2 + (statusBarPt * scale) / 2;
   const sampleCount = samplesPerAxis ** 2;
   for (let y = Math.floor(top); y < Math.ceil(top + size); y++) {
     for (let x = Math.floor(left); x < Math.ceil(left + size); x++) {
@@ -127,12 +129,12 @@ function splashPng(width, height, scale, background) {
 
 const output = new URL('../public/splash/', import.meta.url);
 mkdirSync(output, { recursive: true });
-for (const [widthPt, heightPt, scale] of devices) {
+for (const [widthPt, heightPt, scale, statusBarPt] of devices) {
   const width = widthPt * scale;
   const height = heightPt * scale;
   for (const [mode, background] of Object.entries(backgrounds)) {
     const filename = `${width}x${height}-${mode}.png`;
-    writeFileSync(new URL(filename, output), splashPng(width, height, scale, background));
+    writeFileSync(new URL(filename, output), splashPng(width, height, scale, background, statusBarPt));
   }
 }
 console.log(`시작 이미지 ${devices.length * Object.keys(backgrounds).length}장 생성 완료`);
