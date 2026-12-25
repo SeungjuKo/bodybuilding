@@ -10,8 +10,8 @@ const devices = [
   [428, 926, 3, 47], [375, 812, 3, 44], [414, 896, 3, 44], [414, 896, 2, 48], [375, 667, 2, 20],
 ];
 const backgrounds = {
-  light: Buffer.from('ECEAE5', 'hex'),
-  dark: Buffer.from('141412', 'hex'),
+  light: Buffer.from('DAC2A6', 'hex'),
+  dark: Buffer.from('1D1713', 'hex'),
 };
 const orange = Buffer.from('C9470A', 'hex');
 const cream = Buffer.from('F2F0EA', 'hex');

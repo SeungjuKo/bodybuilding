@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AminoDayBar } from '../components/AminoDayBar';
 import { AminoPool } from '../components/AminoPool';
@@ -10,11 +10,15 @@ import { useCurrentGoal, useDailyView } from '../data/selectors';
 import { useStore } from '../data/store';
 import {
   estimateMaintenance, fmtKcal, fmtKg, fmtProtein, MILEAGE_LABEL, musclesByDaily, PR_LABEL, recentRepeatFoods,
-  recentPRs, recommendGroups, recoveryFor, weekStats,
+  recentPRs, recommendGroups, recoveryFor, weekStats, type Recovery,
 } from '../domain/calc';
 import { addDays, dRemaining, mondayOf, shortDate } from '../domain/dates';
-import { groupColor, groupLabel, STAT_GROUPS } from '../domain/muscles';
-import type { GoalType } from '../domain/types';
+import { groupLabel, STAT_GROUPS } from '../domain/muscles';
+import type { Goal, GoalType } from '../domain/types';
+import {
+  computeWeightDial, DIAL_R, DIAL_START_DEG, DIAL_SWEEP_DEG, polarOnDial, progressToKg,
+  startDialDrag, stepDialDrag, type DialDragState,
+} from '../domain/weightDial';
 import { useWeightTrend } from './WeightPage';
 
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
@@ -48,7 +52,7 @@ export function Home() {
   return (
     <div className="home">
       <header className="home-head">
-        <div>
+        <div className="head-meta">
           <div className="home-date">{readOnly ? `${ownerName || '공유받은'}님의 기록` : longDate(today)}</div>
           {goal ? (
             <Link to={`${base}/goals/${goal.id}`} className="home-goal">
@@ -59,74 +63,110 @@ export function Home() {
           )}
         </div>
         {readOnly ? (
-          <Link to="/sharing" className="btn small ghost">나가기</Link>
+          <Link to="/sharing" className="raised-btn">나가기</Link>
         ) : goal ? null : (
-          <Link to="/goals/new" className="btn small primary">목표 만들기</Link>
+          <Link to="/goals/new" className="raised-btn primary">목표 만들기</Link>
         )}
       </header>
 
       {mode === 'local' && !readOnly && <p className="banner">로컬 모드 · 이 브라우저에만 저장됩니다.</p>}
       {!readOnly && <InstallBanner />}
 
-      <WeightHero
-        measured={v?.daily.measuredKg ?? null}
-        targetTenths={v?.targetTenths ?? null}
-        goalType={v?.goal?.goalType ?? 'cut'}
-        lastKg={trend.measured.filter((p) => p.date < today).pop()?.kg ?? null}
-        readOnly={readOnly || !v}
-        onSave={(kg) => (v ? patch('daily_logs', v.daily, { measuredKg: kg }) : Promise.resolve())}
-      />
+      <div className="home-grid">
+        <div className="col-left">
+          <WeightHero
+            measured={v?.daily.measuredKg ?? null}
+            targetTenths={v?.targetTenths ?? null}
+            goal={v?.goal ?? goal}
+            goalType={v?.goal?.goalType ?? goal?.goalType ?? 'cut'}
+            lastKg={trend.measured.filter((p) => p.date < today).pop()?.kg ?? null}
+            readOnly={readOnly || !v}
+            onSave={(kg) => (v ? patch('daily_logs', v.daily, { measuredKg: kg }) : Promise.resolve())}
+          />
 
-      {prs.length > 0 && (
-        <Link to={`${base}/topsets`} className="pr-strip">
-          <b>최근 신기록</b>
-          {prs.map((p) => (
-            <span key={p.set.id} className="num">{p.exerciseName} {p.set.loadKg}kg × {p.set.reps} · {p.kinds.map((k) => PR_LABEL[k]).join('·')} ({shortDate(p.set.localDate)})</span>
-          ))}
-        </Link>
-      )}
+          {prs.length > 0 && (
+            <Link to={`${base}/topsets`} className="pr-strip ord-2">
+              <b>최근 신기록</b>
+              {prs.map((p) => (
+                <span key={p.set.id} className="num">{p.exerciseName} {p.set.loadKg}kg × {p.set.reps} · {p.kinds.map((k) => PR_LABEL[k]).join('·')} ({shortDate(p.set.localDate)})</span>
+              ))}
+            </Link>
+          )}
 
-      <Link to={`${base}/trend`} className="home-section" aria-label="체중 추세 자세히">
-        <h2>체중 추세 <span className="muted">최근 30일</span></h2>
-        <TrendChart {...trend} compact />
-      </Link>
+          <section className="flat-panel ord-3" aria-label="체중 추세">
+            <Link to={`${base}/trend`} className="section-row section-link">
+              <h2>체중 추세 <span className="muted">최근 30일</span></h2>
+              <span className="text-link">자세히</span>
+            </Link>
+            <TrendChart {...trend} compact />
+          </section>
 
-      {v && <DietPanel />}
-      <AminoPool />
-      <AminoDayBar date={today} />
-
-      <section className="home-section">
-        <div className="home-row">
-          <h2>운동 부위 <span className="muted">마지막 운동 후</span></h2>
-          {!readOnly && v && <button className="btn small primary" onClick={() => setPadOpen(true)}>오늘 기록</button>}
+          <Link to={`${base}/weekly/${monday}`} className="flat-panel flat-panel-link ord-8">
+            <h2>이번 주 <span className="muted">{shortDate(monday)}~{shortDate(addDays(monday, 6))}</span></h2>
+            <div className="week-row num">
+              <div><b className="serif">{fmtKg(week.avgWeight)}</b><span>평균 체중 kg</span></div>
+              <div><b className="serif">{fmtKcal(week.avgKcal)}</b><span>평균 kcal</span></div>
+              <div><b className="serif">{fmtKcal(week.totalCardio)}</b><span>유산소 kcal</span></div>
+            </div>
+          </Link>
         </div>
-        <Recommend />
-        <RecoveryBars />
-      </section>
 
-      <Link to={`${base}/weekly/${monday}`} className="home-section">
-        <h2>이번 주 <span className="muted">{shortDate(monday)}~{shortDate(addDays(monday, 6))}</span></h2>
-        <div className="week-row">
-          <div><b className="serif">{fmtKg(week.avgWeight)}</b><span>평균 체중 kg</span></div>
-          <div><b className="serif">{fmtKcal(week.avgKcal)}</b><span>평균 kcal</span></div>
-          <div><b className="serif">{fmtKcal(week.totalCardio)}</b><span>유산소 kcal</span></div>
+        <div className="col-right">
+          {v && <DietPanel />}
+          <AminoPool className="ord-5" />
+          <AminoDayBar date={today} className="ord-6" />
+
+          <section className="flat-panel ord-7" aria-label="운동 부위 회복">
+            <div className="section-row">
+              <h2>운동 부위 <span className="muted">마지막 운동 후</span></h2>
+              {!readOnly && v && (
+                <button type="button" className="raised-btn primary" onClick={() => setPadOpen(true)}>오늘 기록</button>
+              )}
+            </div>
+            <Recommend />
+            <RecoveryBars />
+          </section>
         </div>
-      </Link>
+      </div>
 
       {padOpen && v && <MusclePicker daily={v.daily} selected={v.muscles} onClose={() => setPadOpen(false)} />}
     </div>
   );
 }
 
-/** 오늘 체중: 큰 숫자 + ±0.1 조절 + 기록 */
-function WeightHero({ measured, targetTenths, goalType, lastKg, readOnly, onSave }: {
-  measured: number | null; targetTenths: number | null; goalType: GoalType; lastKg: number | null;
-  readOnly: boolean; onSave: (kg: number) => Promise<void>;
+const DIAL_TICKS = [135, 180, 270, 360, 405].map((deg, idx) => ({
+  deg,
+  ...polarOnDial(deg),
+  endpoint: idx === 0 || idx === 4,
+  target: idx === 4,
+}));
+
+const GROOVE_START = polarOnDial(DIAL_START_DEG);
+const GROOVE_END = polarOnDial(DIAL_START_DEG + DIAL_SWEEP_DEG);
+const GROOVE_PATH = `M ${GROOVE_START.x.toFixed(1)} ${GROOVE_START.y.toFixed(1)} A ${DIAL_R} ${DIAL_R} 0 1 1 ${GROOVE_END.x.toFixed(1)} ${GROOVE_END.y.toFixed(1)}`;
+
+/** 오늘 체중: 스톤 다이얼 + ±0.1 조절 + 직접 입력 + 기록 */
+function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, onSave }: {
+  measured: number | null;
+  targetTenths: number | null;
+  goal: Goal | null;
+  goalType: GoalType;
+  lastKg: number | null;
+  readOnly: boolean;
+  onSave: (kg: number) => Promise<void>;
 }) {
   const start = measured ?? lastKg ?? (targetTenths != null ? targetTenths / 10 : 70);
   const [draft, setDraft] = useState(Math.round(start * 10));
   const [busy, setBusy] = useState(false);
   const [typing, setTyping] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const knobRef = useRef<SVGGElement | null>(null);
+  const dragRef = useRef<DialDragState | null>(null);
+  const arcGradId = useId();
+  const knobGradId = useId();
+  const knobShadowId = useId();
+
   // 저장된 값이 바뀌면 (다른 기기 동기화 등) 따라간다
   useEffect(() => { setDraft(Math.round(start * 10)); }, [start]);
 
@@ -135,10 +175,37 @@ function WeightHero({ measured, targetTenths, goalType, lastKg, readOnly, onSave
   const shown = readOnly ? measured : kg;
   const diff = shown != null && targetTenths != null ? Math.round(shown * 10 - targetTenths) / 10 : null;
 
+  const dial = computeWeightDial(goal, shown);
+  const knobPos = polarOnDial(dial.endDeg);
+
+  // iOS Safari에서 SVG <g>의 touch-action: none만으로는 세로 드래그 시 페이지 스크롤이 같이 움직일 수 있어
+  // 구슬 요소에 passive: false 네이티브 터치 리스너를 직접 등록해 스크롤을 차단하고, 다이얼 밖 스크롤은 그대로 둔다.
+  useEffect(() => {
+    const el = knobRef.current;
+    if (!el || readOnly || !dial.hasArc) return;
+    const preventTouch = (e: TouchEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    el.addEventListener('touchstart', preventTouch, { passive: false });
+    el.addEventListener('touchmove', preventTouch, { passive: false });
+    return () => {
+      el.removeEventListener('touchstart', preventTouch);
+      el.removeEventListener('touchmove', preventTouch);
+    };
+  }, [dial.hasArc, readOnly]);
+  const showFill = dial.hasArc && shown != null && dial.progress > 0.002;
+  const largeArc = dial.progress * DIAL_SWEEP_DEG > 180 ? 1 : 0;
+  const fillPath = showFill
+    ? `M ${GROOVE_START.x.toFixed(1)} ${GROOVE_START.y.toFixed(1)} A ${DIAL_R} ${DIAL_R} 0 ${largeArc} 1 ${knobPos.x.toFixed(1)} ${knobPos.y.toFixed(1)}`
+    : '';
+
   async function save(value = kg) {
+    if (busy) return;
     setBusy(true);
     try { await onSave(value); } catch { /* 상태 표시줄에서 재시도 */ } finally { setBusy(false); }
   }
+
   /** 숫자를 눌러 직접 입력: Enter 또는 바깥을 누르면 바로 저장 */
   function commitTyping() {
     const n = Number((typing ?? '').trim().replace(',', '.'));
@@ -149,54 +216,245 @@ function WeightHero({ measured, targetTenths, goalType, lastKg, readOnly, onSave
     if (measured == null || Math.round(measured * 10) !== t) void save(t / 10);
   }
 
+  function pointerOffsetFromSvg(clientX: number, clientY: number): { dx: number; dy: number } | null {
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    return {
+      dx: clientX - (rect.left + rect.width / 2),
+      dy: clientY - (rect.top + rect.height / 2),
+    };
+  }
+
+  function onKnobPointerDown(e: PointerEvent<SVGGElement>) {
+    if (readOnly || !dial.hasArc) return;
+    const offset = pointerOffsetFromSvg(e.clientX, e.clientY);
+    if (!offset) return;
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* 일부 환경에서 pointerId 캡처 미지원 시 무시 */
+    }
+    dragRef.current = startDialDrag(offset.dx, offset.dy, dial.progress);
+    setDragging(true);
+  }
+
+  function onKnobPointerMove(e: PointerEvent<SVGGElement>) {
+    if (!dragging || !dragRef.current || !dial.hasArc || dial.startKg == null || dial.targetKg == null) return;
+    const offset = pointerOffsetFromSvg(e.clientX, e.clientY);
+    if (!offset) return;
+    e.preventDefault();
+    const { state, progress } = stepDialDrag(dragRef.current, offset.dx, offset.dy);
+    dragRef.current = state;
+    if (!state.moved) return;
+    const nextKg = progressToKg(dial.startKg, dial.targetKg, progress);
+    const nextTenths = Math.max(1, Math.min(3999, Math.round(nextKg * 10)));
+    setDraft(nextTenths);
+  }
+
+  function stopKnobDrag(e: PointerEvent<SVGGElement>) {
+    if (!dragging && !dragRef.current) return;
+    dragRef.current = null;
+    setDragging(false);
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  }
+
+  function onDialKeyDown(e: KeyboardEvent<SVGSVGElement>) {
+    if (readOnly || !dial.hasArc) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      setDraft((d) => Math.max(1, d - 1));
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      setDraft((d) => Math.min(3999, d + 1));
+    } else if (e.key === 'PageUp') {
+      e.preventDefault();
+      setDraft((d) => Math.min(3999, d + 5));
+    } else if (e.key === 'PageDown') {
+      e.preventDefault();
+      setDraft((d) => Math.max(1, d - 5));
+    }
+  }
+
+  const sliderMin = dial.hasArc && dial.startKg != null && dial.targetKg != null
+    ? Math.min(dial.startKg, dial.targetKg)
+    : undefined;
+  const sliderMax = dial.hasArc && dial.startKg != null && dial.targetKg != null
+    ? Math.max(dial.startKg, dial.targetKg)
+    : undefined;
+
+  const stateNote = readOnly
+    ? ''
+    : saved ? '오늘 체중 저장됨' : '저장 전 · 기록을 누르면 저장';
+
   return (
-    <section className="hero" aria-label="오늘 체중">
-      {typing != null ? (
-        <div className="hero-num serif">
-          <input className="hero-input serif" inputMode="decimal" aria-label="오늘 체중 직접 입력" autoFocus value={typing}
-            onChange={(e) => setTyping(e.target.value)} onBlur={commitTyping}
-            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setTyping(null); }} />
-          <span className="hero-unit">kg</span>
+    <section className="dial-section ord-1" aria-label="오늘 체중">
+      <div className="stone-dial-wrap">
+        <div className="stone-bezel">
+          <svg
+            ref={svgRef}
+            className={`dial-svg${dragging ? ' dragging' : ''}`}
+            viewBox="0 0 300 300"
+            role={!readOnly && dial.hasArc ? 'slider' : undefined}
+            tabIndex={!readOnly && dial.hasArc ? 0 : undefined}
+            aria-label={!readOnly && dial.hasArc ? '오늘 체중 다이얼, 화살표 키나 구슬 드래그로 0.1kg씩 조절' : undefined}
+            aria-valuemin={sliderMin}
+            aria-valuemax={sliderMax}
+            aria-valuenow={!readOnly && dial.hasArc ? kg : undefined}
+            aria-valuetext={!readOnly && dial.hasArc ? `${kg.toFixed(1)}kg` : undefined}
+            onKeyDown={onDialKeyDown}
+          >
+            <defs>
+              <linearGradient id={arcGradId} x1="15%" y1="85%" x2="88%" y2="25%">
+                <stop offset="0%" stopColor="#C3924F" />
+                <stop offset="55%" stopColor="#B46F50" />
+                <stop offset="100%" stopColor="#8E472A" />
+              </linearGradient>
+              <radialGradient id={knobGradId} cx="32%" cy="28%" r="72%">
+                <stop offset="0%" stopColor="#DFA07D" />
+                <stop offset="45%" stopColor="#B46F50" />
+                <stop offset="100%" stopColor="#76351B" />
+              </radialGradient>
+              <filter id={knobShadowId} x="-40%" y="-40%" width="180%" height="180%">
+                <feDropShadow dx="3" dy="4" stdDeviation="3.2" floodColor="#3B210E" floodOpacity="0.42" />
+              </filter>
+            </defs>
+
+            {/* 파인 홈 (목표가 없으면 홈만 조용히 표시) */}
+            <path d={GROOVE_PATH} fill="none" stroke="var(--inset-light)" strokeWidth="26" strokeLinecap="round" transform="translate(1.2, 1.2)" opacity="0.65" />
+            <path d={GROOVE_PATH} fill="none" stroke="var(--groove)" strokeWidth="24" strokeLinecap="round" />
+            <path d={GROOVE_PATH} fill="none" stroke="var(--inset-dark)" strokeWidth="22" strokeLinecap="round" transform="translate(-1, -1)" opacity="0.28" />
+
+            {dial.hasArc && (
+              <>
+                {DIAL_TICKS.map((t) => (
+                  <circle
+                    key={t.deg}
+                    cx={t.x}
+                    cy={t.y}
+                    r={t.endpoint ? 3.2 : 2.2}
+                    fill={t.target ? 'var(--accent-text)' : 'var(--muted)'}
+                    opacity={t.target ? 0.8 : t.endpoint ? 0.65 : 0.4}
+                  />
+                ))}
+
+                {fillPath && (
+                  <path d={fillPath} fill="none" stroke={`url(#${arcGradId})`} strokeWidth="15" strokeLinecap="round" />
+                )}
+
+                <text x="58" y="255" textAnchor="middle" fill="var(--muted)" fontSize="12" fontWeight="700" className="num">
+                  시작 {dial.startKg!.toFixed(1)}
+                </text>
+                <text x="242" y="255" textAnchor="middle" fill="var(--accent-text)" fontSize="12" fontWeight="700" className="num">
+                  목표 {dial.targetKg!.toFixed(1)}
+                </text>
+
+                {!readOnly && (
+                  <g
+                    ref={knobRef}
+                    className="dial-knob"
+                    filter={`url(#${knobShadowId})`}
+                    onPointerDown={onKnobPointerDown}
+                    onPointerMove={onKnobPointerMove}
+                    onPointerUp={stopKnobDrag}
+                    onPointerCancel={stopKnobDrag}
+                  >
+                    {/* 최소 44x44px 이상 터치 영역 */}
+                    <circle cx={knobPos.x} cy={knobPos.y} r="24" fill="transparent" />
+                    <circle cx={knobPos.x} cy={knobPos.y} r="15.5" fill={`url(#${knobGradId})`} />
+                    <circle cx={knobPos.x - 5} cy={knobPos.y - 5} r="4.2" fill="#FFF3E6" opacity="0.32" />
+                  </g>
+                )}
+              </>
+            )}
+          </svg>
+
+          <div className="dial-dish">
+            <div className="dial-caption">오늘 체중</div>
+            {typing != null ? (
+              <div className="weight-input-wrap">
+                <input
+                  className="weight-input serif num"
+                  inputMode="decimal"
+                  aria-label="오늘 체중 직접 입력"
+                  autoFocus
+                  value={typing}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => setTyping(e.target.value)}
+                  onBlur={commitTyping}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                    if (e.key === 'Escape') setTyping(null);
+                  }}
+                />
+                <span className="weight-unit">kg</span>
+              </div>
+            ) : readOnly ? (
+              <div className="weight-tap readonly">
+                <span className="weight-val serif num">{shown == null ? '—' : shown.toFixed(1)}</span>
+                <span className="weight-unit">kg</span>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className={`weight-tap${saved ? '' : ' draft'}`}
+                aria-label={`오늘 체중 ${kg.toFixed(1)}kg, 눌러서 직접 입력`}
+                onClick={() => setTyping(kg.toFixed(1))}
+              >
+                <span className="weight-val serif num">{kg.toFixed(1)}</span>
+                <span className="weight-unit">kg</span>
+              </button>
+            )}
+            <div className="dial-state-note num">{stateNote}</div>
+          </div>
         </div>
-      ) : readOnly ? (
-        <div className="hero-num serif">{shown == null ? '—' : shown.toFixed(1)}<span className="hero-unit">kg</span></div>
-      ) : (
-        <button type="button" className={`hero-num serif hero-tap ${!saved ? 'draft' : ''}`} aria-label={`오늘 체중 ${kg.toFixed(1)}kg, 눌러서 직접 입력`}
-          onClick={() => setTyping(kg.toFixed(1))}>
-          {kg.toFixed(1)}<span className="hero-unit">kg</span>
-        </button>
-      )}
-      <div className="hero-sub">
+      </div>
+
+      <div className="dial-sub num">
         {diff == null ? (
           <span className="muted">{targetTenths == null ? '목표 기간이 아닙니다' : '아직 기록 전'}</span>
         ) : (
           <>
             목표 {(targetTenths! / 10).toFixed(1)}kg보다{' '}
-            <b className={onTrack(goalType, diff) ? 'pos' : 'over'}>{diff > 0 ? '+' : diff < 0 ? '−' : '±'}{Math.abs(diff).toFixed(1)}</b>
+            <b className={onTrack(goalType, diff) ? 'pos' : 'over'}>
+              {diff > 0 ? '+' : diff < 0 ? '−' : '±'}{Math.abs(diff).toFixed(1)}
+            </b>
           </>
         )}
         {!readOnly && measured == null && lastKg != null && <span className="muted"> · 지난 {lastKg.toFixed(1)}kg</span>}
         {!readOnly && !saved && lastKg == null && <span className="muted"> · 숫자를 눌러 입력</span>}
       </div>
+
       {!readOnly && (
         <div className="stepper">
-          <button className="step" aria-label="0.1kg 빼기" onClick={() => setDraft((d) => Math.max(1, d - 1))}>−0.1</button>
-          <button className={`step save ${saved ? 'done' : ''}`} disabled={busy || saved} onClick={() => save()}>
+          <button type="button" className="raised-btn num" aria-label="0.1kg 빼기" onClick={() => setDraft((d) => Math.max(1, d - 1))}>−0.1</button>
+          <button
+            type="button"
+            className={`raised-btn ${saved ? 'done' : 'primary'}`}
+            disabled={busy || saved}
+            onClick={() => save()}
+          >
             {saved ? '저장됨' : busy ? '저장 중' : '기록'}
           </button>
-          <button className="step" aria-label="0.1kg 더하기" onClick={() => setDraft((d) => Math.min(3999, d + 1))}>+0.1</button>
+          <button type="button" className="raised-btn num" aria-label="0.1kg 더하기" onClick={() => setDraft((d) => Math.min(3999, d + 1))}>+0.1</button>
         </div>
       )}
     </section>
   );
 }
 
-/** 오늘 식단: 남은 칼로리 + 빠른 추가 + 유산소 */
+/** 오늘 식단: 남은 칼로리 + 파인 가로 막대 + 빠른 추가 + 유산소 */
 function DietPanel() {
   const { snap, today, base, readOnly, saveFood, patch } = useStore();
   const v = useDailyView(today)!;
   const goal = useCurrentGoal();
   const [added, setAdded] = useState<string | null>(null);
+  const [addingName, setAddingName] = useState<string | null>(null);
   const quick = useMemo(() => (readOnly ? [] : recentRepeatFoods(snap, today)), [snap, today, readOnly]);
   const est = useMemo(() => estimateMaintenance(snap, today, goal), [snap, today, goal]);
   const cardio = v.daily.cardioKcal;
@@ -207,30 +465,34 @@ function DietPanel() {
   const pct = budget ? Math.min(100, Math.round((kcal / budget) * 100)) : 0;
 
   async function add(q: { name: string; kcal: number; proteinG: number }) {
+    if (addingName) return;
+    setAddingName(q.name);
     const now = new Date().toISOString();
     try {
       await saveFood({ id: crypto.randomUUID(), dailyId: v.daily.id, name: q.name, kcal: q.kcal, proteinG: q.proteinG, createdAt: now, updatedAt: now, version: 1 }, true);
       setAdded(`${q.name} 추가됨`);
-    } catch { /* 상태 표시줄에서 재시도 */ }
+    } catch { /* 상태 표시줄에서 재시도 */ } finally {
+      setAddingName(null);
+    }
   }
 
   return (
-    <section className="home-section">
-      <div className="home-row">
+    <section className="flat-panel ord-4" aria-label="식단">
+      <div className="section-row">
         <h2>식단</h2>
         <Link to={`${base}/daily/${today}`} className="text-link">{readOnly ? '자세히' : '음식 기록'}</Link>
       </div>
       {left != null ? (
         <div className="diet-big">
-          <b className={`serif ${left < 0 ? 'over' : ''}`}>{fmtKcal(Math.abs(left))}</b>
+          <b className={`serif num${left < 0 ? ' over' : ''}`}>{fmtKcal(Math.abs(left))}</b>
           <span>kcal {left < 0 ? '초과' : '남음'}</span>
         </div>
       ) : (
-        <div className="diet-big"><b className="serif">{fmtKcal(v.totals.kcal)}</b><span>kcal 먹음</span></div>
+        <div className="diet-big"><b className="serif num">{fmtKcal(v.totals.kcal)}</b><span>kcal 먹음</span></div>
       )}
       {budget != null && (
-        <div className="bar" role="progressbar" aria-label="섭취 칼로리" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-          <i style={{ width: `${pct}%`, background: left! < 0 ? 'var(--red)' : 'var(--accent)' }} />
+        <div className="carved-bar" role="progressbar" aria-label="섭취 칼로리" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+          <i className={left! < 0 ? 'over' : undefined} style={{ width: `${pct}%` }} />
         </div>
       )}
       <div className="diet-stats num">
@@ -243,8 +505,16 @@ function DietPanel() {
           <div className="quick-label">최근 2주 반복해서 먹은 음식 · 누르면 오늘에 추가</div>
           <div className="quick-row">
             {quick.map((q) => (
-              <button key={q.name} className="chip-btn" onClick={() => add(q)} aria-label={`${q.name} ${fmtKcal(q.kcal)}kcal 추가, 최근 ${q.days}일 먹음`}>
-                {q.name} <span className="muted num">{fmtKcal(q.kcal)}</span>
+              <button
+                type="button"
+                key={q.name}
+                className="pill-btn"
+                disabled={addingName != null}
+                onClick={() => add(q)}
+                aria-label={`${q.name} ${fmtKcal(q.kcal)}kcal 추가, 최근 ${q.days}일 먹음`}
+              >
+                <span>{q.name}</span>
+                <span className="muted num">{fmtKcal(q.kcal)}</span>
               </button>
             ))}
           </div>
@@ -258,16 +528,16 @@ function DietPanel() {
         <span>유산소 <b className="num">{fmtKcal(cardio)}</b> kcal</span>
         {!readOnly && (
           <span className="cardio-btns">
-            <button className="chip-btn" aria-label="유산소 100kcal 빼기" disabled={cardio <= 0} onClick={() => addCardio(-100)}>−100</button>
-            <button className="chip-btn" onClick={() => addCardio(100)}>+100</button>
-            <button className="chip-btn" onClick={() => addCardio(300)}>+300</button>
+            <button type="button" className="pill-btn num" aria-label="유산소 100kcal 빼기" disabled={cardio <= 0} onClick={() => addCardio(-100)}>−100</button>
+            <button type="button" className="pill-btn num" onClick={() => addCardio(100)}>+100</button>
+            <button type="button" className="pill-btn num" onClick={() => addCardio(300)}>+300</button>
           </span>
         )}
       </div>
 
       {est?.suggestedBudget != null && v.goal && Math.abs(est.suggestedBudget - v.goal.kcalBudget) >= 100 && (
         <Link to={`${base}/trend`} className="hint-line">
-          최근 3주 추세로는 목표 칼로리 <b className="num">{fmtKcal(est.suggestedBudget)}</b>kcal이 목표 속도에 맞습니다 (지금 {fmtKcal(v.goal.kcalBudget)})
+          최근 3주 추세로는 목표 칼로리 <b className="num">{fmtKcal(est.suggestedBudget)}</b>kcal이 목표 속도에 맞습니다 (지금 <span className="num">{fmtKcal(v.goal.kcalBudget)}</span>)
         </Link>
       )}
     </section>
@@ -281,6 +551,15 @@ function Recommend() {
   return <p className="recommend">오늘 추천 <b>{rec.map(groupLabel).join(' · ')}</b></p>;
 }
 
+function recoveryMeta(r: Recovery) {
+  if (r.kind === 'same-day') return { fill: 0.1, color: 'var(--clay-btn)', cls: 'lv-red', text: '오늘 · 당일' };
+  if (r.kind === 'first') return { fill: 0, color: 'var(--gray-bar)', cls: 'lv-gray', text: '— · 첫 기록' };
+  const fill = Math.min(r.days, 4) / 4;
+  if (r.level === 'red') return { fill, color: 'var(--red-bar)', cls: 'lv-red', text: `${r.days}일 · 회복 중` };
+  if (r.level === 'yellow') return { fill, color: 'var(--yellow-bar)', cls: 'lv-yellow', text: `${r.days}일 · 보통` };
+  return { fill, color: 'var(--green-bar)', cls: 'lv-green', text: `${r.days}일 · 가능` };
+}
+
 /** 부위별 회복: 4일이면 막대가 가득 찬다 */
 function RecoveryBars() {
   const { snap, today } = useStore();
@@ -291,14 +570,12 @@ function RecoveryBars() {
   return (
     <ul className="recovery">
       {rows.map(({ g, r }) => {
-        const days = r.kind === 'elapsed' ? r.days : null;
-        const fill = r.kind === 'elapsed' ? Math.min(days!, 4) / 4 : 0;
-        const label = r.kind === 'same-day' ? '오늘' : r.kind === 'first' ? '—' : `${days}일`;
+        const meta = recoveryMeta(r);
         return (
           <li key={g.code}>
             <span className="rname">{g.label}</span>
-            <span className="rtrack"><i style={{ width: `${fill * 100}%`, background: groupColor(g.code).color }} /></span>
-            <span className="rdays num">{label}</span>
+            <span className="rtrack"><i style={{ width: `${meta.fill * 100}%`, background: meta.color }} /></span>
+            <span className={`rdays num ${meta.cls}`}>{meta.text}</span>
           </li>
         );
       })}
