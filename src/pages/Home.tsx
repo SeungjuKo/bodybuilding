@@ -164,6 +164,7 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
   const knobRef = useRef<SVGGElement | null>(null);
   const dragRef = useRef<DialDragState | null>(null);
   const arcGradId = useId();
+  const arcGlowId = useId();
   const knobGradId = useId();
   const knobShadowId = useId();
 
@@ -310,25 +311,29 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
             onKeyDown={onDialKeyDown}
           >
             <defs>
-              <linearGradient id={arcGradId} x1="15%" y1="85%" x2="88%" y2="25%">
-                <stop offset="0%" stopColor="#C3924F" />
-                <stop offset="55%" stopColor="#B46F50" />
-                <stop offset="100%" stopColor="#8E472A" />
+              <linearGradient id={arcGradId} x1="22%" y1="75%" x2="86%" y2="52%">
+                <stop offset="0%" stopColor="var(--arc-c1)" />
+                <stop offset="52%" stopColor="var(--arc-c2)" />
+                <stop offset="100%" stopColor="var(--arc-c3)" />
               </linearGradient>
-              <radialGradient id={knobGradId} cx="32%" cy="28%" r="72%">
-                <stop offset="0%" stopColor="#DFA07D" />
-                <stop offset="45%" stopColor="#B46F50" />
-                <stop offset="100%" stopColor="#76351B" />
+              <filter id={arcGlowId} filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
+                <feGaussianBlur stdDeviation="3.0" />
+              </filter>
+              <radialGradient id={knobGradId} cx="36%" cy="32%" r="72%">
+                <stop offset="0%" stopColor="#BA6D4A" />
+                <stop offset="55%" stopColor="#9C4D2E" />
+                <stop offset="100%" stopColor="#733017" />
               </radialGradient>
-              <filter id={knobShadowId} x="-40%" y="-40%" width="180%" height="180%">
-                <feDropShadow dx="3" dy="4" stdDeviation="3.2" floodColor="#3B210E" floodOpacity="0.42" />
+              <filter id={knobShadowId} filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
+                <feDropShadow dx="2" dy="4.5" stdDeviation="3.5" floodColor="#2C1608" floodOpacity="0.50" />
               </filter>
             </defs>
 
-            {/* 파인 홈 (목표가 없으면 홈만 조용히 표시) */}
-            <path d={GROOVE_PATH} fill="none" stroke="var(--inset-light)" strokeWidth="26" strokeLinecap="round" transform="translate(1.2, 1.2)" opacity="0.65" />
-            <path d={GROOVE_PATH} fill="none" stroke="var(--groove)" strokeWidth="24" strokeLinecap="round" />
-            <path d={GROOVE_PATH} fill="none" stroke="var(--inset-dark)" strokeWidth="22" strokeLinecap="round" transform="translate(-1, -1)" opacity="0.28" />
+            {/* 깊이 파인 U자 홈 (목표가 없으면 홈만 조용히 표시) */}
+            <path d={GROOVE_PATH} fill="none" stroke="var(--groove-rim-hi)" strokeWidth="26.5" strokeLinecap="round" transform="translate(1.2, 1.2)" />
+            <path d={GROOVE_PATH} fill="none" stroke="var(--groove-rim-lo)" strokeWidth="25.5" strokeLinecap="round" transform="translate(-0.9, -0.9)" />
+            <path d={GROOVE_PATH} fill="none" stroke="var(--groove-deep)" strokeWidth="23.5" strokeLinecap="round" />
+            <path d={GROOVE_PATH} fill="none" stroke="var(--groove)" strokeWidth="21" strokeLinecap="round" transform="translate(0.7, 0.7)" />
 
             {dial.hasArc && (
               <>
@@ -344,13 +349,24 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
                 ))}
 
                 {fillPath && (
-                  <path d={fillPath} fill="none" stroke={`url(#${arcGradId})`} strokeWidth="15" strokeLinecap="round" />
+                  <>
+                    <path
+                      d={fillPath}
+                      fill="none"
+                      stroke={`url(#${arcGradId})`}
+                      strokeWidth="19"
+                      strokeLinecap="round"
+                      filter={`url(#${arcGlowId})`}
+                      opacity="0.68"
+                    />
+                    <path d={fillPath} fill="none" stroke={`url(#${arcGradId})`} strokeWidth="16" strokeLinecap="round" />
+                  </>
                 )}
 
-                <text x="58" y="255" textAnchor="middle" fill="var(--muted)" fontSize="12" fontWeight="700" className="num">
+                <text x="104" y="259" textAnchor="middle" fill="var(--muted)" fontSize="12" fontWeight="700" className="num">
                   시작 {dial.startKg!.toFixed(1)}
                 </text>
-                <text x="242" y="255" textAnchor="middle" fill="var(--accent-text)" fontSize="12" fontWeight="700" className="num">
+                <text x="196" y="259" textAnchor="middle" fill="var(--accent-text)" fontSize="12" fontWeight="700" className="num">
                   목표 {dial.targetKg!.toFixed(1)}
                 </text>
 
@@ -367,7 +383,6 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
                     {/* 최소 44x44px 이상 터치 영역 */}
                     <circle cx={knobPos.x} cy={knobPos.y} r="24" fill="transparent" />
                     <circle cx={knobPos.x} cy={knobPos.y} r="15.5" fill={`url(#${knobGradId})`} />
-                    <circle cx={knobPos.x - 5} cy={knobPos.y - 5} r="4.2" fill="#FFF3E6" opacity="0.32" />
                   </g>
                 )}
               </>
