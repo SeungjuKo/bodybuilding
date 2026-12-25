@@ -49,7 +49,7 @@ export function useAminoClock() {
   return Date.now();
 }
 
-export function AminoPool() {
+export function AminoPool({ className }: { className?: string }) {
   const clipId = useId();
   const now = useAminoClock();
   const intakes = useAminoIntakes().filter(({ at }) => {
@@ -58,24 +58,27 @@ export function AminoPool() {
   });
   const state = aminoPoolAt(intakes, new Date(now));
   const grams = Math.round(state.poolG * 10) / 10;
-  const height = state.poolG / AMINO_MAX * 100;
+  const height = (state.poolG / AMINO_MAX) * 100;
   const low = state.poolG <= AMINO_ALERT_G;
-  const yellow = (50 - state.poolG) / (50 - AMINO_ALERT_G) * 100;
-  const fill = low ? 'var(--red)' : state.poolG >= 50 ? 'var(--accent)'
-    : `color-mix(in srgb, var(--yellow) ${yellow}%, var(--accent))`;
+  const yellow = ((50 - state.poolG) / (50 - AMINO_ALERT_G)) * 100;
+  const fill = low
+    ? 'var(--red-bar)'
+    : state.poolG >= 50
+      ? 'var(--clay-btn)'
+      : `color-mix(in srgb, var(--mustard) ${yellow}%, var(--clay-btn))`;
 
   return (
-    <section className={`home-section amino-pool${low ? ' amino-low' : ''}`}>
+    <section className={`flat-panel amino-pool${low ? ' amino-low' : ''}${className ? ` ${className}` : ''}`} aria-label="아미노풀">
       <div className="amino-info">
         <h2>아미노풀</h2>
         <div className="diet-big" aria-hidden="true">
-          <b className="serif">{grams}g</b><span>/ {AMINO_MAX}g</span>
+          <b className="serif num">{grams}g</b><span>/ {AMINO_MAX}g</span>
         </div>
-        <p>{statusText(state, now)}</p>
+        <p className="amino-status">{statusText(state, now)}</p>
       </div>
       <svg className="amino-figure" viewBox="-1 -1 62 102" role="img" aria-label={`아미노풀 ${grams}g / ${AMINO_MAX}g`}>
         <defs><clipPath id={clipId}><path d={SILHOUETTE} /></clipPath></defs>
-        <path d={SILHOUETTE} fill="var(--track)" stroke="var(--muted)" />
+        <path d={SILHOUETTE} fill="var(--groove)" stroke={low ? 'var(--red)' : 'var(--muted)'} strokeWidth="1.3" />
         <rect x="0" y={100 - height} width="60" height={height} fill={fill} clipPath={`url(#${clipId})`} />
       </svg>
     </section>
