@@ -16,7 +16,8 @@ import { addDays, dRemaining, mondayOf, shortDate } from '../domain/dates';
 import { groupLabel, STAT_GROUPS } from '../domain/muscles';
 import type { Goal, GoalType } from '../domain/types';
 import {
-  computeWeightDial, DIAL_R, DIAL_START_DEG, DIAL_SWEEP_DEG, pointerToProgress, polarOnDial, progressToKg,
+  computeWeightDial, DIAL_R, DIAL_START_DEG, DIAL_SWEEP_DEG, polarOnDial, progressToKg,
+  startDialDrag, stepDialDrag, type DialDragState,
 } from '../domain/weightDial';
 import { useWeightTrend } from './WeightPage';
 
@@ -160,6 +161,8 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
   const [typing, setTyping] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const knobRef = useRef<SVGGElement | null>(null);
+  const dragRef = useRef<DialDragState | null>(null);
   const arcGradId = useId();
   const knobGradId = useId();
   const knobShadowId = useId();
@@ -174,6 +177,23 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
 
   const dial = computeWeightDial(goal, shown);
   const knobPos = polarOnDial(dial.endDeg);
+
+  // iOS Safari에서 SVG <g>의 touch-action: none만으로는 세로 드래그 시 페이지 스크롤이 같이 움직일 수 있어
+  // 구슬 요소에 passive: false 네이티브 터치 리스너를 직접 등록해 스크롤을 차단하고, 다이얼 밖 스크롤은 그대로 둔다.
+  useEffect(() => {
+    const el = knobRef.current;
+    if (!el || readOnly || !dial.hasArc) return;
+    const preventTouch = (e: TouchEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    el.addEventListener('touchstart', preventTouch, { passive: false });
+    el.addEventListener('touchmove', preventTouch, { passive: false });
+    return () => {
+      el.removeEventListener('touchstart', preventTouch);
+      el.removeEventListener('touchmove', preventTouch);
+    };
+  }, [dial.hasArc, readOnly]);
   const showFill = dial.hasArc && shown != null && dial.progress > 0.002;
   const largeArc = dial.progress * DIAL_SWEEP_DEG > 180 ? 1 : 0;
   const fillPath = showFill
@@ -196,37 +216,50 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
     if (measured == null || Math.round(measured * 10) !== t) void save(t / 10);
   }
 
-  function updateFromPointer(clientX: number, clientY: number) {
-    if (!dial.hasArc || dial.startKg == null || dial.targetKg == null || !svgRef.current) return;
-    const rect = svgRef.current.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const p = pointerToProgress(clientX - cx, clientY - cy);
-    const nextKg = progressToKg(dial.startKg, dial.targetKg, p);
-    const nextTenths = Math.max(1, Math.min(3999, Math.round(nextKg * 10)));
-    setDraft(nextTenths);
+  function pointerOffsetFromSvg(clientX: number, clientY: number): { dx: number; dy: number } | null {
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    return {
+      dx: clientX - (rect.left + rect.width / 2),
+      dy: clientY - (rect.top + rect.height / 2),
+    };
   }
 
   function onKnobPointerDown(e: PointerEvent<SVGGElement>) {
     if (readOnly || !dial.hasArc) return;
+    const offset = pointerOffsetFromSvg(e.clientX, e.clientY);
+    if (!offset) return;
     e.preventDefault();
     e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* 일부 환경에서 pointerId 캡처 미지원 시 무시 */
+    }
+    dragRef.current = startDialDrag(offset.dx, offset.dy, dial.progress);
     setDragging(true);
-    updateFromPointer(e.clientX, e.clientY);
   }
 
   function onKnobPointerMove(e: PointerEvent<SVGGElement>) {
-    if (!dragging) return;
+    if (!dragging || !dragRef.current || !dial.hasArc || dial.startKg == null || dial.targetKg == null) return;
+    const offset = pointerOffsetFromSvg(e.clientX, e.clientY);
+    if (!offset) return;
     e.preventDefault();
-    updateFromPointer(e.clientX, e.clientY);
+    const { state, progress } = stepDialDrag(dragRef.current, offset.dx, offset.dy);
+    dragRef.current = state;
+    if (!state.moved) return;
+    const nextKg = progressToKg(dial.startKg, dial.targetKg, progress);
+    const nextTenths = Math.max(1, Math.min(3999, Math.round(nextKg * 10)));
+    setDraft(nextTenths);
   }
 
   function stopKnobDrag(e: PointerEvent<SVGGElement>) {
-    if (!dragging) return;
+    if (!dragging && !dragRef.current) return;
+    dragRef.current = null;
     setDragging(false);
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
   }
@@ -257,9 +290,7 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
 
   const stateNote = readOnly
     ? ''
-    : dial.hasArc && dial.outOfRange != null
-      ? saved ? '저장됨 · 구슬 끝점 고정' : '범위 밖 · 구슬 끝점 고정 (저장 전)'
-      : saved ? '오늘 체중 저장됨' : '저장 전 · 기록을 누르면 저장';
+    : saved ? '오늘 체중 저장됨' : '저장 전 · 기록을 누르면 저장';
 
   return (
     <section className="dial-section ord-1" aria-label="오늘 체중">
@@ -325,6 +356,7 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
 
                 {!readOnly && (
                   <g
+                    ref={knobRef}
                     className="dial-knob"
                     filter={`url(#${knobShadowId})`}
                     onPointerDown={onKnobPointerDown}

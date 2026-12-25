@@ -2,11 +2,22 @@ import { describe, expect, it } from 'vitest';
 import {
   angleDegToProgress,
   computeWeightDial,
+  DIAL_CX,
+  DIAL_CY,
   DIAL_START_DEG,
+  DIAL_SWEEP_DEG,
   pointerToProgress,
   polarOnDial,
   progressToKg,
+  shortestAngleDelta,
+  startDialDrag,
+  stepDialDrag,
 } from './weightDial';
+
+function vecAt(deg: number, r = 108) {
+  const p = polarOnDial(deg, r);
+  return { dx: p.x - DIAL_CX, dy: p.y - DIAL_CY };
+}
 
 describe('체중 다이얼 계산', () => {
   describe('감량 목표 (74.0 → 70.0)', () => {
@@ -156,6 +167,114 @@ describe('체중 다이얼 계산', () => {
       expect(progressToKg(65, 72, 0.8714)).toBe(71.1);
       expect(progressToKg(65, 72, 1.4)).toBe(72); // 범위 밖 클램프
       expect(progressToKg(65, 72, -0.3)).toBe(65);
+    });
+  });
+
+  describe('연속 구슬 드래그 (누름 불변 · 오프셋 유지 · 양끝 빈틈 통과)', () => {
+    it('최단 회전각 차이(-180, 180]를 경계(±180°) 포함 정확히 구한다', () => {
+      expect(shortestAngleDelta(10, 350)).toBeCloseTo(-20, 6);
+      expect(shortestAngleDelta(350, 10)).toBeCloseTo(20, 6);
+      expect(shortestAngleDelta(0, 180)).toBeCloseTo(180, 6);
+      expect(shortestAngleDelta(0, 181)).toBeCloseTo(-179, 6);
+      expect(shortestAngleDelta(45, 45)).toBe(0);
+    });
+
+    it('구슬을 누르기만 하거나 0.4° 미만 미세 이동이면 값이 바뀌지 않는다', () => {
+      // 구슬은 12시(270°, progress=0.5)에 있고 가장자리(278°)를 잡음
+      const downPos = vecAt(278);
+      const initial = startDialDrag(downPos.dx, downPos.dy, 0.5);
+      expect(initial.moved).toBe(false);
+      expect(initial.arcDeg).toBeCloseTo(0.5 * DIAL_SWEEP_DEG, 6);
+
+      // 제자리 또는 0.3° 미세 이동: moved=false 유지, 진행률 불변
+      const tinyPos = vecAt(278.3);
+      const tinyStep = stepDialDrag(initial, tinyPos.dx, tinyPos.dy);
+      expect(tinyStep.state.moved).toBe(false);
+      expect(tinyStep.progress).toBeCloseTo(0.5, 6);
+
+      // 범위 밖 체중(progress=1)에서 구슬 가장자리를 눌렀다 미세 이동해도 불변
+      const outStart = startDialDrag(vecAt(52).dx, vecAt(52).dy, 1);
+      const outTiny = stepDialDrag(outStart, vecAt(52.2).dx, vecAt(52.2).dy);
+      expect(outTiny.state.moved).toBe(false);
+      expect(outTiny.progress).toBe(1);
+
+      // 누른 위치에서 0.4° 이상(0.5°) 이동하면 비로소 움직임 시작
+      const overThreshold = vecAt(278.5);
+      const movedStep = stepDialDrag(tinyStep.state, overThreshold.dx, overThreshold.dy);
+      expect(movedStep.state.moved).toBe(true);
+      expect(movedStep.progress).toBeCloseTo((135 + 0.5) / DIAL_SWEEP_DEG, 6);
+    });
+
+    it('구슬 가장자리 각도 오프셋을 유지한 채 움직인 만큼만 변한다', () => {
+      // 구슬 위치 270°(progress=0.5), 포인터는 가장자리 +8°(278°)에서 시작
+      let state = startDialDrag(vecAt(278).dx, vecAt(278).dy, 0.5);
+
+      // 손가락을 시계 방향으로 +12° 이동(278° → 290°)
+      const step1 = stepDialDrag(state, vecAt(290).dx, vecAt(290).dy);
+      state = step1.state;
+      expect(state.moved).toBe(true);
+      // 구슬도 270°에서 정확히 +12°만 이동해 135+12=147° 위치 (290°로 점프하지 않음)
+      expect(state.arcDeg).toBeCloseTo(147, 6);
+      expect(step1.progress).toBeCloseTo(147 / DIAL_SWEEP_DEG, 6);
+
+      // 다시 반시계로 -22° 이동(290° → 268°)
+      const step2 = stepDialDrag(state, vecAt(268).dx, vecAt(268).dy);
+      expect(step2.state.arcDeg).toBeCloseTo(125, 6);
+      expect(step2.progress).toBeCloseTo(125 / DIAL_SWEEP_DEG, 6);
+    });
+
+    it('목표점(270°) 너머 하단 빈틈(315° 지점 포함)을 지나쳐도 1에 머물고 되돌아오면 270° 안쪽에서 이어진다', () => {
+      // 목표점 바로 앞(고리 각도 260°, SVG 395° ≡ 35°)에서 시작
+      let state = startDialDrag(vecAt(35).dx, vecAt(35).dy, 260 / DIAL_SWEEP_DEG);
+
+      // 목표점(45°)을 지나 하단 빈틈(90°=고리 315° 지점, 115°=빈틈 왼쪽)까지 시계방향으로 계속 끔
+      for (const deg of [45, 70, 90, 115]) {
+        const step = stepDialDrag(state, vecAt(deg).dx, vecAt(deg).dy);
+        state = step.state;
+        // 끝에서 0으로 튀지 않고 계속 1 유지
+        expect(step.progress).toBe(1);
+      }
+      expect(state.arcDeg).toBeCloseTo(340, 6);
+
+      // 반시계방향으로 되돌아와도 목표점(45°, arcDeg=270)까지는 계속 1 유지
+      for (const deg of [90, 65, 45]) {
+        const step = stepDialDrag(state, vecAt(deg).dx, vecAt(deg).dy);
+        state = step.state;
+        expect(step.progress).toBe(1);
+      }
+      expect(state.arcDeg).toBeCloseTo(270, 6);
+
+      // 45° 안쪽(30°)으로 돌아오자마자 1 아래로 연속 이어짐
+      const backInside = stepDialDrag(state, vecAt(30).dx, vecAt(30).dy);
+      expect(backInside.state.arcDeg).toBeCloseTo(255, 6);
+      expect(backInside.progress).toBeCloseTo(255 / DIAL_SWEEP_DEG, 6);
+    });
+
+    it('시작점(0°) 아래로 하단 빈틈(315° 지점 포함)을 지나쳐도 0에 머물고 되돌아오면 0° 안쪽에서 이어진다', () => {
+      // 시작점 바로 안쪽(고리 각도 10°, SVG 145°)에서 시작
+      let state = startDialDrag(vecAt(145).dx, vecAt(145).dy, 10 / DIAL_SWEEP_DEG);
+
+      // 시작점(135°)을 지나 하단 빈틈(90°=315° 지점, 65°=빈틈 오른쪽)까지 반시계방향으로 계속 끔
+      for (const deg of [135, 110, 90, 65]) {
+        const step = stepDialDrag(state, vecAt(deg).dx, vecAt(deg).dy);
+        state = step.state;
+        // 시작 끝에서 1로 튀지 않고 계속 0 유지
+        expect(step.progress).toBe(0);
+      }
+      expect(state.arcDeg).toBeCloseTo(-70, 6);
+
+      // 시계방향으로 되돌아와도 시작점(135°, arcDeg=0)까지는 계속 0 유지
+      for (const deg of [90, 115, 135]) {
+        const step = stepDialDrag(state, vecAt(deg).dx, vecAt(deg).dy);
+        state = step.state;
+        expect(step.progress).toBe(0);
+      }
+      expect(state.arcDeg).toBeCloseTo(0, 6);
+
+      // 135° 안쪽(155°)으로 돌아오자마자 0 위에서 연속 이어짐
+      const backInside = stepDialDrag(state, vecAt(155).dx, vecAt(155).dy);
+      expect(backInside.state.arcDeg).toBeCloseTo(20, 6);
+      expect(backInside.progress).toBeCloseTo(20 / DIAL_SWEEP_DEG, 6);
     });
   });
 });

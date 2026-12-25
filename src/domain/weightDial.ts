@@ -19,7 +19,22 @@ export interface WeightDialState {
   endDeg: number;
 }
 
+export interface DialDragState {
+  prevPointerDeg: number;
+  arcDeg: number;
+  moved: boolean;
+}
+
+export interface DialDragStep {
+  state: DialDragState;
+  progress: number;
+}
+
 const EPS = 1e-9;
+
+function clamp01(value: number): number {
+  return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+}
 
 /** 다이얼 원호 위 각도(deg)에 해당하는 SVG 좌표 */
 export function polarOnDial(deg: number, r = DIAL_R): { x: number; y: number } {
@@ -28,6 +43,21 @@ export function polarOnDial(deg: number, r = DIAL_R): { x: number; y: number } {
     x: DIAL_CX + r * Math.cos(rad),
     y: DIAL_CY + r * Math.sin(rad),
   };
+}
+
+/** 다이얼 중심 대비 포인터 좌표 (dx, dy)의 각도(deg, [-180, 180]) */
+export function pointerAngleDeg(dx: number, dy: number): number {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return 0;
+  const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+  return deg === 0 ? 0 : deg;
+}
+
+/** 두 각도 사이의 최단 회전각 차이 (-180, 180] (시계 방향 양수) */
+export function shortestAngleDelta(fromDeg: number, toDeg: number): number {
+  if (!Number.isFinite(fromDeg) || !Number.isFinite(toDeg)) return 0;
+  const raw = (((toDeg - fromDeg) % 360) + 360) % 360;
+  const delta = raw > 180 ? raw - 360 : raw;
+  return delta === 0 ? 0 : delta;
 }
 
 /** 포인터 각도(deg)를 135° 시작·시계 방향 270° 고리 기준 진행률 [0, 1]로 변환 */
@@ -41,13 +71,47 @@ export function angleDegToProgress(deg: number): number {
 
 /** 다이얼 중심 대비 포인터 좌표 (dx, dy)를 진행률 [0, 1]로 변환 */
 export function pointerToProgress(dx: number, dy: number): number {
-  const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
-  return angleDegToProgress(deg);
+  return angleDegToProgress(pointerAngleDeg(dx, dy));
+}
+
+/** 구슬 드래그 시작: 현재 진행률의 고리 각도와 누른 포인터 각도를 기억(값 변경 없음) */
+export function startDialDrag(dx: number, dy: number, initialProgress: number): DialDragState {
+  return {
+    prevPointerDeg: pointerAngleDeg(dx, dy),
+    arcDeg: clamp01(initialProgress) * DIAL_SWEEP_DEG,
+    moved: false,
+  };
+}
+
+/** 구슬 드래그 한 스텝: 직전 각도에서 움직인 만큼만 언클램프 누적해 양끝 점프를 방지 */
+export function stepDialDrag(
+  state: DialDragState,
+  dx: number,
+  dy: number,
+  minMoveDeg = 0.4,
+): DialDragStep {
+  const nextDeg = pointerAngleDeg(dx, dy);
+  const delta = shortestAngleDelta(state.prevPointerDeg, nextDeg);
+  if (!state.moved && Math.abs(delta) < minMoveDeg) {
+    return {
+      state,
+      progress: clamp01(state.arcDeg / DIAL_SWEEP_DEG),
+    };
+  }
+  const arcDeg = state.arcDeg + delta;
+  return {
+    state: {
+      prevPointerDeg: nextDeg,
+      arcDeg,
+      moved: true,
+    },
+    progress: clamp01(arcDeg / DIAL_SWEEP_DEG),
+  };
 }
 
 /** 진행률 t ∈ [0, 1]을 시작~목표 체중 범위의 0.1kg 단위 체중으로 역산 */
 export function progressToKg(startKg: number, targetKg: number, progress: number): number {
-  const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
+  const clamped = clamp01(progress);
   const raw = startKg + clamped * (targetKg - startKg);
   const rounded = Math.round(raw * 10) / 10;
   return rounded === 0 ? 0 : rounded;
