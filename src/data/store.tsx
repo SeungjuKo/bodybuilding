@@ -1,7 +1,7 @@
-import type { Session } from '@supabase/supabase-js';
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { buildLedger, type LedgerEntry } from '../domain/calc';
-import { todayIn } from '../domain/dates';
+import { normalizeWeekStart, todayIn, type WeekStart } from '../domain/dates';
 import { groupOf, REST } from '../domain/muscles';
 import {
   DEFAULT_TIME_ZONE, emptySnapshot,
@@ -11,6 +11,7 @@ import { logError } from './errorLog';
 import { localRepo } from './localRepo';
 import { applyChanges, ConflictError, rowKey, TABLE_KEY, type Cursors, type Repo, type Row, type Table } from './repo';
 import { makeSupabaseRepo, supabase } from './supabaseRepo';
+import { persistWeekStart, resolveWeekStart, tryWriteWeekStartCache, weekStartFromMetadata } from './weekStart';
 
 export const MODE: 'local' | 'supabase' = supabase ? 'supabase' : 'local';
 
@@ -26,6 +27,7 @@ export interface Store {
   snap: Snapshot;
   today: string;
   timeZone: string;
+  weekStart: WeekStart;
   profile: Profile | null;
   ledger: Map<string, LedgerEntry[]>;
   ready: boolean;
@@ -63,6 +65,7 @@ export interface Store {
   saveGoal(goal: Goal, isNew: boolean): Promise<void>;
   deleteGoal(goal: Goal): Promise<void>;
   saveProfile(changes: Partial<Profile>): Promise<void>;
+  setWeekStart(next: WeekStart): Promise<void>;
   addComment(localDate: string, body: string): Promise<void>;
   deleteComment(c: Comment): Promise<void>;
   removeCommentsByAuthor(authorId: string): void;
@@ -84,17 +87,27 @@ interface ProviderProps {
   repo: Repo;
   userId?: string | null;
   ownerId?: string | null;
+  userMetadata?: Record<string, unknown> | null;
+  weekStartOverride?: WeekStart;
+  supabaseClient?: SupabaseClient | null;
   readOnly?: boolean;
   base?: string;
   canComment?: boolean;
   ownerName?: string;
 }
 
-export function StoreProvider({ children, repo, userId = null, ownerId = userId, readOnly = false, base = '', canComment = false, ownerName = '' }: ProviderProps) {
+export function StoreProvider({
+  children, repo, userId = null, ownerId = userId, userMetadata = null, weekStartOverride, supabaseClient = supabase,
+  readOnly = false, base = '', canComment = false, ownerName = '',
+}: ProviderProps) {
   const [snap, setSnap] = useState<Snapshot>(emptySnapshot);
   const profile = (ownerId ? snap.profiles.find((p) => p.userId === ownerId) : snap.profiles[0]) ?? null;
   const timeZone = profile?.timeZone ?? DEFAULT_TIME_ZONE;
   const [today, setToday] = useState(() => todayIn(DEFAULT_TIME_ZONE));
+  const [weekStart, setWeekStartState] = useState<WeekStart>(() => weekStartOverride ?? resolveWeekStart(userId, userMetadata));
+  const committedWeekStartRef = useRef<WeekStart>(weekStart);
+  const metaRef = useRef<Record<string, unknown>>(userMetadata ?? {});
+  const weekStartSeq = useRef(0);
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [status, setStatus] = useState<SaveStatus>({ kind: 'idle' });
@@ -334,6 +347,61 @@ export function StoreProvider({ children, repo, userId = null, ownerId = userId,
     [snap.exercises, snap.dailies, snap.dailyMuscles, readOnly, repo, insert, removeLocal],
   );
 
+  useEffect(() => {
+    if (weekStartOverride === undefined) return;
+    const next = normalizeWeekStart(weekStartOverride);
+    committedWeekStartRef.current = next;
+    setWeekStartState(next);
+  }, [weekStartOverride]);
+
+  useEffect(() => {
+    if (userMetadata) metaRef.current = userMetadata;
+    if (readOnly || weekStartOverride !== undefined) return;
+    const fromMeta = weekStartFromMetadata(userMetadata);
+    if (fromMeta) {
+      committedWeekStartRef.current = fromMeta;
+      setWeekStartState(fromMeta);
+      tryWriteWeekStartCache(userId, fromMeta);
+    }
+  }, [userId, userMetadata, readOnly, weekStartOverride]);
+
+  const setWeekStart = useCallback(
+    async (next: WeekStart) => {
+      if (readOnly) throw new Error('읽기 전용입니다.');
+      const normalized = normalizeWeekStart(next);
+      if (normalized === weekStart) return;
+      const reqSeq = ++weekStartSeq.current;
+      window.clearTimeout(savedTimer.current);
+      setWeekStartState(normalized);
+      setStatus({ kind: 'saving' });
+      try {
+        const res = await persistWeekStart({
+          supabaseClient,
+          userId,
+          existingMetadata: metaRef.current,
+          next: normalized,
+        });
+        if (res.userMetadata) metaRef.current = res.userMetadata;
+        committedWeekStartRef.current = res.weekStart;
+        if (weekStartSeq.current === reqSeq) {
+          setStatus({ kind: 'saved' });
+          savedTimer.current = window.setTimeout(() => setStatus((s) => (s.kind === 'saved' ? { kind: 'idle' } : s)), 1500);
+        }
+      } catch (e) {
+        if (weekStartSeq.current === reqSeq) {
+          setWeekStartState(committedWeekStartRef.current);
+        }
+        setStatus({
+          kind: 'error',
+          message: `저장 실패: ${errMsg(e)}`,
+          retry: () => void setWeekStart(normalized).catch(() => {}),
+        });
+        throw e;
+      }
+    },
+    [readOnly, weekStart, supabaseClient, userId],
+  );
+
   const ledger = useMemo(() => buildLedger(snap, today), [snap, today]);
   const needsOnboarding = !readOnly && (snap.goals.length === 0 || (MODE === 'supabase' && !profile?.privacyAcceptedAt));
 
@@ -342,6 +410,7 @@ export function StoreProvider({ children, repo, userId = null, ownerId = userId,
       snap,
       today,
       timeZone,
+      weekStart,
       profile,
       ledger,
       ready,
@@ -438,6 +507,7 @@ export function StoreProvider({ children, repo, userId = null, ownerId = userId,
         const saved = await run(() => repo.saveProfile(next));
         setSnap((s) => ({ ...s, profiles: [...s.profiles.filter((p) => p.userId !== saved.userId), saved] }));
       },
+      setWeekStart,
       async addComment(localDate, body) {
         if (!ownerId) throw new Error('로그인이 필요합니다.');
         const c: Comment = {
@@ -471,33 +541,48 @@ export function StoreProvider({ children, repo, userId = null, ownerId = userId,
         setSnap((s) => ({ ...s, comments: s.comments.filter((c) => c.authorId !== authorId) }));
       },
     }),
-    [snap, today, timeZone, profile, ledger, ready, loadError, status, repo, readOnly, base, ownerId, userId, ownerName, canComment,
-      needsOnboarding, offline, reload, refresh, ensureDay, patch, run, insert, removeWithUndo, upsertLocal, removeLocal, markMuscleForTopSet],
+    [snap, today, timeZone, weekStart, profile, ledger, ready, loadError, status, repo, readOnly, base, ownerId, userId, ownerName, canComment,
+      needsOnboarding, offline, reload, refresh, ensureDay, patch, setWeekStart, run, insert, removeWithUndo, upsertLocal, removeLocal, markMuscleForTopSet],
   );
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }
 
 /** 내 기록 */
-export function OwnStoreProvider({ userId, children }: { userId: string | null; children: ReactNode }) {
+export function OwnStoreProvider({
+  userId, userMetadata = null, children,
+}: { userId: string | null; userMetadata?: Record<string, unknown> | null; children: ReactNode }) {
   const repo = useMemo(() => (supabase && userId ? makeSupabaseRepo(userId) : localRepo), [userId]);
   return (
-    <StoreProvider repo={repo} userId={userId}>
+    <StoreProvider repo={repo} userId={userId} userMetadata={userMetadata}>
       {children}
     </StoreProvider>
   );
 }
 
 /** 공유받은 사람의 기록 (읽기 전용) */
-export function SharedStoreProvider({ ownerId, userId, canComment, ownerName, children }: {
-  ownerId: string; userId: string; canComment: boolean; ownerName: string; children: ReactNode;
+export function SharedStoreProvider({
+  ownerId, userId, weekStart, userMetadata = null, canComment, ownerName, children,
+}: {
+  ownerId: string; userId: string; weekStart?: WeekStart; userMetadata?: Record<string, unknown> | null;
+  canComment: boolean; ownerName: string; children: ReactNode;
 }) {
   const repo = useMemo(
     () => makeSupabaseRepo(ownerId, ['goals', 'weeks', 'daily_logs', 'foods', 'daily_muscles', 'exercises', 'top_sets', 'profiles', 'comments']),
     [ownerId],
   );
   return (
-    <StoreProvider repo={repo} userId={userId} ownerId={ownerId} readOnly base={`/shared/${ownerId}`} canComment={canComment} ownerName={ownerName}>
+    <StoreProvider
+      repo={repo}
+      userId={userId}
+      ownerId={ownerId}
+      userMetadata={userMetadata}
+      weekStartOverride={weekStart}
+      readOnly
+      base={`/shared/${ownerId}`}
+      canComment={canComment}
+      ownerName={ownerName}
+    >
       {children}
     </StoreProvider>
   );
@@ -519,6 +604,11 @@ export function clearSnapCaches() {
   for (const k of Object.keys(localStorage)) if (k.startsWith(SNAP_CACHE_PREFIX)) localStorage.removeItem(k);
 }
 
+export function nextSessionOnAuthEvent(prev: Session | null, event: string, next: Session | null): Session | null {
+  if (event === 'USER_UPDATED') return next;
+  return prev?.user.id === next?.user.id && prev && next ? prev : next;
+}
+
 export function useSession(): { session: Session | null; checked: boolean; recovery: boolean } {
   const [session, setSession] = useState<Session | null>(null);
   const [checked, setChecked] = useState(!supabase);
@@ -532,8 +622,8 @@ export function useSession(): { session: Session | null; checked: boolean; recov
     const { data } = supabase.auth.onAuthStateChange((e, s) => {
       if (e === 'PASSWORD_RECOVERY') setRecovery(true);
       if (e === 'SIGNED_OUT') clearSnapCaches();
-      // 토큰 갱신 때마다 화면 전체를 다시 만들지 않도록 사용자가 바뀔 때만 교체
-      setSession((prev) => (prev?.user.id === s?.user.id && prev && s ? prev : s));
+      // 토큰 갱신 때마다 화면 전체를 다시 만들지 않도록 사용자가 바뀔 때만 교체 (USER_UPDATED는 metadata 반영을 위해 교체)
+      setSession((prev) => nextSessionOnAuthEvent(prev, e, s));
     });
     return () => data.subscription.unsubscribe();
   }, []);

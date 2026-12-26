@@ -9,7 +9,8 @@ import { importLocal } from '../data/localRepo';
 import { currentSubscription, disablePush, enablePush, pushSupported } from '../data/push';
 import { errMsg, useStore } from '../data/store';
 import { supabase } from '../data/supabaseRepo';
-import { isValidTimeZone } from '../domain/dates';
+import { clearWeekStartCache } from '../data/weekStart';
+import { isValidTimeZone, type WeekStart } from '../domain/dates';
 
 const ZONES = ['Asia/Seoul', 'Asia/Tokyo', 'Asia/Shanghai', 'Asia/Singapore', 'Asia/Bangkok', 'Asia/Kolkata', 'Asia/Dubai',
   'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Denver',
@@ -24,6 +25,7 @@ export function Settings() {
       <PageHead back="/more" title="설정" />
       {mode === 'supabase' && <AccountSection />}
       <TimeZoneSection />
+      <WeekStartSection />
       {mode === 'supabase' && <ReminderSection />}
       <DataSection />
       {mode === 'supabase' && <PasswordSection />}
@@ -75,6 +77,46 @@ function TimeZoneSection() {
           </select>
         </label>
         <p className="muted" style={{ fontSize: 13, margin: 0 }}>해외에 머무는 동안 바꾸면 그 나라 자정에 날짜가 넘어갑니다. 이미 쓴 기록의 날짜는 바뀌지 않습니다.</p>
+      </section>
+    </>
+  );
+}
+
+export function WeekStartSection() {
+  const { weekStart, setWeekStart } = useStore();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const lockRef = useRef(false);
+
+  async function select(next: WeekStart) {
+    if (lockRef.current || next === weekStart) return;
+    lockRef.current = true;
+    setBusy(true);
+    setMsg(null);
+    try {
+      await setWeekStart(next);
+    } catch (e) {
+      setMsg(`저장 실패: ${errMsg(e)}`);
+    } finally {
+      lockRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="section-title">한 주의 시작</div>
+      <section className="card" style={{ display: 'grid', gap: 8 }}>
+        <div className="seg wide" role="group" aria-label="한 주의 시작" aria-busy={busy}>
+          <button type="button" className={weekStart === 'sunday' ? 'on' : ''} aria-pressed={weekStart === 'sunday'} onClick={() => void select('sunday')}>
+            <span className="t-cap">일요일</span>
+          </button>
+          <button type="button" className={weekStart === 'monday' ? 'on' : ''} aria-pressed={weekStart === 'monday'} onClick={() => void select('monday')}>
+            <span className="t-cap">월요일</span>
+          </button>
+        </div>
+        <p className="muted" style={{ fontSize: 13, margin: 0 }}>달력과 주간 통계에 적용됩니다. 그룹 순위는 월~일로 같습니다.</p>
+        {msg && <span className="err" role="alert">{msg}</span>}
       </section>
     </>
   );
@@ -277,7 +319,7 @@ function BlockSection() {
 }
 
 function DangerSection() {
-  const { mode, snap } = useStore();
+  const { mode, snap, userId } = useStore();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -294,10 +336,12 @@ function DangerSection() {
       if (mode === 'local') {
         localStorage.removeItem('bodybuilding-log:v2');
         localStorage.removeItem('bodybuilding-log:v1');
+        clearWeekStartCache(null);
         location.href = '/';
         return;
       }
       const r = await cloud.deleteMyAccount();
+      clearWeekStartCache(userId);
       alert(r === 'deleted'
         ? '모든 기록과 계정을 삭제했습니다.'
         : '모든 기록을 삭제했습니다. 로그인 계정(이메일)은 운영자가 확인 후 삭제합니다.');

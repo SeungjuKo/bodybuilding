@@ -47,8 +47,8 @@ export function GroupsList() {
   );
 }
 
-type Period = 'week' | 'month' | 'last4';
-function periodRange(p: Period, today: string): [string, string] {
+export type Period = 'week' | 'month' | 'last4';
+export function periodRange(p: Period, today: string): [string, string] {
   if (p === 'week') return [mondayOf(today), addDays(mondayOf(today), 6)];
   if (p === 'month') {
     const start = today.slice(0, 8) + '01';
@@ -104,7 +104,9 @@ export function GroupDetail() {
         <button className={period === 'month' ? 'on' : ''} onClick={() => setPeriod('month')}><span className="t-cap">이번 달</span></button>
         <button className={period === 'last4' ? 'on' : ''} onClick={() => setPeriod('last4')}><span className="t-cap">최근 4주</span></button>
       </div>
-      <p className="muted num" style={{ fontSize: 13, margin: '0 0 8px' }}>{shortDate(from)} ~ {shortDate(to)} · 오늘까지 {elapsed}일</p>
+      <p className="muted num" style={{ fontSize: 13, margin: '0 0 8px' }}>
+        {shortDate(from)} ~ {shortDate(to)} · 오늘까지 {elapsed}일{period === 'week' && ' · 월~일 기준'}
+      </p>
       <div className="table-wrap">
         <table style={{ minWidth: 420 }}>
           <thead>
