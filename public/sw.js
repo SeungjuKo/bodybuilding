@@ -1,30 +1,138 @@
-// 서비스 워커: 알림 + 오프라인에서도 앱 화면 열기
-// 화면(HTML)은 항상 네트워크 먼저 → 실패하면 저장해 둔 화면. 해시가 붙은 파일은 저장본 먼저.
-// 기록 데이터(Supabase)는 다른 주소라 여기서 저장하지 않는다 (앱이 따로 처리).
-const CACHE = 'shell-v3';
+// 서비스 워커: 알림 + 오프라인에서도 최신 앱 화면·짝이 맞는 에셋·돌 텍스처 열기
+// 기록 데이터(Supabase)는 다른 출처라 여기서 저장하지 않는다 (앱이 따로 처리).
+const CACHE = 'shell-v4';
+
+const STATIC_ASSETS = [
+  '/manifest.webmanifest',
+  '/icon-192.png',
+  '/textures/stone-bg-light.webp',
+  '/textures/stone-bg-dark.webp',
+  '/textures/dial-plate-light.webp',
+  '/textures/dial-plate-dark.webp',
+  '/textures/dial-dish-light.webp',
+  '/textures/dial-dish-dark.webp',
+  '/textures/stone-honed-light.webp',
+  '/textures/stone-honed-dark.webp',
+  '/textures/stone-clay-light.webp',
+  '/textures/stone-clay-dark.webp',
+];
+
+function extractHtmlAssets(html) {
+  return [...new Set(html.match(/\/assets\/[^"' )>]+/g) ?? [])];
+}
+
+function extractTextAssets(text) {
+  const matches = text.match(/\/?assets\/[A-Za-z0-9_.-]+\.(?:js|css|woff2?|webp|png|svg)/g) ?? [];
+  return [...new Set(matches.map((p) => (p.startsWith('/') ? p : `/${p}`)))];
+}
+
+async function fetchOk(url, init) {
+  const res = await fetch(url, init);
+  if (!res.ok) throw new Error(`SW fetch failed: ${url} (${res.status})`);
+  return res;
+}
+
+async function cacheAssetIfNeeded(cache, path) {
+  const hit = await cache.match(path);
+  if (hit) return hit;
+  const res = await fetchOk(path);
+  const copy = res.clone();
+  await cache.put(path, copy);
+  return res;
+}
+
+async function collectBuildAssetSet(cache, htmlAssets) {
+  const keep = new Set(htmlAssets);
+  for (const path of htmlAssets) {
+    if (!path.endsWith('.js') && !path.endsWith('.css')) continue;
+    try {
+      const cached = await cache.match(path);
+      if (!cached) continue;
+      const text = await cached.clone().text();
+      for (const dep of extractTextAssets(text)) keep.add(dep);
+    } catch {
+      /* 에셋 파싱 실패 시 HTML 목록만 유지 */
+    }
+  }
+  return keep;
+}
+
+async function pruneStaleAssets(cache, keepAssets) {
+  try {
+    const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // 열려 있는 다른 옛 창이 남아 있을 때는 옛 /assets/ 정리를 미뤄 깨짐을 막는다
+    if (windowClients.length > 1) return;
+    const keys = await cache.keys();
+    await Promise.all(
+      keys.map((req) => {
+        const pathname = new URL(req.url).pathname;
+        if (pathname.startsWith('/assets/') && !keepAssets.has(pathname)) {
+          return cache.delete(req);
+        }
+        return Promise.resolve(false);
+      }),
+    );
+  } catch {
+    /* 정리 실패 시 화면 동작을 막지 않는다 */
+  }
+}
+
+async function deleteOldCaches() {
+  const keys = await caches.keys();
+  await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+}
+
+async function cacheBuildBundle(cache, indexCopy, html) {
+  const htmlAssets = extractHtmlAssets(html);
+  await Promise.all(htmlAssets.map((path) => cacheAssetIfNeeded(cache, path)));
+  const keepAssets = await collectBuildAssetSet(cache, htmlAssets);
+  const extraDeps = [...keepAssets].filter((path) => !htmlAssets.includes(path));
+  // 지연 청크(TopSets·Settings 등)와 CSS 내 폰트(.woff2/.woff)까지 함께 저장
+  await Promise.all([
+    ...extraDeps.map((path) => cacheAssetIfNeeded(cache, path).catch(() => null)),
+    ...STATIC_ASSETS.map((path) => cacheAssetIfNeeded(cache, path)),
+  ]);
+  // index.html은 짝이 맞는 /assets/와 돌 그림이 모두 저장된 뒤 마지막에 기록한다
+  await cache.put('/index.html', indexCopy);
+  await pruneStaleAssets(cache, keepAssets);
+}
 
 async function precache() {
   const cache = await caches.open(CACHE);
-  const res = await fetch('/index.html', { cache: 'no-store' });
-  if (!res.ok) return;
-  const html = await res.clone().text();
-  await cache.put('/index.html', res);
-  const assets = [...new Set(html.match(/\/assets\/[^"' )]+/g) ?? [])];
-  await Promise.all(
-    ['/manifest.webmanifest', ...assets].map((u) => cache.add(u).catch(() => {})),
-  );
+  const indexRes = await fetchOk('/index.html', { cache: 'no-store' });
+  const indexCopy = indexRes.clone();
+  const html = await indexRes.text();
+  await cacheBuildBundle(cache, indexCopy, html);
+}
+
+async function syncNavigateBuild(res, htmlCopy) {
+  const cache = await caches.open(CACHE);
+  const html = await htmlCopy.text();
+  const cachedHtmlRes = new Response(html, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: res.headers,
+  });
+  await cacheBuildBundle(cache, cachedHtmlRes, html);
+  await deleteOldCaches().catch(() => {});
+}
+
+async function putInCache(key, resCopy) {
+  try {
+    const cache = await caches.open(CACHE);
+    await cache.put(key, resCopy);
+  } catch {
+    /* 저장 실패 시 네트워크 응답을 막지 않는다 */
+  }
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(precache().catch(() => {}).then(() => self.skipWaiting()));
+  // 새 저장본(precache)이 성공적으로 준비된 뒤에만 skipWaiting → activate에서 옛 저장본 정리
+  event.waitUntil(precache().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
-  );
+  event.waitUntil(deleteOldCaches().then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (event) => {
@@ -33,12 +141,15 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || url.pathname === '/sw.js') return;
 
-  // 화면 이동: 네트워크 먼저, 실패하면 저장해 둔 index.html
+  // 화면 이동: 네트워크 먼저 → 새 판 /index.html과 짝 /assets/ 함께 저장, 실패 시 저장본 반환
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) caches.open(CACHE).then((c) => c.put('/index.html', res.clone()));
+          if (res.ok) {
+            const htmlCopy = res.clone();
+            event.waitUntil(syncNavigateBuild(res, htmlCopy).catch(() => {}));
+          }
           return res;
         })
         .catch(() => caches.match('/index.html').then((r) => r || Response.error())),
@@ -49,21 +160,30 @@ self.addEventListener('fetch', (event) => {
   // 해시가 붙은 빌드 파일: 저장본 먼저 (내용이 바뀌면 이름이 바뀐다)
   if (url.pathname.startsWith('/assets/')) {
     event.respondWith(
-      caches.match(req).then((hit) =>
-        hit || fetch(req).then((res) => {
-          if (res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
-          return res;
-        }),
-      ),
+      caches.match(req).then((hit) => {
+        if (hit) return hit;
+        return fetch(req)
+          .then((res) => {
+            if (res.ok) {
+              const copy = res.clone();
+              event.waitUntil(putInCache(req, copy));
+            }
+            return res;
+          })
+          .catch(() => Response.error());
+      }),
     );
     return;
   }
 
-  // 아이콘·매니페스트 등: 네트워크 먼저, 실패하면 저장본
+  // 돌 그림·아이콘·매니페스트 등: 네트워크 먼저, 응답 돌려주기 전에 복사 후 실패 시 저장본
   event.respondWith(
     fetch(req)
       .then((res) => {
-        if (res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
+        if (res.ok) {
+          const copy = res.clone();
+          event.waitUntil(putInCache(req, copy));
+        }
         return res;
       })
       .catch(() => caches.match(req).then((r) => r || Response.error())),
