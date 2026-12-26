@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { useStore } from '../data/store';
 import { aminoDayTimeline } from '../domain/aminoPool';
 import { addDays } from '../domain/dates';
 import { useAminoClock, useAminoIntakes } from './AminoPool';
@@ -9,6 +11,7 @@ function duration(minutes: number) {
 }
 
 export function AminoDayBar({ date, className }: { date: string; className?: string }) {
+  const { base } = useStore();
   const now = useAminoClock();
   const intakes = useAminoIntakes();
   const start = Date.parse(`${date}T00:00:00`);
@@ -20,7 +23,10 @@ export function AminoDayBar({ date, className }: { date: string; className?: str
 
   return (
     <section className={`flat-panel amino-day${className ? ` ${className}` : ''}`} aria-label="하루 활성 시간">
-      <h2>하루 활성 시간</h2>
+      <div className="amino-head">
+        <h2>하루 활성 시간</h2>
+        <Link to={`${base}/amino-guide`} className="amino-guide-link" data-tactile="flat">계산 방법과 근거</Link>
+      </div>
       <div role="img" aria-label={`${date} 하루 활성 시간, ${mtor} · ${ampk}`}>
         <div className="amino-day-summary num" aria-hidden="true">
           <span className="seg-lbl"><i className="dot-sw mtor" />{mtor}</span>

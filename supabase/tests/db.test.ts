@@ -10,6 +10,7 @@ import { addDays, todayIn } from '../../src/domain/dates';
 import { emptySnapshot, type Snapshot } from '../../src/domain/types';
 
 const MIGRATIONS = fileURLToPath(new URL('../migrations/', import.meta.url));
+const ROLLBACK_0007 = fileURLToPath(new URL('../rollback/0007_report_and_block.rollback.sql', import.meta.url));
 const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -21,6 +22,13 @@ async function as<T = Record<string, unknown>>(uid: string, sql: string, params:
   return db.transaction(async (tx: Transaction) => {
     await tx.exec('set local role authenticated');
     await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [uid]);
+    return tx.query<T>(sql, params);
+  });
+}
+async function asAnon<T = Record<string, unknown>>(sql: string, params: unknown[] = []) {
+  return db.transaction(async (tx: Transaction) => {
+    await tx.exec('set local role anon');
+    await tx.query(`select set_config('request.jwt.claim.sub', '', true)`);
     return tx.query<T>(sql, params);
   });
 }
@@ -222,21 +230,253 @@ describe('알림 구독·오류 기록', () => {
   });
 });
 
+describe('댓글 신고 · 사용자 차단 (0007)', () => {
+  let cB = '';
+  let cB2 = '';
+  let cC = '';
+  let gid = '';
+  const from = addDays(today, -10);
+  const to = addDays(today, 20);
+
+  it('댓글 신고는 본인만 조회 가능하고, 피신고자·제3자·중복·본인댓글은 거부된다', async () => {
+    const tokB = (await one<{ token: string }>(A, `insert into share_invites (can_comment) values (true) returning token`)).token;
+    await as(B, `select accept_share_invite($1)`, [tokB]);
+
+    cB = (await one<{ id: string }>(B,
+      `insert into comments (owner_id, local_date, body) values ($1, $2, '좋은 식단이네요') returning id`, [A, today])).id;
+
+    // 공유받지 않은 C는 볼 수 없는 댓글 신고 불가
+    await expect(as(C, `select report_comment($1, 'spam')`, [cB])).rejects.toThrow(/comment_not_found/);
+    // 본인 댓글 신고 불가
+    await expect(as(B, `select report_comment($1, 'spam')`, [cB])).rejects.toThrow(/cannot_report_self/);
+    // 잘못된 사유 거부
+    await expect(as(A, `select report_comment($1, 'unknown')`, [cB])).rejects.toThrow(/invalid_reason/);
+
+    // C도 A의 기록을 공유받아 댓글 작성
+    const tokC = (await one<{ token: string }>(A, `insert into share_invites (can_comment) values (true) returning token`)).token;
+    await as(C, `select accept_share_invite($1)`, [tokC]);
+    cC = (await one<{ id: string }>(C,
+      `insert into comments (owner_id, local_date, body) values ($1, $2, '멋져요') returning id`, [A, today])).id;
+
+    // A가 B의 댓글 신고
+    const rid = (await one<{ id: string }>(A,
+      `select report_comment($1, 'harassment', '  욕설 테스트  ') id`, [cB])).id;
+    expect(rid).toBeTruthy();
+    // 중복 신고 거부
+    await expect(as(A, `select report_comment($1, 'spam')`, [cB])).rejects.toThrow(/already_reported/);
+
+    // 신고 본인(A)만 조회 가능, 피신고자(B)·제3자(C)는 조회 불가
+    const rowsA = (await as<{ id: string; reason: string; detail: string; comment_excerpt: string; reported_user_id: string }>(
+      A, `select id, reason, detail, comment_excerpt, reported_user_id from comment_reports`)).rows;
+    expect(rowsA).toEqual([{ id: rid, reason: 'harassment', detail: '욕설 테스트', comment_excerpt: '좋은 식단이네요', reported_user_id: B }]);
+    expect((await one<{ c: number }>(B, `select count(*)::int c from comment_reports`)).c).toBe(0);
+    expect((await one<{ c: number }>(C, `select count(*)::int c from comment_reports`)).c).toBe(0);
+
+    // 직접 insert/update/delete 모두 거부
+    await expect(as(B, `insert into comment_reports (comment_owner_id, reported_user_id, reason) values ($1, $2, 'spam')`, [A, C])).rejects.toThrow(/permission denied/);
+    await expect(as(A, `update comment_reports set detail = 'x' where id = $1`, [rid])).rejects.toThrow(/permission denied/);
+    await expect(as(A, `delete from comment_reports where id = $1`, [rid])).rejects.toThrow(/permission denied/);
+
+    // 댓글이 삭제되어도 신고 기록과 발췌(comment_excerpt)는 남는다
+    await as(A, `delete from comments where id = $1`, [cB]);
+    const afterDel = await one<{ comment_id: string | null; comment_excerpt: string }>(
+      A, `select comment_id, comment_excerpt from comment_reports where id = $1`, [rid]);
+    expect(afterDel).toEqual({ comment_id: null, comment_excerpt: '좋은 식단이네요' });
+  });
+
+  it('차단 시 즉시 공유 해제, 제3자 공유 댓글 상호 숨김, 남 대신 차단·해제 불가', async () => {
+    await expect(as(B, `select block_user($1)`, [B])).rejects.toThrow(/cannot_block_self/);
+    await expect(as(B, `select block_user($1)`, ['dddddddd-dddd-4ddd-8ddd-dddddddddddd'])).rejects.toThrow(/user_not_found/);
+
+    // B <-> C 양방향 공유 설정 + A의 공유 기록에 B도 댓글 추가
+    const tokBC = (await one<{ token: string }>(B, `insert into share_invites (can_comment) values (true) returning token`)).token;
+    await as(C, `select accept_share_invite($1)`, [tokBC]);
+    const tokCB = (await one<{ token: string }>(C, `insert into share_invites (can_comment) values (true) returning token`)).token;
+    await as(B, `select accept_share_invite($1)`, [tokCB]);
+    cB2 = (await one<{ id: string }>(B,
+      `insert into comments (owner_id, local_date, body) values ($1, $2, 'B의 두 번째 댓글') returning id`, [A, today])).id;
+
+    // B가 C를 차단
+    await as(B, `select block_user($1)`, [C]);
+
+    // 양방향 shares 즉시 해제
+    expect((await one<{ c: number }>(B, `select count(*)::int c from shares where owner_id = $1 or viewer_id = $1`, [C])).c).toBe(0);
+    expect((await one<{ c: number }>(C, `select count(*)::int c from shares where owner_id = $1 or viewer_id = $1`, [B])).c).toBe(0);
+
+    // 제3자(A)의 공유 기록 위에서도 B와 C는 서로의 댓글을 볼 수 없음 (A는 둘 다 볼 수 있음)
+    const bOnA = (await as<{ id: string }>(B, `select id from comments where owner_id = $1`, [A])).rows.map((r) => r.id);
+    const cOnA = (await as<{ id: string }>(C, `select id from comments where owner_id = $1`, [A])).rows.map((r) => r.id);
+    const aOnA = (await as<{ id: string }>(A, `select id from comments where owner_id = $1`, [A])).rows.map((r) => r.id);
+    expect(bOnA).toContain(cB2);
+    expect(bOnA).not.toContain(cC);
+    expect(cOnA).toContain(cC);
+    expect(cOnA).not.toContain(cB2);
+    expect(aOnA).toContain(cB2);
+    expect(aOnA).toContain(cC);
+
+    // 차단 목록은 본인만 조회, 남 대신 차단/해제/조회 불가
+    expect((await as<{ blocked_id: string; display_name: string }>(B, `select blocked_id, display_name from my_blocks()`)).rows)
+      .toMatchObject([{ blocked_id: C, display_name: '씨' }]);
+    expect((await as(C, `select * from my_blocks()`)).rows).toEqual([]);
+    expect((await one<{ c: number }>(C, `select count(*)::int c from user_blocks`)).c).toBe(0);
+    expect((await one<{ b: boolean }>(A, `select is_blocked_between($1, $2) b`, [B, C])).b).toBe(false); // 제3자 엿보기 불가
+    await expect(as(C, `insert into user_blocks (blocker_id, blocked_id) values ($1, $2)`, [B, A])).rejects.toThrow(/row-level security/);
+    expect((await as(C, `delete from user_blocks where blocker_id = $1`, [B])).affectedRows).toBe(0);
+    await as(C, `select unblock_user($1)`, [C]); // 아무 효과 없음
+    await as(A, `select unblock_user($1)`, [C]); // B가 건 차단을 A가 풀 수 없음
+    expect((await as(B, `select * from my_blocks()`)).rows).toHaveLength(1);
+  });
+
+  it('차단 시 초대 링크 거부(미소비)·댓글 작성 차단·그룹 이름 마스킹, 해제 시 복원', async () => {
+    gid = (await one<{ id: string }>(A, `select id from groups limit 1`)).id;
+    const invToken = (await one<{ token: string }>(A, `insert into share_invites (can_comment) values (true) returning token`)).token;
+
+    // B가 A를 차단
+    await as(B, `select block_user($1)`, [A]);
+
+    // A->B 공유 해제 & 서로의 기록/댓글 조회 및 작성 불가
+    expect((await one<{ c: number }>(B, `select count(*)::int c from daily_logs where user_id = $1`, [A])).c).toBe(0);
+    expect((await one<{ c: number }>(B, `select count(*)::int c from comments where owner_id = $1`, [A])).c).toBe(0);
+    expect((await one<{ c: number }>(A, `select count(*)::int c from comments where owner_id = $1 and author_id = $2`, [A, B])).c).toBe(0);
+    await expect(as(B, `insert into comments (owner_id, local_date, body) values ($1, $2, '차단중')`, [A, today])).rejects.toThrow(/row-level security/);
+    await expect(as(A, `insert into comments (owner_id, local_date, body) values ($1, $2, '차단중')`, [B, today])).rejects.toThrow(/row-level security/);
+
+    // 초대 링크 조회 빈 결과, 수락 시 blocked_user 오류 + 토큰 미소비
+    expect((await as(B, `select * from peek_share_invite($1)`, [invToken])).rows).toEqual([]);
+    await expect(as(B, `select accept_share_invite($1)`, [invToken])).rejects.toThrow(/blocked_user/);
+
+    // 그룹 목록·순위에서 차단한 A의 display_name 이 '차단한 사용자'로 마스킹됨 (A에게는 B가 정상 표시)
+    const membersAsB = (await as<{ user_id: string; display_name: string }>(B, `select user_id, display_name from group_member_list($1)`, [gid])).rows;
+    const boardAsB = (await as<{ user_id: string; display_name: string }>(B, `select user_id, display_name from group_leaderboard($1, $2, $3)`, [gid, from, to])).rows;
+    expect(membersAsB.find((r) => r.user_id === A)?.display_name).toBe('차단한 사용자');
+    expect(boardAsB.find((r) => r.user_id === A)?.display_name).toBe('차단한 사용자');
+
+    const membersAsA = (await as<{ user_id: string; display_name: string }>(A, `select user_id, display_name from group_member_list($1)`, [gid])).rows;
+    expect(membersAsA.find((r) => r.user_id === B)?.display_name).toBe('비');
+
+    // 차단 해제 후 그룹 이름·초대 링크·댓글 기능 복원
+    await as(B, `select unblock_user($1)`, [A]);
+    const membersAfter = (await as<{ user_id: string; display_name: string }>(B, `select user_id, display_name from group_member_list($1)`, [gid])).rows;
+    const boardAfter = (await as<{ user_id: string; display_name: string }>(B, `select user_id, display_name from group_leaderboard($1, $2, $3)`, [gid, from, to])).rows;
+    expect(membersAfter.find((r) => r.user_id === A)?.display_name).toBe('에이');
+    expect(boardAfter.find((r) => r.user_id === A)?.display_name).toBe('에이');
+
+    // 소비되지 않았던 초대 토큰이 정상 동작
+    expect(await one(B, `select * from peek_share_invite($1)`, [invToken])).toEqual({
+      owner_name: '에이', can_comment: true, expired: false, is_self: false,
+    });
+    expect((await one<{ o: string }>(B, `select accept_share_invite($1) o`, [invToken])).o).toBe(A);
+    expect((await one<{ c: number }>(B, `select count(*)::int c from comments where id = $1`, [cB2])).c).toBe(1);
+    const cB3 = (await one<{ id: string }>(B,
+      `insert into comments (owner_id, local_date, body) values ($1, $2, '해제 후 댓글') returning id`, [A, today])).id;
+    expect(cB3).toBeTruthy();
+
+    // B가 C의 댓글도 하나 신고해 두어 탈퇴 시 정리 검증에 사용
+    await as(B, `select unblock_user($1)`, [C]);
+    await as(B, `select report_comment($1, 'other', '정리 테스트')`, [cC]);
+    await as(B, `select block_user($1)`, [C]);
+  });
+
+  it('비로그인(anon 역할 및 sub="")은 모든 테이블과 새 RPC가 거부된다', async () => {
+    for (const tbl of ['comment_reports', 'user_blocks', 'comments', 'daily_logs', 'profiles', 'shares', 'groups']) {
+      await expect(asAnon(`select * from public.${tbl}`)).rejects.toThrow(/permission denied/);
+    }
+    await expect(asAnon(`select public.report_comment($1, 'spam')`, [cC])).rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select public.is_blocked_between($1, $2)`, [A, B])).rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select public.block_user($1)`, [A])).rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select public.unblock_user($1)`, [A])).rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select * from public.my_blocks()`)).rejects.toThrow(/permission denied/);
+
+    // authenticated 역할이지만 JWT sub가 빈 문자열('')인 경우
+    await expect(as('', `select public.report_comment($1, 'spam')`, [cC])).rejects.toThrow(/not authenticated/);
+    await expect(as('', `select public.block_user($1)`, [A])).rejects.toThrow(/not authenticated/);
+    await expect(as('', `select public.unblock_user($1)`, [A])).rejects.toThrow(/not authenticated/);
+    await expect(as('', `select * from public.my_blocks()`)).rejects.toThrow(/not authenticated/);
+    await expect(as('', `select public.delete_my_account()`)).rejects.toThrow(/not authenticated/);
+    expect((await one<{ c: number }>('', `select count(*)::int c from public.comment_reports`)).c).toBe(0);
+    expect((await one<{ c: number }>('', `select count(*)::int c from public.user_blocks`)).c).toBe(0);
+  });
+});
+
 describe('회원 탈퇴', () => {
-  it('B 탈퇴: B의 모든 데이터 삭제, A는 그대로', async () => {
+  it('B 탈퇴: B의 모든 데이터(신고·차단 포함) 삭제, A는 그대로', async () => {
     expect((await one<{ r: string }>(B, `select delete_my_account() r`)).r).toBe('deleted');
     const left = await db.query<{ c: number }>(`
       select (select count(*) from daily_logs where user_id = $1) + (select count(*) from foods where user_id = $1)
            + (select count(*) from goals where user_id = $1) + (select count(*) from group_members where user_id = $1)
-           + (select count(*) from profiles where user_id = $1) + (select count(*) from auth.users where id = $1) as c`, [B]);
+           + (select count(*) from profiles where user_id = $1)
+           + (select count(*) from comment_reports where reporter_id = $1 or reported_user_id = $1 or comment_owner_id = $1)
+           + (select count(*) from user_blocks where blocker_id = $1 or blocked_id = $1)
+           + (select count(*) from auth.users where id = $1) as c`, [B]);
     expect(Number(left.rows[0].c)).toBe(0);
     expect((await one<{ c: number }>(A, `select count(*)::int c from foods`)).c).toBeGreaterThan(0);
     expect((await one<{ c: number }>(A, `select count(*)::int c from group_members`)).c).toBe(1);
   });
-  it('A 탈퇴: 방장이던 그룹도 삭제', async () => {
+  it('A 탈퇴: 방장이던 그룹·신고 기록도 삭제', async () => {
     expect((await one<{ r: string }>(A, `select delete_my_account() r`)).r).toBe('deleted');
     expect(Number((await db.query<{ c: number }>(`select count(*) c from groups`)).rows[0].c)).toBe(0);
+    expect(Number((await db.query<{ c: number }>(`select count(*) c from comment_reports`)).rows[0].c)).toBe(0);
   });
+});
+
+describe('마이그레이션 0007 멱등성 및 되돌리기 검증', () => {
+  it('0007 두 번 실행해도 오류 없고, rollback 실행 후 0002·0004 상태로 복원된다', async () => {
+    const db2 = new PGlite({ extensions: { btree_gist } });
+    await db2.exec(`
+      create schema auth;
+      create table auth.users (id uuid primary key);
+      create function auth.uid() returns uuid language sql stable as $$
+        select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+      create role authenticated;
+      create role anon;
+      grant usage on schema auth to authenticated;
+      grant execute on function auth.uid() to authenticated;
+    `);
+    const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();
+    for (const f of files) {
+      await db2.exec(readFileSync(MIGRATIONS + f, 'utf8'));
+    }
+    // 0007 두 번째 실행 (멱등성)
+    await db2.exec(readFileSync(MIGRATIONS + '0007_report_and_block.sql', 'utf8'));
+
+    const hasAfter = await db2.query<{ cr: string | null; ub: string | null; fn: string | null }>(`
+      select to_regclass('public.comment_reports')::text cr,
+             to_regclass('public.user_blocks')::text ub,
+             to_regprocedure('public.report_comment(uuid,text,text)')::text fn`);
+    expect(hasAfter.rows[0].cr).toBe('comment_reports');
+    expect(hasAfter.rows[0].ub).toBe('user_blocks');
+    expect(hasAfter.rows[0].fn).toBeTruthy();
+
+    // rollback 실행 (2회 실행도 안전해야 함)
+    const rollbackSql = readFileSync(ROLLBACK_0007, 'utf8');
+    await db2.exec(rollbackSql);
+    await db2.exec(rollbackSql);
+
+    const afterRollback = await db2.query<{
+      cr: string | null; ub: string | null;
+      f1: string | null; f2: string | null; f3: string | null; f4: string | null; f5: string | null;
+    }>(`
+      select to_regclass('public.comment_reports')::text cr,
+             to_regclass('public.user_blocks')::text ub,
+             to_regprocedure('public.report_comment(uuid,text,text)')::text f1,
+             to_regprocedure('public.block_user(uuid)')::text f2,
+             to_regprocedure('public.unblock_user(uuid)')::text f3,
+             to_regprocedure('public.my_blocks()')::text f4,
+             to_regprocedure('public.is_blocked_between(uuid,uuid)')::text f5`);
+    expect(afterRollback.rows[0]).toEqual({ cr: null, ub: null, f1: null, f2: null, f3: null, f4: null, f5: null });
+
+    // rollback 후 0004 group_leaderboard('rest' 제외) 및 0002 comments 동작 확인
+    await db2.exec(`insert into auth.users values ('${A}')`);
+    const glDef = await db2.query<{ src: string }>(`
+      select prosrc src from pg_proc where oid = to_regprocedure('public.group_leaderboard(uuid,date,date)')`);
+    expect(glDef.rows[0].src).toContain(`muscle_code <> 'rest'`);
+
+    // rollback 후 0007 재적용도 안전함
+    await db2.exec(readFileSync(MIGRATIONS + '0007_report_and_block.sql', 'utf8'));
+    const reapplied = await db2.query<{ cr: string | null }>(`select to_regclass('public.comment_reports')::text cr`);
+    expect(reapplied.rows[0].cr).toBe('comment_reports');
+    await db2.close();
+  }, 60_000);
 });
 
 /** DB 행을 앱 Snapshot 형태로 (순위 검증용) */

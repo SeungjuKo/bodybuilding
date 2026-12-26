@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useStore } from '../data/store';
 import { AMINO_ALERT_G, AMINO_MAX, aminoPoolAt, foodIntakeAt } from '../domain/aminoPool';
 import type { AminoIntake, AminoState } from '../domain/aminoPool';
@@ -51,6 +52,7 @@ export function useAminoClock() {
 
 export function AminoPool({ className }: { className?: string }) {
   const clipId = useId();
+  const { base } = useStore();
   const now = useAminoClock();
   const intakes = useAminoIntakes().filter(({ at }) => {
     const time = Date.parse(at);
@@ -75,6 +77,7 @@ export function AminoPool({ className }: { className?: string }) {
           <b className="serif num">{grams}g</b><span>/ {AMINO_MAX}g</span>
         </div>
         <p className="amino-status">{statusText(state, now)}</p>
+        <Link to={`${base}/amino-guide`} className="amino-guide-link" data-tactile="flat">계산 방법과 근거</Link>
       </div>
       <svg className="amino-figure" viewBox="-1 -1 62 102" role="img" aria-label={`아미노풀 ${grams}g / ${AMINO_MAX}g`}>
         <defs><clipPath id={clipId}><path d={SILHOUETTE} /></clipPath></defs>

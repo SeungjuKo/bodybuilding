@@ -43,6 +43,14 @@ export function rpcErrorKo(e: unknown): string {
     not_group_owner: '그룹을 만든 사람만 할 수 있습니다.',
     not_a_member: '그룹 멤버만 볼 수 있습니다.',
     goal_overlap: '다른 목표와 기간이 겹칩니다.',
+    cannot_report_self: '내 댓글은 신고할 수 없습니다.',
+    comment_not_found: '댓글을 찾을 수 없습니다. 이미 삭제되었거나 볼 수 없는 댓글입니다.',
+    already_reported: '이미 신고한 댓글입니다.',
+    invalid_reason: '신고 까닭을 다시 선택해 주세요.',
+    detail_too_long: '상세 내용은 500자 이하로 입력해 주세요.',
+    cannot_block_self: '자기 자신은 차단할 수 없습니다.',
+    user_not_found: '사용자를 찾을 수 없습니다.',
+    blocked_user: '사용할 수 없는 초대 링크입니다.',
   };
   for (const [k, v] of Object.entries(map)) if (msg.includes(k)) return v;
   if (msg.includes('goals_no_overlap') || msg.includes('conflicting key value violates exclusion constraint')) return map.goal_overlap;

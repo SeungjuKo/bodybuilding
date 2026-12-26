@@ -20,6 +20,7 @@ import { WeightPage } from './pages/WeightPage';
 // 자주 쓰지 않는 화면은 필요할 때 불러온다 (첫 화면을 빠르게)
 const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
   lazy(() => load().then((m) => ({ default: m[name] })));
+const AminoGuide = named(() => import('./pages/AminoGuide'), 'AminoGuide');
 const GroupsList = named(() => import('./pages/Groups'), 'GroupsList');
 const GroupDetail = named(() => import('./pages/Groups'), 'GroupDetail');
 const JoinGroup = named(() => import('./pages/Groups'), 'JoinGroup');
@@ -74,6 +75,7 @@ function recordRoutes() {
       <Route path="weight" element={<WeightPage />} />
       <Route path="trend" element={<Trend />} />
       <Route path="more" element={<More />} />
+      <Route path="amino-guide" element={<AminoGuide />} />
     </>
   );
 }
