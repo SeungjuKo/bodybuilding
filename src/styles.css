@@ -26,19 +26,18 @@
   --bevel-lo: rgba(92, 74, 56, 0.26);
   --slab-edge: rgba(108, 88, 68, 0.36);
   --text: #241B14;
-  --muted: #43362B;
-  --draft-text: #43362B;
+  --muted: #3B2F24;
+  --draft-text: #3B2F24;
 
   /* 텍스트/선 강조색 (4.5:1 이상) & 채운 강조 버튼색 분리 */
-  --accent: #632810;
-  --accent-text: #632810;
-  --accent-weak: rgba(99, 40, 16, 0.12);
+  --accent: #58210A;
+  --accent-text: #58210A;
+  --accent-weak: rgba(88, 33, 10, 0.12);
   --on-accent: #FBF7F1;
   --clay: #B46F50;
   --clay-btn: #8E472A;
   --clay-btn-hi: #92492C;
   --clay-btn-lo: #78361B;
-  --clay-rim: #AD6545;
   --on-clay: #FFFFFF;
   --mustard: #C3924F;
   --arc-c1: #FFF4DC;
@@ -50,7 +49,7 @@
   --red-bar: #C22B22;
   --yellow: #533300;
   --yellow-bar: #9A6B00;
-  --green: #084228;
+  --green: #053820;
   --green-bar: #1F7A55;
   --gray: #5E4E40;
   --gray-bar: #857463;
@@ -66,8 +65,8 @@
   /* ── 높이 5단계 변수 (파임 / 바닥 / 카드 / 단추 3단계 / 떠 있는 시트) ── */
   --recessed-surface: #D8D0C3;
   --elev-recessed:
-    inset 2px 3px 5px rgba(54, 40, 26, 0.32),
-    inset -1.5px -1.5px 3px rgba(255, 253, 248, 0.78);
+    inset 2.5px 4px 6px rgba(48, 34, 20, 0.36),
+    inset -1px -1.5px 2px rgba(255, 253, 248, 0.48);
   --elev-base: none;
   --elev-card:
     1px 2px 3px rgba(52, 38, 24, 0.18),
@@ -84,82 +83,83 @@
     8px 16px 36px rgba(48, 34, 22, 0.30),
     inset 0 1.5px 0 var(--bevel-hi);
 
-  /* ── 돌에 파인 자리(well) + 솟은 곱게 간 대리석 캡 + 옆면 (라이트) ── */
-  --marble-cream-img: url('/textures/marble-cream-light.webp');
-  --marble-clay-img: url('/textures/marble-clay-light.webp');
-  --cap-marble-size: 144px 144px;
-  --sheet-marble-size: 320px 320px;
-  --well-bg: rgba(110, 92, 72, 0.17);
-  --well-border: rgba(68, 52, 36, 0.28);
+  /* ── 돌에 파인 자리(well) + 솟은 같은 트래버틴(곱게 간 밝은 돌 / 흙색 물들인 돌) 캡 + 옆면 (라이트) ── */
+  --stone-honed-img: url('/textures/stone-honed-light.webp');
+  --stone-clay-img: url('/textures/stone-clay-light.webp');
+  --stone-tile-size: 300px 300px;
+  --well-gap: 2.5px;
+  --well-bg: rgba(84, 68, 50, 0.17);
+  --well-border: rgba(68, 52, 36, 0.22);
+  --cap-chamfer: 4px;
   --cap-bg:
-    radial-gradient(120% 90% at 28% 12%, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.03) 54%, rgba(68, 52, 36, 0.07) 100%),
-    var(--marble-cream-img);
-  --cap-side: #C6BCAB;
+    linear-gradient(150deg, rgba(255, 254, 250, 0.14) 0%, rgba(255, 252, 246, 0.03) 44%, rgba(62, 46, 30, 0.08) 100%),
+    var(--stone-honed-img);
+  --cap-side: #C4B9A7;
   --cap-side-bg:
-    linear-gradient(180deg, rgba(52, 38, 24, 0.22) 0%, rgba(36, 24, 14, 0.36) 100%),
-    var(--marble-cream-img);
-  --cap-border: rgba(88, 72, 54, 0.34);
-  --cap-top-hi: rgba(255, 254, 250, 0.94);
-  --cap-side-hi: rgba(255, 253, 248, 0.62);
-  --cap-bottom-lo: rgba(108, 90, 70, 0.24);
-  --cap-ambient: 2px 5px 10px rgba(56, 40, 26, 0.26);
-  --cap-press-overlay: rgba(0, 0, 0, 0.08);
+    linear-gradient(180deg, rgba(62, 46, 30, 0.14) 0%, rgba(46, 32, 20, 0.28) 65%, rgba(28, 18, 10, 0.44) 100%),
+    var(--stone-honed-img);
+  --cap-side-shadow:
+    inset 1.5px 0 3px rgba(255, 253, 248, 0.30),
+    inset -1.5px 0 3px rgba(38, 26, 14, 0.26),
+    inset 0 -1.5px 2px rgba(24, 16, 8, 0.34),
+    0 1px 2px rgba(36, 24, 12, 0.34);
+  --cap-border: rgba(88, 72, 54, 0.36);
+  --cap-top-hi: rgba(255, 254, 250, 0.88);
+  --cap-bottom-lo: rgba(74, 56, 38, 0.34);
+  --cap-rim-soft: rgba(74, 56, 38, 0.18);
+  --cap-ambient:
+    2px 5px 10px rgba(48, 34, 20, 0.28),
+    1px 2px 3px rgba(36, 24, 12, 0.20);
+  --cap-press-overlay: rgba(42, 28, 14, 0.09);
+  --disabled-text: #3B2F24;
+  --disabled-bg-veil: rgba(84, 68, 50, 0.09);
 
   --cap-primary-bg:
-    radial-gradient(115% 88% at 20% 10%, rgba(255, 232, 214, 0.12) 0%, rgba(255, 232, 214, 0.02) 48%, rgba(32, 8, 2, 0.14) 100%),
-    var(--marble-clay-img);
-  --cap-primary-side: #6A2C14;
+    linear-gradient(155deg, transparent 0%, rgba(28, 6, 0, 0.05) 48%, rgba(20, 4, 0, 0.18) 100%),
+    var(--stone-clay-img);
+  --cap-primary-side: #5E250F;
   --cap-primary-side-bg:
-    linear-gradient(180deg, rgba(28, 8, 2, 0.14) 0%, rgba(18, 4, 0, 0.28) 100%),
-    var(--marble-clay-img);
-  --clay-rim-side-bg:
-    linear-gradient(180deg, rgba(196, 120, 86, 0.50) 0%, rgba(164, 92, 60, 0.56) 100%),
-    var(--marble-clay-img);
-  --cap-primary-border: #632810;
-  --cap-primary-hi: rgba(255, 234, 216, 0.28);
+    linear-gradient(180deg, rgba(24, 6, 2, 0.22) 0%, rgba(16, 4, 0, 0.38) 68%, rgba(8, 2, 0, 0.56) 100%),
+    var(--stone-clay-img);
+  --cap-primary-hi: rgba(255, 234, 216, 0.32);
+  --cap-primary-lo: rgba(16, 4, 0, 0.48);
+  --cap-primary-rim-soft: rgba(20, 6, 0, 0.32);
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5' fill='none' stroke='%2343362B' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
-  --cap-danger-bg:
-    radial-gradient(120% 90% at 28% 12%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.02) 55%, rgba(68, 52, 36, 0.07) 100%),
-    var(--marble-cream-img);
-  --cap-danger-side: #C99A93;
-  --cap-danger-side-bg:
-    linear-gradient(180deg, rgba(132, 28, 22, 0.24) 0%, rgba(100, 18, 12, 0.36) 100%),
-    var(--marble-cream-img);
-  --cap-danger-border: rgba(155, 32, 24, 0.45);
-
-  --cap-kakao-bg: linear-gradient(180deg, #FEE938 0%, #FEE500 100%);
-  --cap-kakao-side: #CCB400;
-  --cap-kakao-border: #B39E00;
-  --cap-kakao-hi: rgba(255, 255, 230, 0.65);
+  --cap-kakao-bg: linear-gradient(155deg, #FFF052 0%, #FEE500 55%, #ECCE00 100%);
+  --cap-kakao-side: #C4AC00;
+  --cap-kakao-side-bg: linear-gradient(180deg, #D5BC00 0%, #B89F00 70%, #9E8700 100%);
+  --cap-kakao-hi: rgba(255, 255, 235, 0.72);
+  --cap-kakao-lo: rgba(130, 108, 0, 0.42);
+  --cap-kakao-rim-soft: rgba(130, 108, 0, 0.28);
 
   --switch-on-bg:
     linear-gradient(180deg, rgba(0, 0, 0, 0.16) 0%, rgba(255, 228, 206, 0.06) 100%),
-    var(--marble-clay-img);
+    var(--stone-clay-img);
   --switch-knob-bg:
-    radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.40), rgba(255, 255, 255, 0.04) 54%, rgba(56, 40, 24, 0.16) 100%),
-    var(--marble-cream-img);
+    radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.04) 54%, rgba(56, 40, 24, 0.16) 100%),
+    var(--stone-honed-img);
   --switch-knob-on-bg: var(--switch-knob-bg);
-  --switch-knob-on-border: var(--cap-border);
   --latched-inset-shadow:
-    inset 0 2.5px 5px rgba(54, 40, 26, 0.34),
-    inset 0 -1px 0 rgba(255, 253, 248, 0.78);
+    inset 1.5px 4px 7px rgba(48, 34, 20, 0.44),
+    inset 3px 3px 6px rgba(48, 34, 20, 0.24),
+    inset -1px -1.5px 2px rgba(255, 253, 248, 0.46);
   --latched-clay-inset:
-    inset 0 2.5px 5px rgba(0, 0, 0, 0.38),
-    inset 0 -1px 0 rgba(255, 228, 206, 0.16);
+    inset 0 3px 6px rgba(16, 4, 0, 0.50),
+    inset 2px 2px 4px rgba(16, 4, 0, 0.28),
+    inset -1px -1.5px 1.5px rgba(255, 228, 206, 0.24);
   --latched-bg:
-    linear-gradient(180deg, rgba(54, 40, 26, 0.11) 0%, rgba(255, 252, 246, 0.02) 100%),
-    var(--marble-cream-img);
-  --surface-marble-sheen: linear-gradient(180deg, rgba(255, 253, 248, 0.22) 0%, rgba(226, 218, 205, 0.06) 100%);
-  --sheet-surface-color: #E7E0D3;
-  --sheet-veil: linear-gradient(180deg, rgba(235, 228, 216, 0.56) 0%, rgba(225, 218, 205, 0.62) 100%);
+    linear-gradient(180deg, rgba(54, 40, 26, 0.16) 0%, rgba(54, 40, 26, 0.10) 100%),
+    var(--stone-honed-img);
+  --latched-tint-veil: linear-gradient(180deg, rgba(54, 40, 26, 0.14) 0%, rgba(54, 40, 26, 0.08) 100%);
+  --sheet-surface-color: #EAE4D8;
+  --sheet-veil: linear-gradient(180deg, rgba(164, 152, 136, 0.07) 0%, rgba(152, 140, 124, 0.11) 100%);
   --sheet-surface-bg:
     var(--sheet-veil),
-    var(--marble-cream-img);
-  --quiet-marble-bg:
-    linear-gradient(180deg, rgba(244, 239, 230, 0.72) 0%, rgba(238, 232, 222, 0.76) 100%),
-    var(--marble-cream-img);
-  --card-marble-sheen: linear-gradient(160deg, rgba(255, 252, 246, 0.24), rgba(226, 218, 205, 0.10));
+    var(--stone-honed-img);
+  --quiet-stone-bg:
+    linear-gradient(180deg, rgba(244, 239, 230, 0.12) 0%, rgba(238, 232, 222, 0.15) 100%),
+    var(--stone-honed-img);
   --stone-bezel-shadow:
     1px 2px 4px rgba(48, 34, 20, 0.28),
     6px 10px 18px rgba(52, 38, 24, 0.26),
@@ -171,7 +171,7 @@
   --stone-bg-img: url('/textures/stone-bg-light.webp');
   --dial-plate-img: url('/textures/dial-plate-light.webp');
   --dial-dish-img: url('/textures/dial-dish-light.webp');
-  --card-sheen: linear-gradient(160deg, rgba(255, 252, 246, 0.34), rgba(226, 218, 205, 0.14));
+  --card-sheen: linear-gradient(160deg, rgba(255, 252, 246, 0.08), transparent 55%, rgba(68, 52, 36, 0.04));
 
   --nav: #F4EFE6;
   --shadow: 0 8px 24px rgba(68, 52, 36, 0.22);
@@ -224,7 +224,6 @@
     --clay-btn: #9A4F30;
     --clay-btn-hi: #9F5232;
     --clay-btn-lo: #803D21;
-    --clay-rim: #9C5A3D;
     --on-clay: #FFFFFF;
     --mustard: #D5A35A;
     --arc-c1: #F2DEC0;
@@ -250,8 +249,8 @@
     /* 높이 5단계 (다크) */
     --recessed-surface: #1A140F;
     --elev-recessed:
-      inset 2px 3px 6px rgba(0, 0, 0, 0.82),
-      inset -1px -1px 3px rgba(255, 224, 192, 0.12);
+      inset 2.5px 4px 7px rgba(0, 0, 0, 0.90),
+      inset -1px -1.5px 2px rgba(255, 224, 192, 0.06);
     --elev-card:
       1px 2px 3px rgba(0, 0, 0, 0.66),
       0 3px 0 0 var(--slab-edge),
@@ -264,77 +263,75 @@
       8px 18px 38px rgba(0, 0, 0, 0.78),
       inset 0 1.5px 0 var(--bevel-hi);
 
-    /* 돌에 파인 자리 + 솟은 곱게 간 갈색·흙색 대리석 캡 + 옆면 (다크) */
-    --marble-cream-img: url('/textures/marble-cream-dark.webp');
-    --marble-clay-img: url('/textures/marble-clay-dark.webp');
-    --well-bg: rgba(0, 0, 0, 0.38);
-    --well-border: rgba(255, 228, 200, 0.14);
+    /* 돌에 파인 자리 + 솟은 같은 트래버틴(곱게 간 갈색 돌 / 흙색 물들인 돌) 캡 + 옆면 (다크) */
+    --stone-honed-img: url('/textures/stone-honed-dark.webp');
+    --stone-clay-img: url('/textures/stone-clay-dark.webp');
+    --well-bg: rgba(0, 0, 0, 0.44);
+    --well-border: rgba(255, 228, 200, 0.12);
     --cap-bg:
-      radial-gradient(120% 90% at 28% 12%, rgba(255, 232, 206, 0.06), transparent 58%, rgba(0, 0, 0, 0.22) 100%),
-      var(--marble-cream-img);
+      linear-gradient(150deg, rgba(255, 236, 214, 0.08) 0%, rgba(255, 236, 214, 0.02) 48%, rgba(0, 0, 0, 0.14) 100%),
+      var(--stone-honed-img);
     --cap-side: #18130F;
     --cap-side-bg:
-      linear-gradient(180deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.62) 100%),
-      var(--marble-cream-img);
+      linear-gradient(180deg, rgba(0, 0, 0, 0.36) 0%, rgba(0, 0, 0, 0.60) 65%, rgba(0, 0, 0, 0.86) 100%),
+      var(--stone-honed-img);
+    --cap-side-shadow:
+      inset 1.5px 0 3px rgba(255, 232, 206, 0.12),
+      inset -1.5px 0 3px rgba(0, 0, 0, 0.60),
+      inset 0 -1.5px 2px rgba(0, 0, 0, 0.80),
+      0 1px 2.5px rgba(0, 0, 0, 0.84);
     --cap-border: rgba(255, 228, 200, 0.22);
-    --cap-top-hi: rgba(255, 232, 206, 0.24);
-    --cap-side-hi: rgba(255, 232, 206, 0.12);
-    --cap-bottom-lo: rgba(0, 0, 0, 0.54);
-    --cap-ambient: 2px 6px 12px rgba(0, 0, 0, 0.68);
-    --cap-press-overlay: rgba(0, 0, 0, 0.16);
+    --cap-top-hi: rgba(255, 234, 212, 0.16);
+    --cap-bottom-lo: rgba(0, 0, 0, 0.72);
+    --cap-rim-soft: rgba(0, 0, 0, 0.45);
+    --cap-ambient:
+      3px 7px 14px rgba(0, 0, 0, 0.88),
+      1px 3px 5px rgba(0, 0, 0, 0.72);
+    --cap-press-overlay: rgba(0, 0, 0, 0.20);
+    --disabled-text: #B8AA9A;
+    --disabled-bg-veil: rgba(0, 0, 0, 0.28);
 
     --cap-primary-bg:
-      radial-gradient(115% 88% at 20% 10%, rgba(255, 232, 214, 0.12) 0%, rgba(255, 232, 214, 0.02) 48%, rgba(16, 4, 0, 0.16) 100%),
-      var(--marble-clay-img);
+      linear-gradient(155deg, transparent 0%, rgba(16, 4, 0, 0.06) 48%, rgba(10, 2, 0, 0.24) 100%),
+      var(--stone-clay-img);
     --cap-primary-side: #5C250F;
     --cap-primary-side-bg:
-      linear-gradient(180deg, rgba(22, 6, 2, 0.22) 0%, rgba(10, 2, 0, 0.38) 100%),
-      var(--marble-clay-img);
-    --clay-rim-side-bg:
-      linear-gradient(180deg, rgba(176, 102, 70, 0.42) 0%, rgba(142, 76, 48, 0.48) 100%),
-      var(--marble-clay-img);
-    --cap-primary-border: #6E2F15;
-    --cap-primary-hi: rgba(255, 234, 216, 0.24);
+      linear-gradient(180deg, rgba(22, 6, 2, 0.26) 0%, rgba(12, 3, 0, 0.44) 68%, rgba(6, 1, 0, 0.62) 100%),
+      var(--stone-clay-img);
+    --cap-primary-hi: rgba(255, 234, 216, 0.16);
+    --cap-primary-lo: rgba(10, 2, 0, 0.58);
+    --cap-primary-rim-soft: rgba(10, 2, 0, 0.42);
     --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5' fill='none' stroke='%23C6B9A9' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
-    --cap-danger-bg:
-      linear-gradient(180deg, rgba(16, 10, 6, 0.14) 0%, rgba(10, 6, 4, 0.22) 100%),
-      var(--marble-cream-img);
-    --cap-danger-side: #592522;
-    --cap-danger-side-bg:
-      linear-gradient(180deg, rgba(96, 20, 16, 0.42) 0%, rgba(60, 10, 8, 0.58) 100%),
-      var(--marble-cream-img);
-    --cap-danger-border: rgba(255, 138, 128, 0.45);
-
     --switch-on-bg:
-      linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0%, rgba(255, 228, 206, 0.06) 100%),
-      var(--marble-clay-img);
+      linear-gradient(180deg, rgba(0, 0, 0, 0.20) 0%, rgba(255, 228, 206, 0.05) 100%),
+      var(--stone-clay-img);
     --switch-knob-bg:
-      radial-gradient(circle at 34% 30%, rgba(255, 232, 206, 0.18), transparent 56%, rgba(0, 0, 0, 0.45) 100%),
-      var(--marble-cream-img);
+      radial-gradient(circle at 34% 30%, rgba(255, 232, 206, 0.16), transparent 56%, rgba(0, 0, 0, 0.42) 100%),
+      var(--stone-honed-img);
     --switch-knob-on-bg:
-      radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.04) 56%, rgba(56, 40, 24, 0.18) 100%),
-      url('/textures/marble-cream-light.webp');
-    --switch-knob-on-border: rgba(255, 246, 232, 0.78);
+      radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.04) 56%, rgba(56, 40, 24, 0.18) 100%),
+      url('/textures/stone-honed-light.webp');
     --latched-inset-shadow:
-      inset 0 2.5px 5px rgba(0, 0, 0, 0.74),
-      inset 0 -1px 0 rgba(255, 228, 200, 0.14);
+      inset 2px 6px 10px rgba(0, 0, 0, 0.96),
+      inset 3px 4px 7px rgba(0, 0, 0, 0.82),
+      inset -1.5px -2px 2.5px rgba(255, 228, 200, 0.13);
     --latched-clay-inset:
-      inset 0 2.5px 5px rgba(0, 0, 0, 0.45),
-      inset 0 -1px 0 rgba(255, 228, 206, 0.16);
+      inset 0 3px 6px rgba(0, 0, 0, 0.62),
+      inset 2px 2px 4px rgba(0, 0, 0, 0.36),
+      inset -1px -1.5px 1.5px rgba(255, 228, 206, 0.22);
     --latched-bg:
-      linear-gradient(180deg, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0.22) 100%),
-      var(--marble-cream-img);
-    --surface-marble-sheen: linear-gradient(180deg, rgba(255, 232, 206, 0.06) 0%, rgba(0, 0, 0, 0.18) 100%);
-    --sheet-surface-color: #201A14;
-    --sheet-veil: linear-gradient(180deg, rgba(33, 27, 21, 0.56) 0%, rgba(25, 20, 16, 0.64) 100%);
+      linear-gradient(180deg, rgba(0, 0, 0, 0.50) 0%, rgba(0, 0, 0, 0.26) 100%),
+      var(--stone-honed-img);
+    --latched-tint-veil: linear-gradient(180deg, rgba(0, 0, 0, 0.52) 0%, rgba(0, 0, 0, 0.34) 100%);
+    --sheet-surface-color: #241D17;
+    --sheet-veil: linear-gradient(180deg, rgba(16, 12, 9, 0.14) 0%, rgba(12, 9, 6, 0.18) 100%);
     --sheet-surface-bg:
       var(--sheet-veil),
-      var(--marble-cream-img);
-    --quiet-marble-bg:
-      linear-gradient(180deg, rgba(39, 32, 26, 0.70) 0%, rgba(33, 27, 21, 0.76) 100%),
-      var(--marble-cream-img);
-    --card-marble-sheen: linear-gradient(160deg, rgba(255, 232, 206, 0.06), rgba(0, 0, 0, 0.20));
+      var(--stone-honed-img);
+    --quiet-stone-bg:
+      linear-gradient(180deg, rgba(36, 29, 23, 0.14) 0%, rgba(30, 24, 19, 0.18) 100%),
+      var(--stone-honed-img);
     --stone-bezel-shadow:
       1px 2px 4px rgba(0, 0, 0, 0.72),
       6px 10px 18px rgba(0, 0, 0, 0.68),
@@ -345,7 +342,7 @@
     --stone-bg-img: url('/textures/stone-bg-dark.webp');
     --dial-plate-img: url('/textures/dial-plate-dark.webp');
     --dial-dish-img: url('/textures/dial-dish-dark.webp');
-    --card-sheen: linear-gradient(160deg, rgba(48, 38, 30, 0.42), rgba(22, 17, 13, 0.22));
+    --card-sheen: linear-gradient(160deg, rgba(255, 232, 206, 0.03), transparent 55%, rgba(0, 0, 0, 0.10));
 
     --nav: #28211B;
     --shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
@@ -415,10 +412,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   --lift: var(--elev-btn-mid);
   --t-radius: 12px;
   position: relative;
-  padding: 2px;
+  padding: var(--well-gap);
   background: var(--well-bg);
   box-shadow: var(--elev-recessed);
-  border: 1px solid var(--well-border);
+  border: 0;
   border-radius: var(--t-radius);
   display: inline-flex;
   align-items: stretch;
@@ -448,26 +445,29 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .star-btn::before {
   content: '';
   position: absolute;
-  inset: 2px;
-  border-radius: calc(var(--t-radius) - 2px);
+  inset: var(--well-gap);
+  border-radius: calc(var(--t-radius) - var(--well-gap));
   background-color: var(--cap-side);
   background-image: var(--cap-side-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+  box-shadow: var(--cap-side-shadow);
   z-index: 1;
   pointer-events: none;
 }
 
-/* 나란한 단추가 똑같은 대리석 무늬로 보이지 않게 결 위치 분산 */
+/* 나란한 단추가 똑같은 돌 무늬로 보이지 않게 가로결이 선명한 구간으로 시작 위치 분산 */
+:is(.btn, .raised-btn, .pill-btn, .tab, .chip-btn, .sp-chip, .pad-key, .cond-btn, .brand-btn, .machine-card, .cal-day, .seg button, .bottom-nav a):nth-child(5n+1),
+.pad-cell:nth-child(5n+1) .pad-key { --stone-pos: 17px 150px; }
 :is(.btn, .raised-btn, .pill-btn, .tab, .chip-btn, .sp-chip, .pad-key, .cond-btn, .brand-btn, .machine-card, .cal-day, .seg button, .bottom-nav a):nth-child(5n+2),
-.pad-cell:nth-child(5n+2) .pad-key { --marble-pos: 41px 23px; }
+.pad-cell:nth-child(5n+2) .pad-key { --stone-pos: 41px 168px; }
 :is(.btn, .raised-btn, .pill-btn, .tab, .chip-btn, .sp-chip, .pad-key, .cond-btn, .brand-btn, .machine-card, .cal-day, .seg button, .bottom-nav a):nth-child(5n+3),
-.pad-cell:nth-child(5n+3) .pad-key { --marble-pos: 89px 47px; }
+.pad-cell:nth-child(5n+3) .pad-key { --stone-pos: 89px 186px; }
 :is(.btn, .raised-btn, .pill-btn, .tab, .chip-btn, .sp-chip, .pad-key, .cond-btn, .brand-btn, .machine-card, .cal-day, .seg button, .bottom-nav a):nth-child(5n+4),
-.pad-cell:nth-child(5n+4) .pad-key { --marble-pos: 19px 79px; }
+.pad-cell:nth-child(5n+4) .pad-key { --stone-pos: 19px 204px; }
 :is(.btn, .raised-btn, .pill-btn, .tab, .chip-btn, .sp-chip, .pad-key, .cond-btn, .brand-btn, .machine-card, .cal-day, .seg button, .bottom-nav a):nth-child(5n+5),
-.pad-cell:nth-child(5n+5) .pad-key { --marble-pos: 67px 97px; }
+.pad-cell:nth-child(5n+5) .pad-key { --stone-pos: 67px 132px; }
 
 .btn:not(input):not(select)::after,
 .raised-btn::after,
@@ -488,13 +488,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .star-btn::after {
   content: '';
   position: absolute;
-  inset: 2px;
-  border-radius: calc(var(--t-radius) - 2px);
+  inset: var(--well-gap);
+  border-radius: calc(var(--t-radius) - var(--well-gap));
   box-shadow: var(--cap-ambient);
   z-index: 0;
   pointer-events: none;
   opacity: 1;
-  transition: opacity 65ms ease;
+  transition: opacity 60ms ease, transform 60ms ease;
 }
 
 .t-cap {
@@ -502,17 +502,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   z-index: 2;
   flex: 1;
   min-width: 0;
-  border-radius: calc(var(--t-radius) - 2px);
+  border-radius: calc(var(--t-radius) - var(--well-gap));
   background-color: var(--surface-flat);
   background-image: var(--cap-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
-  border: 1px solid var(--cap-border);
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+  border: 0;
   box-shadow:
-    inset 0 1.5px 0 var(--cap-top-hi),
-    inset 1px 0 0 var(--cap-side-hi),
-    inset 0 -1px 0 var(--cap-bottom-lo);
+    inset var(--cap-chamfer) var(--cap-chamfer) calc(var(--cap-chamfer) * 1.8) var(--cap-top-hi),
+    inset calc(var(--cap-chamfer) * -0.85) calc(var(--cap-chamfer) * -1.05) calc(var(--cap-chamfer) * 1.65) var(--cap-bottom-lo),
+    0 1px 1.5px var(--cap-rim-soft);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -540,7 +540,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   transition: transform 60ms cubic-bezier(0.2, 0.8, 0.4, 1);
 }
 [data-press='down'] .t-cap::after { opacity: 1; }
-[data-press='down']::after { opacity: 0; }
+[data-press='down']::after {
+  opacity: 0.34;
+  transform: translate(-1px, -2.5px) scale(0.985);
+}
 
 [data-press='spring'] .t-cap {
   animation: tactile-spring 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
@@ -572,9 +575,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* ── 높이 위계별 & 재질별 단추 정의 ── */
 
-/* 뒤로가기 & 아이콘 버튼 (낮음 2px) */
+/* 뒤로가기 & 아이콘 버튼 (낮음 2px · 작은 모서리 비례 축소) */
 .back {
   --lift: var(--elev-btn-low);
+  --cap-chamfer: 2.5px;
   --t-radius: 11px;
   min-width: 44px;
   min-height: 44px;
@@ -584,6 +588,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .icon-btn {
   --lift: var(--elev-btn-low);
+  --cap-chamfer: 2.5px;
   --t-radius: 11px;
   min-width: 44px;
   min-height: 44px;
@@ -644,21 +649,21 @@ select.btn,
   background-color: var(--cap-primary-side);
   background-image: var(--cap-primary-side-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
 }
 .btn.primary .t-cap {
   background-color: var(--clay-btn);
   background-image: var(--cap-primary-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
-  border-color: var(--cap-primary-border);
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
   color: var(--on-clay);
   font-weight: 700;
   box-shadow:
-    inset 0 1.5px 0 var(--cap-primary-hi),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.24);
+    inset var(--cap-chamfer) var(--cap-chamfer) calc(var(--cap-chamfer) * 1.15) var(--cap-primary-hi),
+    inset calc(var(--cap-chamfer) * -0.75) calc(var(--cap-chamfer) * -0.95) calc(var(--cap-chamfer) * 1.1) var(--cap-primary-lo),
+    0 1px 1.5px var(--cap-primary-rim-soft);
 }
 
 /* 보조(ghost) — 부드러운 대리석 캡으로 4px 위계 유지 */
@@ -666,48 +671,38 @@ select.btn,
   background-color: var(--cap-side);
   background-image: var(--cap-side-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
 }
 .btn.ghost:not(.danger) .t-cap { font-weight: 600; color: var(--muted); }
 
-/* 위험 재질 (.danger): 밝은/다크 대리석 캡 + 붉은 글자 + 붉은 그늘 옆면 */
-.btn.danger::before {
-  background-color: var(--cap-danger-side);
-  background-image: var(--cap-danger-side-bg);
-  background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
-}
+/* 위험 재질 (.danger): 같은 돌 캡·같은 돌 그늘 옆면 + 붉은 글자만 유지 */
 .btn.danger .t-cap {
-  background-image: var(--cap-danger-bg);
-  background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
   color: var(--red);
-  border-color: var(--cap-danger-border);
   font-weight: 700;
 }
 
-/* 카카오 재질 (.kakao): 상표 색 보호 — 노란 단색 유지 */
+/* 카카오 재질 (.kakao): 상표 색 보호 — 노란 단색 유지, 옆면은 짙은 노랑 */
 .btn.kakao::before {
   background-color: var(--cap-kakao-side);
-  background-image: none;
+  background-image: var(--cap-kakao-side-bg);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
 }
 .btn.kakao .t-cap {
   background-color: #FEE500;
   background-image: var(--cap-kakao-bg);
   background-repeat: no-repeat;
   background-size: 100% 100%;
-  border-color: var(--cap-kakao-border);
   color: #191919;
   font-weight: 700;
   box-shadow:
-    inset 0 1.5px 0 var(--cap-kakao-hi),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+    inset var(--cap-chamfer) var(--cap-chamfer) calc(var(--cap-chamfer) * 1.15) var(--cap-kakao-hi),
+    inset calc(var(--cap-chamfer) * -0.75) calc(var(--cap-chamfer) * -0.95) calc(var(--cap-chamfer) * 1.1) var(--cap-kakao-lo),
+    0 1px 1.5px var(--cap-kakao-rim-soft);
 }
 
-/* 홈 입체 단추 (.raised-btn: 높음 5px) & 알약 단추 (.pill-btn: 중간 4px) — 흙색 테두리 옆면은 붉은 대리석 */
+/* 홈 입체 단추 (.raised-btn: 높음 5px) & 알약 단추 (.pill-btn: 중간 4px) — 윗면과 같은 돌·같은 색 그늘 옆면 */
 .raised-btn {
   --lift: var(--elev-btn-high);
   --t-radius: var(--radius-btn);
@@ -718,42 +713,34 @@ select.btn,
 .raised-btn .t-cap {
   padding: 0 13px;
   font-weight: 700;
-  border-color: var(--clay-rim);
-}
-.raised-btn::before {
-  background-color: var(--clay-rim);
-  background-image: var(--clay-rim-side-bg);
-  background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
 }
 .raised-btn.primary::before {
   background-color: var(--cap-primary-side);
   background-image: var(--cap-primary-side-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
 }
 .raised-btn.primary .t-cap {
   background-color: var(--clay-btn);
   background-image: var(--cap-primary-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
-  border-color: var(--cap-primary-border);
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
   color: var(--on-clay);
   box-shadow:
-    inset 0 1.5px 0 var(--cap-primary-hi),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.24);
+    inset var(--cap-chamfer) var(--cap-chamfer) calc(var(--cap-chamfer) * 1.15) var(--cap-primary-hi),
+    inset calc(var(--cap-chamfer) * -0.75) calc(var(--cap-chamfer) * -0.95) calc(var(--cap-chamfer) * 1.1) var(--cap-primary-lo),
+    0 1px 1.5px var(--cap-primary-rim-soft);
 }
 .raised-btn.done .t-cap {
   background-color: var(--recessed-surface);
   background-image: var(--latched-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
   color: var(--green);
-  border-color: var(--line-strong);
+  font-weight: 800;
   box-shadow: var(--latched-inset-shadow);
 }
 
@@ -763,18 +750,10 @@ select.btn,
   min-height: 44px;
   min-width: 44px;
 }
-.pill-btn::before {
-  background-color: var(--clay-rim);
-  background-image: var(--clay-rim-side-bg);
-  background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
-}
 .pill-btn .t-cap {
   padding: 7px 14px;
   font-size: 14px;
   font-weight: 700;
-  border-color: var(--clay-rim);
 }
 
 /* 카드 (트래버틴 돌판 + 3겹 그림자 + 좌상단 빛) */
@@ -794,7 +773,7 @@ a.card {
   background-color: var(--sheet-surface-color);
   background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--sheet-marble-size);
+  background-size: 100% 100%, var(--stone-tile-size);
 }
 a.card:active { background-color: var(--surface-2); transform: translateY(1.5px); }
 .card-title { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 17px; margin-bottom: 10px; gap: 8px; }
@@ -874,9 +853,9 @@ a.card:active { background-color: var(--surface-2); transform: translateY(1.5px)
   background-color: var(--recessed-surface);
   background-image: var(--latched-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
-  border: 1.5px solid var(--clay-btn);
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+  border: 0;
   box-shadow: var(--latched-inset-shadow);
   color: var(--accent-text);
   font-weight: 800;
@@ -889,9 +868,9 @@ a.card:active { background-color: var(--surface-2); transform: translateY(1.5px)
   border: 1px solid var(--bevel-border);
   border-radius: var(--radius);
   background-color: var(--surface-flat);
-  background-image: var(--quiet-marble-bg);
+  background-image: var(--quiet-stone-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, 340px 340px;
+  background-size: 100% 100%, var(--stone-tile-size);
   margin-bottom: 12px;
 }
 table { border-collapse: collapse; width: 100%; min-width: 480px; font-size: 14px; }
@@ -901,9 +880,9 @@ th:first-child, td:first-child {
   position: sticky;
   left: 0;
   background-color: var(--surface-flat);
-  background-image: var(--quiet-marble-bg);
+  background-image: var(--quiet-stone-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, 340px 340px;
+  background-size: 100% 100%, var(--stone-tile-size);
 }
 th { color: var(--muted); font-weight: 500; font-size: 13px; }
 tr:last-child td { border-bottom: 0; }
@@ -922,9 +901,9 @@ tr.today td:first-child { color: var(--accent); }
   border: 1px solid var(--line);
   border-radius: 12px;
   background-color: var(--surface-flat);
-  background-image: var(--quiet-marble-bg);
+  background-image: var(--quiet-stone-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, 340px 340px;
+  background-size: 100% 100%, var(--stone-tile-size);
 }
 .food-item { display: flex; align-items: center; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .food-item:last-child { border-bottom: 0; }
@@ -936,9 +915,9 @@ tr.today td:first-child { color: var(--accent); }
   display: grid;
   gap: 8px;
   background-color: var(--surface-flat);
-  background-image: var(--quiet-marble-bg);
+  background-image: var(--quiet-stone-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, 340px 340px;
+  background-size: 100% 100%, var(--stone-tile-size);
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px;
@@ -975,7 +954,7 @@ textarea { min-height: 220px; resize: vertical; line-height: 1.5; }
   background-color: var(--sheet-surface-color);
   background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--sheet-marble-size);
+  background-size: 100% 100%, var(--stone-tile-size);
   background-position: 0 0, 37px 19px;
   border-top: 1px solid var(--bevel-border);
   box-shadow: var(--elev-sheet);
@@ -1026,9 +1005,9 @@ textarea { min-height: 220px; resize: vertical; line-height: 1.5; }
   background-color: var(--recessed-surface);
   background-image: var(--latched-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
-  border: 1.5px solid var(--clay-btn);
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+  border: 0;
   box-shadow: var(--latched-inset-shadow);
   color: var(--accent-text);
   font-weight: 800;
@@ -1046,7 +1025,7 @@ textarea { min-height: 220px; resize: vertical; line-height: 1.5; }
   background-color: var(--sheet-surface-color);
   background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--sheet-marble-size);
+  background-size: 100% 100%, var(--stone-tile-size);
   background-position: 0 0, 53px 13px;
   border: 1px solid var(--bevel-border);
   border-radius: 14px;
@@ -1071,7 +1050,7 @@ textarea { min-height: 220px; resize: vertical; line-height: 1.5; }
   background-color: var(--sheet-surface-color);
   background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--sheet-marble-size);
+  background-size: 100% 100%, var(--stone-tile-size);
   background-position: 0 0, 71px 29px;
   border-top: 1px solid var(--line-strong);
   border-radius: 22px 22px 0 0;
@@ -1133,7 +1112,16 @@ textarea { min-height: 220px; resize: vertical; line-height: 1.5; }
   border: 0;
   font-size: 14px;
 }
-.seg button .t-cap { padding: 0 11px; font-weight: 600; }
+.seg button::before,
+.seg button::after {
+  inset: 1px;
+  border-radius: calc(var(--t-radius) - 1px);
+}
+.seg button .t-cap {
+  padding: 0 11px;
+  font-weight: 600;
+  border-radius: calc(var(--t-radius) - 1px);
+}
 .seg button.on { --lift: 0px; }
 .seg button.on::before,
 .seg button.on::after { opacity: 0; }
@@ -1141,9 +1129,9 @@ textarea { min-height: 220px; resize: vertical; line-height: 1.5; }
   background-color: var(--recessed-surface);
   background-image: var(--latched-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
-  border: 1.5px solid var(--clay-btn);
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+  border: 0;
   box-shadow: var(--latched-inset-shadow);
   color: var(--accent-text);
   font-weight: 800;
@@ -1154,9 +1142,9 @@ textarea { min-height: 220px; resize: vertical; line-height: 1.5; }
   font-size: 13px;
   color: var(--muted);
   background-color: var(--surface-flat);
-  background-image: var(--quiet-marble-bg);
+  background-image: var(--quiet-stone-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, 340px 340px;
+  background-size: 100% 100%, var(--stone-tile-size);
   border: 1px dashed var(--line-strong);
   border-radius: 10px;
   padding: 8px 12px;
@@ -1207,12 +1195,13 @@ a.list-row[data-press='down'] { background: var(--surface-2); transform: transla
   background-color: var(--surface-flat);
   background-image: var(--switch-knob-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, 96px 96px;
+  background-size: 100% 100%, var(--stone-tile-size);
   background-position: 0 0, 17px 11px;
-  border: 1px solid var(--cap-border);
+  border: 0;
   box-shadow:
-    1px 2px 4px rgba(48, 34, 20, 0.34),
-    inset 0 1px 0 var(--cap-top-hi);
+    1px 2px 4px rgba(48, 34, 20, 0.36),
+    inset 2px 2px 3px var(--cap-top-hi),
+    inset -1.5px -2px 3px var(--cap-bottom-lo);
   transform: translateX(0);
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1220,18 +1209,21 @@ a.list-row[data-press='down'] { background: var(--surface-2); transform: transla
   background-color: var(--clay-btn);
   background-image: var(--switch-on-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
+  background-size: 100% 100%, var(--stone-tile-size);
   background-position: 0 0, 29px 17px;
-  border-color: var(--cap-primary-border);
+  border-color: var(--well-border);
 }
 .switch-input:checked + .switch-track .switch-knob {
   transform: translateX(22px);
   background-color: var(--cream-solid);
   background-image: var(--switch-knob-on-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, 96px 96px;
+  background-size: 100% 100%, var(--stone-tile-size);
   background-position: 0 0, 47px 31px;
-  border-color: var(--switch-knob-on-border);
+  box-shadow:
+    1px 2px 4px rgba(24, 8, 2, 0.44),
+    inset 2px 2px 3px rgba(255, 254, 250, 0.85),
+    inset -1.5px -2px 3px rgba(74, 56, 38, 0.34);
 }
 .switch-row[data-press='down'] .switch-knob {
   transform: translateX(0) scale(0.92);
@@ -1277,7 +1269,7 @@ a.list-row[data-press='down'] { background: var(--surface-2); transform: transla
   background-color: var(--clay-btn);
   background-image: var(--cap-primary-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, 96px 96px;
+  background-size: 100% 100%, var(--stone-tile-size);
   border-color: var(--cap-primary-border);
   box-shadow: inset 1px 1.5px 3px rgba(0, 0, 0, 0.28);
 }
@@ -1294,6 +1286,7 @@ a.list-row[data-press='down'] { background: var(--surface-2); transform: transla
 }
 
 .link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+p.muted > .link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
 .ok { color: var(--green); font-size: 14px; }
 .hint { font-size: 12px; color: var(--muted); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; padding-top: 4px; }
@@ -1326,7 +1319,7 @@ a.list-row[data-press='down'] { background: var(--surface-2); transform: transla
   background-color: var(--sheet-surface-color);
   background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--sheet-marble-size);
+  background-size: 100% 100%, var(--stone-tile-size);
   background-position: 0 0, 23px 41px;
   border: 1px solid var(--bevel-border);
   border-radius: 12px;
@@ -1340,6 +1333,7 @@ a.list-row[data-press='down'] { background: var(--surface-2); transform: transla
 .star.on { color: var(--yellow); }
 .star-btn {
   --lift: var(--elev-btn-low);
+  --cap-chamfer: 2.5px;
   --t-radius: 11px;
   min-width: 44px;
   min-height: 44px;
@@ -1363,9 +1357,9 @@ a.list-row[data-press='down'] { background: var(--surface-2); transform: transla
   background-color: var(--recessed-surface);
   background-image: var(--latched-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
-  border: 1.5px solid var(--clay-btn);
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+  border: 0;
   box-shadow: var(--latched-inset-shadow);
   color: var(--accent-text);
   font-weight: 800;
@@ -1393,7 +1387,7 @@ a.list-row[data-press='down'] { background: var(--surface-2); transform: transla
   background-color: var(--sheet-surface-color);
   background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--sheet-marble-size);
+  background-size: 100% 100%, var(--stone-tile-size);
   border: 1px solid var(--bevel-border);
   border-radius: 12px;
   padding: 8px 6px 8px 12px;
@@ -1417,7 +1411,7 @@ a.list-row[data-press='down'] { background: var(--surface-2); transform: transla
   background-color: var(--sheet-surface-color);
   background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--sheet-marble-size);
+  background-size: 100% 100%, var(--stone-tile-size);
   background-position: 0 0, 13px 7px;
   border-bottom: 1px solid var(--bevel-border);
   border-radius: 0 0 22px 22px;
@@ -1491,7 +1485,7 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   background-color: var(--sheet-surface-color);
   background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--sheet-marble-size);
+  background-size: 100% 100%, var(--stone-tile-size);
   background-position: 0 0, 41px 29px;
 }
 .flat-panel-link,
@@ -1558,6 +1552,7 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   touch-action: none;
   pointer-events: auto;
   cursor: grab;
+  will-change: transform;
 }
 .dial-svg.dragging .dial-knob { cursor: grabbing; }
 .dial-knob-ball {
@@ -1678,7 +1673,7 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .step.save { background: linear-gradient(145deg, var(--clay-btn) 0%, var(--clay-btn-lo) 100%); border-color: var(--clay-btn-lo); color: var(--on-clay); }
 .step.save.done { background: none; color: var(--green); border-color: var(--line); }
 
-/* 최근 신기록 띠 (곱게 간 대리석 목록 카드 + 왼쪽 흙색 띠 + 3겹 그림자) */
+/* 최근 신기록 띠 (곱게 간 대리석 목록 카드 + 3겹 그림자) */
 .pr-strip {
   display: grid;
   gap: 4px;
@@ -1687,10 +1682,9 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   background-color: var(--sheet-surface-color);
   background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--sheet-marble-size);
+  background-size: 100% 100%, var(--stone-tile-size);
   background-position: 0 0, 17px 61px;
   border: 1px solid var(--bevel-border);
-  border-left: 4px solid var(--clay);
   box-shadow: var(--elev-card);
   font-size: 14px;
 }
@@ -1773,9 +1767,10 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   --fig-base: #C4AE94;
   --fig-line: #9A836B;
   --fig-hi: var(--key-color);
-  --lift: var(--elev-btn-mid);
+  --lift: var(--elev-btn-high);
+  --cap-chamfer: 5px;
   --t-radius: 16px;
-  min-height: 104px;
+  min-height: 112px;
   text-align: left;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -1787,7 +1782,7 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   align-items: flex-start;
   justify-content: flex-end;
   gap: 2px;
-  padding: 8px 8px 8px 14px;
+  padding: 48px 8px 8px 14px;
 }
 .pad-key .t-cap::before {
   content: '';
@@ -1806,20 +1801,22 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .pad-key.on::before,
 .pad-key.on::after { opacity: 0; }
 .pad-key.on .t-cap {
-  background-color: var(--surface-hi);
+  background-color: var(--recessed-surface);
   background-image:
-    linear-gradient(180deg, color-mix(in srgb, var(--key-color) 20%, transparent), color-mix(in srgb, var(--key-color) 14%, transparent)),
-    var(--marble-cream-img);
-  background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
-  border: 2px solid var(--key-color);
+    var(--latched-tint-veil),
+    linear-gradient(180deg, color-mix(in srgb, var(--key-color) 18%, transparent), color-mix(in srgb, var(--key-color) 12%, transparent)),
+    var(--stone-honed-img);
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-size: 100% 100%, 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, 0 0, var(--stone-pos, 0px 0px);
+  border: 0;
   box-shadow: var(--latched-inset-shadow);
   color: var(--text);
 }
 .pad-key.on .t-cap::before { width: 8px; }
 .pad-key .muscle-fig { position: absolute; top: 6px; right: 8px; }
 .pad-key .pk-name { font-size: 15px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.pad-key.on .pk-name { font-weight: 800; }
 .pad-key .pk-sub { font-size: 12px; opacity: 1; color: var(--muted); }
 .pad-key.on .pk-sub { color: var(--text); font-weight: 600; }
 .pad-key .rest-mark { position: absolute; top: 10px; right: 12px; font-size: 20px; font-weight: 800; font-style: italic; opacity: 1; color: var(--muted); }
@@ -1836,6 +1833,7 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   height: 44px;
   z-index: 5;
   --lift: var(--elev-btn-low);
+  --cap-chamfer: 2.5px;
   --t-radius: 10px;
 }
 .pk-expand .t-cap {
@@ -1847,14 +1845,15 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .pk-expand.on::before,
 .pk-expand.on::after { opacity: 0; }
 .pk-expand.on .t-cap {
-  background-color: var(--surface-hi);
+  background-color: var(--recessed-surface);
   background-image:
-    linear-gradient(180deg, color-mix(in srgb, var(--key-color) 22%, transparent), color-mix(in srgb, var(--key-color) 16%, transparent)),
-    var(--marble-cream-img);
-  background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, 53px 29px;
-  border-color: var(--key-color);
+    var(--latched-tint-veil),
+    linear-gradient(180deg, color-mix(in srgb, var(--key-color) 20%, transparent), color-mix(in srgb, var(--key-color) 14%, transparent)),
+    var(--stone-honed-img);
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-size: 100% 100%, 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, 0 0, 53px 29px;
+  border: 0;
   box-shadow: var(--latched-inset-shadow);
 }
 .pk-expand svg { transition: transform 0.18s; }
@@ -1871,9 +1870,9 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   background-image:
     linear-gradient(180deg, color-mix(in srgb, var(--key-color) 11%, transparent), color-mix(in srgb, var(--key-color) 8%, transparent)),
     var(--sheet-veil),
-    var(--marble-cream-img);
+    var(--stone-honed-img);
   background-repeat: no-repeat, no-repeat, repeat;
-  background-size: 100% 100%, 100% 100%, var(--sheet-marble-size);
+  background-size: 100% 100%, 100% 100%, var(--stone-tile-size);
   border: 1px solid color-mix(in srgb, var(--key-color) 35%, var(--line));
   animation: sp-in 0.16s ease-out;
 }
@@ -1902,17 +1901,18 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .sp-chip.on::before,
 .sp-chip.on::after { opacity: 0; }
 .sp-chip.on .t-cap {
-  background-color: var(--surface-hi);
+  background-color: var(--recessed-surface);
   background-image:
-    linear-gradient(180deg, color-mix(in srgb, var(--key-color) 20%, transparent), color-mix(in srgb, var(--key-color) 14%, transparent)),
-    var(--marble-cream-img);
-  background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
-  border: 2px solid var(--key-color);
+    var(--latched-tint-veil),
+    linear-gradient(180deg, color-mix(in srgb, var(--key-color) 18%, transparent), color-mix(in srgb, var(--key-color) 12%, transparent)),
+    var(--stone-honed-img);
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-size: 100% 100%, 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, 0 0, var(--stone-pos, 0px 0px);
+  border: 0;
   box-shadow: var(--latched-inset-shadow);
   color: var(--text);
-  font-weight: 700;
+  font-weight: 800;
 }
 .sp-hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 
@@ -1923,7 +1923,8 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px 4px; }
 .cal-wd { text-align: center; font-size: 12px; color: var(--muted); padding: 4px 0; }
 .cal-day {
-  --lift: 2.5px;
+  --lift: var(--elev-btn-low);
+  --cap-chamfer: 2.5px;
   --t-radius: 10px;
   min-height: 58px;
 }
@@ -1940,9 +1941,9 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   background-color: var(--recessed-surface);
   background-image: var(--latched-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
-  border: 1.5px solid var(--accent);
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+  border: 0;
   box-shadow: var(--latched-inset-shadow);
 }
 .cal-day.today .cal-n { color: var(--accent-text); font-weight: 800; }
@@ -1969,9 +1970,9 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   border: 1px solid var(--bevel-border);
   border-radius: var(--radius);
   background-color: var(--surface-flat);
-  background-image: var(--quiet-marble-bg);
+  background-image: var(--quiet-stone-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, 340px 340px;
+  background-size: 100% 100%, var(--stone-tile-size);
 }
 .day-list li { border-bottom: 1px solid var(--line); }
 .day-list li:last-child { border-bottom: 0; }
@@ -2041,17 +2042,19 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   background-color: var(--clay-btn);
   background-image: var(--cap-primary-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
-  border-color: var(--cap-primary-border);
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+  border: 0;
   box-shadow: var(--latched-clay-inset);
   color: var(--on-clay);
+  font-weight: 800;
 }
-.cond-btn.on span { color: var(--on-clay); }
+.cond-btn.on span { color: var(--on-clay); font-weight: 700; }
 
 /* ── 촘촘한 배치 ── */
 .tabs.even { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; overflow: visible; padding: 8px 2px 10px; }
-.tabs.even .tab { min-width: 0; }
+.tabs.even .tab { min-width: 0; --lift: var(--elev-btn-low); --cap-chamfer: 2.5px; }
+.tabs.even .tab.active { --lift: 0px; }
 .tabs.even .tab .t-cap { padding: 0 2px; font-size: 13.5px; }
 .day-nav { display: flex; gap: 4px; }
 .day-nav .btn { min-width: 44px; min-height: 44px; font-size: 20px; }
@@ -2084,14 +2087,17 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .brand-btn.on::before,
 .brand-btn.on::after { opacity: 0; }
 .brand-btn.on .t-cap {
-  border: 1.5px solid var(--clay-btn);
+  border: 0;
   background-color: var(--recessed-surface);
   background-image: var(--latched-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
   box-shadow: var(--latched-inset-shadow);
+  color: var(--accent-text);
 }
+.brand-btn.on b { font-weight: 800; }
+.brand-btn.on span { color: var(--accent-text); font-weight: 600; }
 .brand-mark { display: inline-grid; place-items: center; width: 30px; height: 22px; border-radius: 6px; background: var(--text); color: var(--bg); font-size: 11px; font-weight: 800; letter-spacing: 0.02em; margin-bottom: 2px; }
 .brand-btn.on .brand-mark { background: var(--clay-btn); color: var(--on-clay); }
 
@@ -2114,14 +2120,17 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .machine-card.on::before,
 .machine-card.on::after { opacity: 0; }
 .machine-card.on .t-cap {
-  border: 1.5px solid var(--clay-btn);
+  border: 0;
   background-color: var(--recessed-surface);
   background-image: var(--latched-bg);
   background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--cap-marble-size);
-  background-position: 0 0, var(--marble-pos, 0px 0px);
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
   box-shadow: var(--latched-inset-shadow);
+  color: var(--accent-text);
 }
+.machine-card.on b { font-weight: 800; }
+.machine-card.on span { color: var(--accent-text); font-weight: 600; }
 .machine-icon { flex-shrink: 0; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .machine-icon .mi-frame { stroke: var(--muted); stroke-width: 2.2; opacity: 0.7; }
 .machine-icon .mi-body { stroke: var(--accent); stroke-width: 2.6; }
@@ -2240,9 +2249,22 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .brand-btn:disabled .t-cap,
 .machine-card:disabled .t-cap,
 .seg button:disabled .t-cap {
-  opacity: 0.52;
-  box-shadow: none;
+  background-image:
+    linear-gradient(180deg, var(--disabled-bg-veil), var(--disabled-bg-veil)),
+    var(--stone-honed-img);
+  color: var(--disabled-text);
+  font-weight: 500;
+  box-shadow: var(--latched-inset-shadow);
   animation: none !important;
+}
+.btn.primary:disabled .t-cap,
+.raised-btn.primary:disabled .t-cap {
+  background-image:
+    linear-gradient(180deg, rgba(48, 36, 26, 0.34), rgba(48, 36, 26, 0.34)),
+    var(--stone-clay-img);
+  color: rgba(255, 255, 255, 0.90);
+  filter: saturate(0.55);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 .raised-btn.done .t-cap {
   box-shadow: var(--latched-inset-shadow);
