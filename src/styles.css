@@ -2210,7 +2210,9 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .machine-icon .mi-body { stroke: var(--accent); stroke-width: 2.6; }
 .ex-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .brand-logo { width: 28px; height: 28px; border-radius: 6px; object-fit: contain; background: #fff; margin-bottom: 2px; }
-.brand-logo.wide { width: auto; max-width: 84px; height: 28px; padding: 5px 7px; box-sizing: border-box; }
+.brand-logo.wide { width: 100%; max-width: min(100%, 82px); height: 28px; padding: 4px 6px; box-sizing: border-box; }
+.brand-logo.dark { background: #141210; }
+.brand-legal { margin: 8px 0 0; font-size: 11.5px; line-height: 1.45; word-break: keep-all; }
 .machine-photo { display: grid; gap: 8px; margin-bottom: 12px; }
 .machine-photo img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; background: var(--surface-2); }
 .mp-actions { display: flex; flex-wrap: wrap; gap: 8px 6px; padding-top: 4px; }

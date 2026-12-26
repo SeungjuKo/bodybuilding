@@ -180,6 +180,7 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
                 </button>
               ))}
             </div>
+            <p className="muted brand-legal">회사 이름과 로고는 각 회사의 상표이며, 이 앱은 해당 회사와 제휴하지 않았습니다.</p>
             {brand && (
               <>
                 <div className="muted" style={{ fontSize: 13, margin: '10px 0 6px' }}>{brand.label} · {brand.note}</div>
