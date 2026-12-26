@@ -118,6 +118,43 @@ export function isMachineRegistered(
   return false;
 }
 
+/**
+ * 저장된 종목 이름(단일 이름, `이름 · 시리즈`, 또는 옛 별칭)과 브랜드 id로 카탈로그 항목을 찾는다.
+ * 동명이 여러 시리즈에 있는데 시리즈 접미사가 없거나 별칭이 모호하면 null을 반환한다.
+ */
+export function resolveCatalogEntry(
+  brandId: string,
+  exerciseName: string,
+  catalog: MachineCatalogEntry[],
+): MachineCatalogEntry | null {
+  const target = exerciseName.trim();
+  if (!brandId || !target || catalog.length === 0) return null;
+
+  const entries = catalog.filter((e) => e.id.startsWith(`${brandId}.`));
+  if (entries.length === 0) return null;
+
+  const formattedMatches = entries.filter((e) => formatSavedMachineName(e, entries) === target);
+  if (formattedMatches.length === 1) return formattedMatches[0];
+
+  const sep = target.indexOf(' · ');
+  if (sep > 0) {
+    const baseName = target.slice(0, sep).trim();
+    const seriesPart = target.slice(sep + 3).trim();
+    const qualifiedMatches = entries.filter(
+      (e) => e.name === baseName && shortSeriesName(e.series) === seriesPart,
+    );
+    if (qualifiedMatches.length === 1) return qualifiedMatches[0];
+  }
+
+  // 여러 시리즈에 같은 이름이 있는데 시리즈 접미사가 없으면 엉뚱한 시리즈 사진을 띄우지 않는다
+  if (entries.some((e) => e.name === target)) return null;
+
+  const aliasMatches = entries.filter((e) => e.aliases?.includes(target));
+  if (aliasMatches.length === 1) return aliasMatches[0];
+
+  return null;
+}
+
 export const MODE_LABEL: Record<MachineMode, string> = {
   pin: '핀',
   plate: '원판',

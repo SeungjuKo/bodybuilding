@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BottomNav } from './components/BottomNav';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -6,6 +6,7 @@ import { StatusBar } from './components/StatusBar';
 import { PageHead } from './components/ui';
 import { rpcErrorKo } from './data/authErrors';
 import { cloud, type Peer } from './data/cloud';
+import { clearMachinePhotoCache } from './data/machinePhotos';
 import { MODE, OwnStoreProvider, SharedStoreProvider, useSession, useStore } from './data/store';
 import { DailyDetail } from './pages/DailyDetail';
 import { DailyList } from './pages/DailyList';
@@ -164,6 +165,15 @@ export function App() {
   const { session, checked, recovery } = useSession();
   const { pathname } = useLocation();
   const [resetDone, setResetDone] = useState(false);
+  const userId = session?.user.id ?? null;
+  const prevUserId = useRef<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (prevUserId.current !== undefined && prevUserId.current !== userId) {
+      clearMachinePhotoCache();
+    }
+    prevUserId.current = userId;
+  }, [userId]);
 
   if (pathname === '/privacy') return <Suspense fallback={<Pending />}><Privacy /></Suspense>;
   if (MODE === 'supabase') {
@@ -175,7 +185,6 @@ export function App() {
       return <Login />;
     }
   }
-  const userId = session?.user.id ?? null;
   const userMetadata = (session?.user.user_metadata as Record<string, unknown> | undefined) ?? null;
   return (
     <ErrorBoundary>

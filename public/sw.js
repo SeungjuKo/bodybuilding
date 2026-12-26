@@ -140,6 +140,14 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || url.pathname === '/sw.js') return;
+  // 비공개 머신 사진과 signed URL은 오프라인 캐시에 남기지 않고 네트워크로 바로 통과시킨다
+  if (
+    url.href.includes('/__private_machine_photos/') ||
+    url.href.includes('machine-photos') ||
+    url.href.includes('/storage/v1/object/sign/')
+  ) {
+    return;
+  }
 
   // 화면 이동: 네트워크 먼저 → 새 판 /index.html과 짝 /assets/ 함께 저장, 실패 시 저장본 반환
   if (req.mode === 'navigate') {
