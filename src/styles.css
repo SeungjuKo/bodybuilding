@@ -39,7 +39,7 @@
   --clay-btn-hi: #92492C;
   --clay-btn-lo: #78361B;
   --clay-rim: #AD6545;
-  --on-clay: #FBF7F1;
+  --on-clay: #FFFFFF;
   --mustard: #C3924F;
   --arc-c1: #FFF4DC;
   --arc-c2: #EEA55A;
@@ -87,8 +87,8 @@
   /* ── 돌에 파인 자리(well) + 솟은 곱게 간 대리석 캡 + 옆면 (라이트) ── */
   --marble-cream-img: url('/textures/marble-cream-light.webp');
   --marble-clay-img: url('/textures/marble-clay-light.webp');
-  --cap-marble-size: 128px 128px;
-  --sheet-marble-size: 210px 210px;
+  --cap-marble-size: 144px 144px;
+  --sheet-marble-size: 320px 320px;
   --well-bg: rgba(110, 92, 72, 0.17);
   --well-border: rgba(68, 52, 36, 0.28);
   --cap-bg:
@@ -106,14 +106,17 @@
   --cap-press-overlay: rgba(0, 0, 0, 0.08);
 
   --cap-primary-bg:
-    radial-gradient(120% 90% at 28% 12%, rgba(255, 228, 206, 0.12), rgba(255, 228, 206, 0.02) 55%, rgba(0, 0, 0, 0.18) 100%),
+    radial-gradient(115% 88% at 20% 10%, rgba(255, 232, 214, 0.12) 0%, rgba(255, 232, 214, 0.02) 48%, rgba(32, 8, 2, 0.14) 100%),
     var(--marble-clay-img);
-  --cap-primary-side: #54220D;
+  --cap-primary-side: #6A2C14;
   --cap-primary-side-bg:
-    linear-gradient(180deg, rgba(36, 12, 4, 0.26) 0%, rgba(20, 6, 2, 0.42) 100%),
+    linear-gradient(180deg, rgba(28, 8, 2, 0.14) 0%, rgba(18, 4, 0, 0.28) 100%),
+    var(--marble-clay-img);
+  --clay-rim-side-bg:
+    linear-gradient(180deg, rgba(196, 120, 86, 0.50) 0%, rgba(164, 92, 60, 0.56) 100%),
     var(--marble-clay-img);
   --cap-primary-border: #632810;
-  --cap-primary-hi: rgba(255, 232, 212, 0.24);
+  --cap-primary-hi: rgba(255, 234, 216, 0.28);
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5' fill='none' stroke='%2343362B' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
   --cap-danger-bg:
@@ -148,6 +151,14 @@
     linear-gradient(180deg, rgba(54, 40, 26, 0.11) 0%, rgba(255, 252, 246, 0.02) 100%),
     var(--marble-cream-img);
   --surface-marble-sheen: linear-gradient(180deg, rgba(255, 253, 248, 0.22) 0%, rgba(226, 218, 205, 0.06) 100%);
+  --sheet-surface-color: #E7E0D3;
+  --sheet-veil: linear-gradient(180deg, rgba(235, 228, 216, 0.56) 0%, rgba(225, 218, 205, 0.62) 100%);
+  --sheet-surface-bg:
+    var(--sheet-veil),
+    var(--marble-cream-img);
+  --quiet-marble-bg:
+    linear-gradient(180deg, rgba(244, 239, 230, 0.72) 0%, rgba(238, 232, 222, 0.76) 100%),
+    var(--marble-cream-img);
   --card-marble-sheen: linear-gradient(160deg, rgba(255, 252, 246, 0.24), rgba(226, 218, 205, 0.10));
   --stone-bezel-shadow:
     1px 2px 4px rgba(48, 34, 20, 0.28),
@@ -214,7 +225,7 @@
     --clay-btn-hi: #9F5232;
     --clay-btn-lo: #803D21;
     --clay-rim: #9C5A3D;
-    --on-clay: #FBF7F1;
+    --on-clay: #FFFFFF;
     --mustard: #D5A35A;
     --arc-c1: #F2DEC0;
     --arc-c2: #E3904C;
@@ -273,14 +284,17 @@
     --cap-press-overlay: rgba(0, 0, 0, 0.16);
 
     --cap-primary-bg:
-      radial-gradient(120% 90% at 28% 12%, rgba(255, 228, 206, 0.08), transparent 58%, rgba(0, 0, 0, 0.20) 100%),
+      radial-gradient(115% 88% at 20% 10%, rgba(255, 232, 214, 0.12) 0%, rgba(255, 232, 214, 0.02) 48%, rgba(16, 4, 0, 0.16) 100%),
       var(--marble-clay-img);
-    --cap-primary-side: #4E1F0C;
+    --cap-primary-side: #5C250F;
     --cap-primary-side-bg:
-      linear-gradient(180deg, rgba(24, 8, 2, 0.36) 0%, rgba(12, 4, 0, 0.56) 100%),
+      linear-gradient(180deg, rgba(22, 6, 2, 0.22) 0%, rgba(10, 2, 0, 0.38) 100%),
+      var(--marble-clay-img);
+    --clay-rim-side-bg:
+      linear-gradient(180deg, rgba(176, 102, 70, 0.42) 0%, rgba(142, 76, 48, 0.48) 100%),
       var(--marble-clay-img);
     --cap-primary-border: #6E2F15;
-    --cap-primary-hi: rgba(255, 232, 212, 0.22);
+    --cap-primary-hi: rgba(255, 234, 216, 0.24);
     --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5' fill='none' stroke='%23C6B9A9' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
     --cap-danger-bg:
@@ -312,6 +326,14 @@
       linear-gradient(180deg, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0.22) 100%),
       var(--marble-cream-img);
     --surface-marble-sheen: linear-gradient(180deg, rgba(255, 232, 206, 0.06) 0%, rgba(0, 0, 0, 0.18) 100%);
+    --sheet-surface-color: #201A14;
+    --sheet-veil: linear-gradient(180deg, rgba(33, 27, 21, 0.56) 0%, rgba(25, 20, 16, 0.64) 100%);
+    --sheet-surface-bg:
+      var(--sheet-veil),
+      var(--marble-cream-img);
+    --quiet-marble-bg:
+      linear-gradient(180deg, rgba(39, 32, 26, 0.70) 0%, rgba(33, 27, 21, 0.76) 100%),
+      var(--marble-cream-img);
     --card-marble-sheen: linear-gradient(160deg, rgba(255, 232, 206, 0.06), rgba(0, 0, 0, 0.20));
     --stone-bezel-shadow:
       1px 2px 4px rgba(0, 0, 0, 0.72),
@@ -698,7 +720,13 @@ select.btn,
   font-weight: 700;
   border-color: var(--clay-rim);
 }
-.raised-btn::before,
+.raised-btn::before {
+  background-color: var(--clay-rim);
+  background-image: var(--clay-rim-side-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, var(--cap-marble-size);
+  background-position: 0 0, var(--marble-pos, 0px 0px);
+}
 .raised-btn.primary::before {
   background-color: var(--cap-primary-side);
   background-image: var(--cap-primary-side-bg);
@@ -736,8 +764,8 @@ select.btn,
   min-width: 44px;
 }
 .pill-btn::before {
-  background-color: var(--cap-primary-side);
-  background-image: var(--cap-primary-side-bg);
+  background-color: var(--clay-rim);
+  background-image: var(--clay-rim-side-bg);
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, var(--cap-marble-size);
   background-position: 0 0, var(--marble-pos, 0px 0px);
@@ -763,8 +791,8 @@ select.btn,
   display: block;
 }
 a.card {
-  background-color: var(--surface-flat);
-  background-image: var(--card-marble-sheen), var(--marble-cream-img);
+  background-color: var(--sheet-surface-color);
+  background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, var(--sheet-marble-size);
 }
@@ -854,11 +882,29 @@ a.card:active { background-color: var(--surface-2); transform: translateY(1.5px)
   font-weight: 800;
 }
 
-/* 표 (가독성 우선, 줄별 그림자 없음) */
-.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--bevel-border); border-radius: var(--radius); background: var(--surface-flat); margin-bottom: 12px; }
+/* 표 (가독성 우선 · 겉면만 아주 옅은 대리석, 줄별 그림자 없음) */
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--bevel-border);
+  border-radius: var(--radius);
+  background-color: var(--surface-flat);
+  background-image: var(--quiet-marble-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, 340px 340px;
+  margin-bottom: 12px;
+}
 table { border-collapse: collapse; width: 100%; min-width: 480px; font-size: 14px; }
 th, td { padding: 10px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
-th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--surface-flat); }
+th:first-child, td:first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background-color: var(--surface-flat);
+  background-image: var(--quiet-marble-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, 340px 340px;
+}
 th { color: var(--muted); font-weight: 500; font-size: 13px; }
 tr:last-child td { border-bottom: 0; }
 tr.clickable { cursor: pointer; }
@@ -868,15 +914,35 @@ tr.clickable:active td { background: var(--surface-2); transform: translateY(1.5
 tr.today td { font-weight: 700; }
 tr.today td:first-child { color: var(--accent); }
 
-/* 음식 (긴 목록·입력칸) */
-.food-list { list-style: none; margin: 0 0 12px; padding: 0 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-flat); }
+/* 음식 (긴 목록·입력칸 — 겉면만 아주 옅은 대리석, 입력칸은 파인 홈) */
+.food-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background-color: var(--surface-flat);
+  background-image: var(--quiet-marble-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, 340px 340px;
+}
 .food-item { display: flex; align-items: center; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .food-item:last-child { border-bottom: 0; }
 .food-item .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .food-item .nums { color: var(--muted); font-size: 14px; text-align: right; white-space: nowrap; }
 .food-name-btn { border-radius: 8px; transition: background-color 60ms ease, transform 60ms ease; }
 .food-name-btn[data-press='down'] { background: var(--surface-2) !important; transform: translateY(1.5px); }
-.food-form { display: grid; gap: 8px; background: var(--surface-flat); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.food-form {
+  display: grid;
+  gap: 8px;
+  background-color: var(--surface-flat);
+  background-image: var(--quiet-marble-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, 340px 340px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
 .food-form .row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .food-form .row3 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: start; }
 .food-form .row3 > .btn { margin-top: 23px; }
@@ -899,15 +965,15 @@ textarea { min-height: 220px; resize: vertical; line-height: 1.5; }
 .input-unit em { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-style: normal; color: var(--muted); font-size: 14px; pointer-events: none; }
 .form-actions { display: flex; gap: 8px; justify-content: flex-end; padding-top: 4px; }
 
-/* 하단 탭 (곱게 간 대리석 바 + 라디오 채널 타일 4px, 활성은 바닥 안착) */
+/* 하단 탭 (한 톤 가라앉힌 대리석 바 + 위 단추 돋보이게) */
 .bottom-nav {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 20;
-  background-color: var(--cream-solid);
-  background-image: var(--surface-marble-sheen), var(--marble-cream-img);
+  background-color: var(--sheet-surface-color);
+  background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, var(--sheet-marble-size);
   background-position: 0 0, 37px 19px;
@@ -977,8 +1043,8 @@ textarea { min-height: 220px; resize: vertical; line-height: 1.5; }
   z-index: 30;
   max-width: calc(100% - 24px);
   width: max-content;
-  background-color: var(--surface-flat);
-  background-image: var(--surface-marble-sheen), var(--marble-cream-img);
+  background-color: var(--sheet-surface-color);
+  background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, var(--sheet-marble-size);
   background-position: 0 0, 53px 13px;
@@ -995,15 +1061,15 @@ textarea { min-height: 220px; resize: vertical; line-height: 1.5; }
 .status .btn { min-height: 44px; font-size: 14px; }
 .status .btn .t-cap { padding: 0 12px; }
 
-/* 시트 (곱게 간 대리석 겉면 + 충분한 하단 패딩 확보) */
+/* 시트 (넓은 면은 단추보다 한 톤 가라앉히고 결을 크게·옅게) */
 .sheet-backdrop { position: fixed; inset: 0; background: rgba(20, 14, 9, 0.55); z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
 .sheet {
   width: 100%;
   max-width: 560px;
   max-height: 88dvh;
   overflow-y: auto;
-  background-color: var(--surface-flat);
-  background-image: var(--surface-marble-sheen), var(--marble-cream-img);
+  background-color: var(--sheet-surface-color);
+  background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, var(--sheet-marble-size);
   background-position: 0 0, 71px 29px;
@@ -1084,7 +1150,18 @@ textarea { min-height: 220px; resize: vertical; line-height: 1.5; }
 }
 
 .empty { text-align: center; padding: 24px 12px; color: var(--muted); }
-.banner { font-size: 13px; color: var(--muted); background: var(--surface-flat); border: 1px dashed var(--line-strong); border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; }
+.banner {
+  font-size: 13px;
+  color: var(--muted);
+  background-color: var(--surface-flat);
+  background-image: var(--quiet-marble-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, 340px 340px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+}
 .list-row { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 8px 6px; border-bottom: 1px solid var(--line); gap: 12px; border-radius: 10px; transition: background-color 60ms ease, transform 60ms ease; }
 .list-row:last-child { border-bottom: 0; }
 a.list-row[data-press='down'] { background: var(--surface-2); transform: translateY(1.5px); }
@@ -1197,7 +1274,10 @@ a.list-row[data-press='down'] { background: var(--surface-2); transform: transla
   transform: scale(0.92);
 }
 .check-row input[type='checkbox']:checked {
-  background: var(--cap-primary-bg);
+  background-color: var(--clay-btn);
+  background-image: var(--cap-primary-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, 96px 96px;
   border-color: var(--cap-primary-border);
   box-shadow: inset 1px 1.5px 3px rgba(0, 0, 0, 0.28);
 }
@@ -1243,8 +1323,8 @@ a.list-row[data-press='down'] { background: var(--surface-2); transform: transla
   list-style: none;
   margin: 4px 0 0;
   padding: 4px;
-  background-color: var(--surface-flat);
-  background-image: var(--surface-marble-sheen), var(--marble-cream-img);
+  background-color: var(--sheet-surface-color);
+  background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, var(--sheet-marble-size);
   background-position: 0 0, 23px 41px;
@@ -1310,8 +1390,8 @@ a.list-row[data-press='down'] { background: var(--surface-2); transform: transla
   align-items: center;
   gap: 8px;
   font-size: 14px;
-  background-color: var(--surface-flat);
-  background-image: var(--surface-marble-sheen), var(--marble-cream-img);
+  background-color: var(--sheet-surface-color);
+  background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, var(--sheet-marble-size);
   border: 1px solid var(--bevel-border);
@@ -1334,8 +1414,8 @@ a.list-row[data-press='down'] { background: var(--surface-2); transform: transla
   min-height: 44px;
   margin: 0 -16px 18px;
   padding: 12px 18px 14px;
-  background-color: var(--cream-solid);
-  background-image: var(--surface-marble-sheen), var(--marble-cream-img);
+  background-color: var(--sheet-surface-color);
+  background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, var(--sheet-marble-size);
   background-position: 0 0, 13px 7px;
@@ -1408,8 +1488,8 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   padding: 16px;
 }
 .flat-panel-link {
-  background-color: var(--surface-flat);
-  background-image: var(--card-marble-sheen), var(--marble-cream-img);
+  background-color: var(--sheet-surface-color);
+  background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, var(--sheet-marble-size);
   background-position: 0 0, 41px 29px;
@@ -1484,6 +1564,11 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   transform-box: fill-box;
   transform-origin: center;
   transition: transform 80ms cubic-bezier(0.2, 0.8, 0.4, 1);
+}
+.dial-knob-img-dark { display: none; }
+@media (prefers-color-scheme: dark) {
+  .dial-knob-img-light { display: none; }
+  .dial-knob-img-dark { display: inline; }
 }
 .dial-svg.dragging .dial-knob-ball {
   transform: scale(0.94) translate(0.5px, 1.5px);
@@ -1599,8 +1684,8 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   gap: 4px;
   padding: 12px 14px;
   border-radius: 14px;
-  background-color: var(--surface-flat);
-  background-image: var(--card-marble-sheen), var(--marble-cream-img);
+  background-color: var(--sheet-surface-color);
+  background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, var(--sheet-marble-size);
   background-position: 0 0, 17px 61px;
@@ -1774,7 +1859,7 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 }
 .pk-expand svg { transition: transform 0.18s; }
 .pad-cell.expanded .pk-expand svg { transform: rotate(180deg); }
-.pad-cell.expanded::after { content: ''; position: absolute; left: 50%; bottom: -9px; width: 14px; height: 14px; transform: translateX(-50%) rotate(45deg); background: color-mix(in srgb, var(--key-color) 10%, var(--surface)); border-left: 1px solid color-mix(in srgb, var(--key-color) 35%, var(--line)); border-top: 1px solid color-mix(in srgb, var(--key-color) 35%, var(--line)); z-index: 2; }
+.pad-cell.expanded::after { content: ''; position: absolute; left: 50%; bottom: -9px; width: 14px; height: 14px; transform: translateX(-50%) rotate(45deg); background: color-mix(in srgb, var(--key-color) 10%, var(--sheet-surface-color)); border-left: 1px solid color-mix(in srgb, var(--key-color) 35%, var(--line)); border-top: 1px solid color-mix(in srgb, var(--key-color) 35%, var(--line)); z-index: 2; }
 .sub-panel {
   grid-column: 1 / -1;
   position: relative;
@@ -1782,12 +1867,13 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   margin-top: 2px;
   padding: 14px 12px 12px;
   border-radius: 14px;
-  background-color: var(--surface);
+  background-color: var(--sheet-surface-color);
   background-image:
     linear-gradient(180deg, color-mix(in srgb, var(--key-color) 11%, transparent), color-mix(in srgb, var(--key-color) 8%, transparent)),
+    var(--sheet-veil),
     var(--marble-cream-img);
-  background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, var(--sheet-marble-size);
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-size: 100% 100%, 100% 100%, var(--sheet-marble-size);
   border: 1px solid color-mix(in srgb, var(--key-color) 35%, var(--line));
   animation: sp-in 0.16s ease-out;
 }
@@ -1876,7 +1962,17 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .cal-dots i { width: 6px; height: 6px; border-radius: 50%; }
 .list-head { font-size: 16px; font-weight: 700; margin: 24px 0 8px; }
 
-.day-list { list-style: none; margin: 0 0 12px; padding: 4px 10px; border: 1px solid var(--bevel-border); border-radius: var(--radius); background: var(--surface-flat); }
+.day-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--bevel-border);
+  border-radius: var(--radius);
+  background-color: var(--surface-flat);
+  background-image: var(--quiet-marble-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, 340px 340px;
+}
 .day-list li { border-bottom: 1px solid var(--line); }
 .day-list li:last-child { border-bottom: 0; }
 .day-list button {

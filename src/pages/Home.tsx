@@ -366,14 +366,15 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
               <filter id={arcGlowId} filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
                 <feGaussianBlur stdDeviation="2.6" />
               </filter>
-              <pattern id={knobMarbleId} patternUnits="userSpaceOnUse" width="84" height="84">
-                <rect width="84" height="84" fill="#863F22" />
-                <image href="/textures/marble-clay-light.webp" x="0" y="0" width="84" height="84" preserveAspectRatio="xMidYMid slice" />
+              <pattern id={knobMarbleId} patternUnits="userSpaceOnUse" x={knobPos ? knobPos.x - 15.5 : 0} y={knobPos ? knobPos.y - 15.5 : 0} width="31" height="31">
+                <rect width="31" height="31" fill="var(--clay-btn)" />
+                <image className="dial-knob-img-light" href="/textures/knob-clay-light.webp" x="0" y="0" width="31" height="31" preserveAspectRatio="xMidYMid slice" />
+                <image className="dial-knob-img-dark" href="/textures/knob-clay-dark.webp" x="0" y="0" width="31" height="31" preserveAspectRatio="xMidYMid slice" />
               </pattern>
-              <radialGradient id={knobGradId} cx="35%" cy="30%" r="72%">
-                <stop offset="0%" stopColor="rgba(255, 234, 212, 0.36)" />
-                <stop offset="48%" stopColor="rgba(120, 48, 20, 0.08)" />
-                <stop offset="100%" stopColor="rgba(48, 16, 4, 0.56)" />
+              <radialGradient id={knobGradId} cx="32%" cy="28%" r="72%">
+                <stop offset="0%" stopColor="#FFF0E0" stopOpacity="0.34" />
+                <stop offset="46%" stopColor="#783014" stopOpacity="0.06" />
+                <stop offset="100%" stopColor="#2A0E04" stopOpacity="0.50" />
               </radialGradient>
               <filter id={knobShadowId} filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
                 <feDropShadow dx="2.5" dy="5.5" stdDeviation="3.5" floodColor="#2C1608" floodOpacity="0.58" />
