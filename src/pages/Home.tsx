@@ -204,6 +204,7 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
   const arcFillMaskId = useId();
   const arcGlowMaskId = useId();
   const arcGlowId = useId();
+  const knobMarbleId = useId();
   const knobGradId = useId();
   const knobShadowId = useId();
 
@@ -365,10 +366,15 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
               <filter id={arcGlowId} filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
                 <feGaussianBlur stdDeviation="2.6" />
               </filter>
-              <radialGradient id={knobGradId} cx="36%" cy="32%" r="72%">
-                <stop offset="0%" stopColor="#BA6D4A" />
-                <stop offset="55%" stopColor="#9C4D2E" />
-                <stop offset="100%" stopColor="#733017" />
+              <pattern id={knobMarbleId} patternUnits="userSpaceOnUse" x={knobPos ? knobPos.x - 15.5 : 0} y={knobPos ? knobPos.y - 15.5 : 0} width="31" height="31">
+                <rect width="31" height="31" fill="var(--clay-btn)" />
+                <image className="dial-knob-img-light" href="/textures/knob-clay-light.webp" x="0" y="0" width="31" height="31" preserveAspectRatio="xMidYMid slice" />
+                <image className="dial-knob-img-dark" href="/textures/knob-clay-dark.webp" x="0" y="0" width="31" height="31" preserveAspectRatio="xMidYMid slice" />
+              </pattern>
+              <radialGradient id={knobGradId} cx="32%" cy="28%" r="72%">
+                <stop offset="0%" stopColor="#FFF0E0" stopOpacity="0.34" />
+                <stop offset="46%" stopColor="#783014" stopOpacity="0.06" />
+                <stop offset="100%" stopColor="#2A0E04" stopOpacity="0.50" />
               </radialGradient>
               <filter id={knobShadowId} filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
                 <feDropShadow dx="2.5" dy="5.5" stdDeviation="3.5" floodColor="#2C1608" floodOpacity="0.58" />
@@ -453,7 +459,10 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
                   >
                     {/* 최소 44x44px 이상 터치 영역 */}
                     <circle cx={knobPos.x} cy={knobPos.y} r="24" fill="transparent" />
-                    <circle className="dial-knob-ball" cx={knobPos.x} cy={knobPos.y} r="15.5" fill={`url(#${knobGradId})`} />
+                    <g className="dial-knob-ball">
+                      <circle cx={knobPos.x} cy={knobPos.y} r="15.5" fill={`url(#${knobMarbleId})`} />
+                      <circle cx={knobPos.x} cy={knobPos.y} r="15.5" fill={`url(#${knobGradId})`} />
+                    </g>
                   </g>
                 )}
               </>
