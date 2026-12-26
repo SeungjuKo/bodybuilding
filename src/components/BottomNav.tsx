@@ -26,7 +26,7 @@ export function BottomNav({ base = '' }: { base?: string }) {
       <nav aria-label="주 메뉴">
         {TABS.map((t) => (
           <Link key={t.label} to={`${base}${t.path}` || '/'} className={isOn(t) ? 'active' : ''} aria-current={isOn(t) ? 'page' : undefined}>
-            <Icon>{t.icon}</Icon>{t.label}
+            <span className="t-cap"><Icon>{t.icon}</Icon>{t.label}</span>
           </Link>
         ))}
       </nav>

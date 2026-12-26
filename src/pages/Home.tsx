@@ -63,9 +63,9 @@ export function Home() {
           )}
         </div>
         {readOnly ? (
-          <Link to="/sharing" className="raised-btn">나가기</Link>
+          <Link to="/sharing" className="raised-btn"><span className="t-cap">나가기</span></Link>
         ) : goal ? null : (
-          <Link to="/goals/new" className="raised-btn primary">목표 만들기</Link>
+          <Link to="/goals/new" className="raised-btn primary"><span className="t-cap">목표 만들기</span></Link>
         )}
       </header>
 
@@ -120,7 +120,7 @@ export function Home() {
             <div className="section-row">
               <h2>운동 부위 <span className="muted">마지막 운동 후</span></h2>
               {!readOnly && v && (
-                <button type="button" className="raised-btn primary" onClick={() => setPadOpen(true)}>오늘 기록</button>
+                <button type="button" className="raised-btn primary" onClick={() => setPadOpen(true)}><span className="t-cap">오늘 기록</span></button>
               )}
             </div>
             <Recommend />
@@ -371,7 +371,7 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
                 <stop offset="100%" stopColor="#733017" />
               </radialGradient>
               <filter id={knobShadowId} filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
-                <feDropShadow dx="2" dy="4.5" stdDeviation="3.5" floodColor="#2C1608" floodOpacity="0.50" />
+                <feDropShadow dx="2.5" dy="5.5" stdDeviation="3.5" floodColor="#2C1608" floodOpacity="0.58" />
               </filter>
             </defs>
 
@@ -453,7 +453,7 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
                   >
                     {/* 최소 44x44px 이상 터치 영역 */}
                     <circle cx={knobPos.x} cy={knobPos.y} r="24" fill="transparent" />
-                    <circle cx={knobPos.x} cy={knobPos.y} r="15.5" fill={`url(#${knobGradId})`} />
+                    <circle className="dial-knob-ball" cx={knobPos.x} cy={knobPos.y} r="15.5" fill={`url(#${knobGradId})`} />
                   </g>
                 )}
               </>
@@ -489,6 +489,7 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
               <button
                 type="button"
                 className={`weight-tap${saved ? '' : ' draft'}`}
+                data-tactile="flat"
                 aria-label={`오늘 체중 ${kg.toFixed(1)}kg, 눌러서 직접 입력`}
                 onClick={() => setTyping(kg.toFixed(1))}
               >
@@ -518,16 +519,16 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
 
       {!readOnly && (
         <div className="stepper">
-          <button type="button" className="raised-btn num" aria-label="0.1kg 빼기" onClick={() => setDraft((d) => Math.max(1, d - 1))}>−0.1</button>
+          <button type="button" className="raised-btn num" aria-label="0.1kg 빼기" onClick={() => setDraft((d) => Math.max(1, d - 1))}><span className="t-cap">−0.1</span></button>
           <button
             type="button"
             className={`raised-btn ${saved ? 'done' : 'primary'}`}
             disabled={busy || saved}
             onClick={() => save()}
           >
-            {saved ? '저장됨' : busy ? '저장 중' : '기록'}
+            <span className="t-cap">{saved ? '저장됨' : busy ? '저장 중' : '기록'}</span>
           </button>
-          <button type="button" className="raised-btn num" aria-label="0.1kg 더하기" onClick={() => setDraft((d) => Math.min(3999, d + 1))}>+0.1</button>
+          <button type="button" className="raised-btn num" aria-label="0.1kg 더하기" onClick={() => setDraft((d) => Math.min(3999, d + 1))}><span className="t-cap">+0.1</span></button>
         </div>
       )}
     </section>
@@ -599,8 +600,10 @@ function DietPanel() {
                 onClick={() => add(q)}
                 aria-label={`${q.name} ${fmtKcal(q.kcal)}kcal 추가, 최근 ${q.days}일 먹음`}
               >
-                <span>{q.name}</span>
-                <span className="muted num">{fmtKcal(q.kcal)}</span>
+                <span className="t-cap">
+                  <span>{q.name}</span>
+                  <span className="muted num">{fmtKcal(q.kcal)}</span>
+                </span>
               </button>
             ))}
           </div>
@@ -614,9 +617,9 @@ function DietPanel() {
         <span>유산소 <b className="num">{fmtKcal(cardio)}</b> kcal</span>
         {!readOnly && (
           <span className="cardio-btns">
-            <button type="button" className="pill-btn num" aria-label="유산소 100kcal 빼기" disabled={cardio <= 0} onClick={() => addCardio(-100)}>−100</button>
-            <button type="button" className="pill-btn num" onClick={() => addCardio(100)}>+100</button>
-            <button type="button" className="pill-btn num" onClick={() => addCardio(300)}>+300</button>
+            <button type="button" className="pill-btn num" aria-label="유산소 100kcal 빼기" disabled={cardio <= 0} onClick={() => addCardio(-100)}><span className="t-cap">−100</span></button>
+            <button type="button" className="pill-btn num" onClick={() => addCardio(100)}><span className="t-cap">+100</span></button>
+            <button type="button" className="pill-btn num" onClick={() => addCardio(300)}><span className="t-cap">+300</span></button>
           </span>
         )}
       </div>

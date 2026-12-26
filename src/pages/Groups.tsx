@@ -34,12 +34,12 @@ export function GroupsList() {
         <label className="field"><span>그룹 이름</span><input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="예: 12월 다이어트 크루" /></label>
         <button className="btn primary" disabled={!name.trim()} onClick={async () => {
           try { nav(`/groups/${await cloud.createGroup(name.trim())}`); } catch (e) { setMsg(rpcErrorKo(e)); }
-        }}>만들기</button>
+        }}><span className="t-cap">만들기</span></button>
       </section>
       <div className="section-title">초대 코드로 참여</div>
       <section className="card" style={{ display: 'grid', gap: 8 }}>
         <label className="field"><span>초대 코드 (12자리)</span><input value={code} onChange={(e) => setCode(e.target.value.trim())} autoCapitalize="none" /></label>
-        <button className="btn" disabled={code.length < 6} onClick={() => nav(`/join/${code}`)}>확인</button>
+        <button className="btn" disabled={code.length < 6} onClick={() => nav(`/join/${code}`)}><span className="t-cap">확인</span></button>
       </section>
       <p className="muted" style={{ fontSize: 13 }}>그룹 멤버에게는 기간별 요약(기록한 날 수, 유산소 합계, 마일리지)만 보이고, 음식·체중 같은 세부 기록은 보이지 않습니다.</p>
       {msg && <p className="err">{msg}</p>}
@@ -100,9 +100,9 @@ export function GroupDetail() {
     <>
       <PageHead back="/groups" title={group.name} />
       <div className="seg wide" style={{ marginBottom: 8 }}>
-        <button className={period === 'week' ? 'on' : ''} onClick={() => setPeriod('week')}>이번 주</button>
-        <button className={period === 'month' ? 'on' : ''} onClick={() => setPeriod('month')}>이번 달</button>
-        <button className={period === 'last4' ? 'on' : ''} onClick={() => setPeriod('last4')}>최근 4주</button>
+        <button className={period === 'week' ? 'on' : ''} onClick={() => setPeriod('week')}><span className="t-cap">이번 주</span></button>
+        <button className={period === 'month' ? 'on' : ''} onClick={() => setPeriod('month')}><span className="t-cap">이번 달</span></button>
+        <button className={period === 'last4' ? 'on' : ''} onClick={() => setPeriod('last4')}><span className="t-cap">최근 4주</span></button>
       </div>
       <p className="muted num" style={{ fontSize: 13, margin: '0 0 8px' }}>{shortDate(from)} ~ {shortDate(to)} · 오늘까지 {elapsed}일</p>
       <div className="table-wrap">
@@ -133,11 +133,11 @@ export function GroupDetail() {
       <div className="section-title">초대</div>
       <section className="card" style={{ display: 'grid', gap: 8 }}>
         <div className="muted" style={{ fontSize: 14 }}>초대 코드 <b className="num" style={{ color: 'var(--text)', userSelect: 'all' }}>{group.inviteCode}</b> · 멤버 {members.length}/50</div>
-        <button className="btn primary" onClick={() => shareLink(joinUrl(group.inviteCode), `${group.name} 그룹 초대`).then(setMsg)}>초대 링크 보내기</button>
+        <button className="btn primary" onClick={() => shareLink(joinUrl(group.inviteCode), `${group.name} 그룹 초대`).then(setMsg)}><span className="t-cap">초대 링크 보내기</span></button>
         {isOwner && <button className="btn small ghost" onClick={async () => {
           if (!confirm('초대 코드를 새로 만들까요? 이전 링크는 더 이상 쓸 수 없습니다.')) return;
           try { await cloud.regenerateCode(id); await load(); setMsg('새 초대 코드를 만들었습니다.'); } catch (e) { setMsg(rpcErrorKo(e)); }
-        }}>초대 코드 새로 만들기</button>}
+        }}><span className="t-cap">초대 코드 새로 만들기</span></button>}
       </section>
 
       <div className="section-title">멤버</div>
@@ -149,7 +149,7 @@ export function GroupDetail() {
               <button className="btn small ghost" onClick={async () => {
                 if (!confirm(`${m.displayName}님을 그룹에서 내보낼까요?`)) return;
                 try { await cloud.leaveGroup(id, m.userId); await load(); } catch (e) { setMsg(rpcErrorKo(e)); }
-              }}>내보내기</button>
+              }}><span className="t-cap">내보내기</span></button>
             )}
           </div>
         ))}
@@ -162,17 +162,17 @@ export function GroupDetail() {
               const name = prompt('새 그룹 이름', group.name)?.trim();
               if (!name) return;
               try { await cloud.renameGroup(id, name); await load(); } catch (e) { setMsg(rpcErrorKo(e)); }
-            }}>이름 바꾸기</button>
+            }}><span className="t-cap">이름 바꾸기</span></button>
             <button className="btn danger ghost" onClick={async () => {
               if (!confirm('그룹을 삭제할까요? 멤버들의 기록은 지워지지 않습니다.')) return;
               try { await cloud.deleteGroup(id); nav('/groups', { replace: true }); } catch (e) { setMsg(rpcErrorKo(e)); }
-            }}>그룹 삭제</button>
+            }}><span className="t-cap">그룹 삭제</span></button>
           </>
         ) : (
           <button className="btn danger ghost" onClick={async () => {
             if (!confirm('그룹에서 나갈까요?')) return;
             try { await cloud.leaveGroup(id, userId!); nav('/groups', { replace: true }); } catch (e) { setMsg(rpcErrorKo(e)); }
-          }}>그룹 나가기</button>
+          }}><span className="t-cap">그룹 나가기</span></button>
         )}
       </section>
       {msg && <p className="muted" role="status">{msg}</p>}
@@ -199,7 +199,7 @@ export function JoinGroup() {
           : info.alreadyMember ? (
             <>
               <p style={{ margin: 0 }}>이미 <b>{info.name}</b> 그룹 멤버입니다.</p>
-              <button className="btn primary block" onClick={() => nav(`/groups/${info.groupId}`, { replace: true })}>그룹 보기</button>
+              <button className="btn primary block" onClick={() => nav(`/groups/${info.groupId}`, { replace: true })}><span className="t-cap">그룹 보기</span></button>
             </>
           ) : (
             <>
@@ -207,10 +207,10 @@ export function JoinGroup() {
               <p className="muted" style={{ margin: 0, fontSize: 14 }}>참여하면 멤버들에게 내 표시 이름과 기간별 요약(기록한 날 수, 유산소 합계, 마일리지)이 보입니다. 세부 기록은 보이지 않습니다.</p>
               <button className="btn primary block" onClick={async () => {
                 try { nav(`/groups/${await cloud.joinGroup(code)}`, { replace: true }); } catch (e) { setErr(rpcErrorKo(e)); }
-              }}>참여하기</button>
+              }}><span className="t-cap">참여하기</span></button>
             </>
           )}
-        <button className="btn ghost block" onClick={() => nav('/', { replace: true })}>내 기록으로</button>
+        <button className="btn ghost block" onClick={() => nav('/', { replace: true })}><span className="t-cap">내 기록으로</span></button>
       </section>
     </>
   );

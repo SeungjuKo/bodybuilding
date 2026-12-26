@@ -109,15 +109,17 @@ export function MusclePicker({ daily, selected, onClose }: { daily: DailyLog; se
         <div className="sp-chips">
           {separateWhole && (
             <button type="button" className={`sp-chip whole ${wholeOn ? 'on' : ''}`} aria-pressed={wholeOn} disabled={busy} onClick={() => pickWhole(g)}>
-              전체
+              <span className="t-cap">전체</span>
             </button>
           )}
           {subs.map((code) => {
             const on = selected.includes(code);
             return (
               <button key={code} type="button" className={`sp-chip ${on ? 'on' : ''}`} aria-pressed={on} disabled={busy} onClick={() => tapSub(g, code)}>
-                <MuscleFigure code={code} size={22} />
-                {muscleByCode(code)?.label}
+                <span className="t-cap">
+                  <MuscleFigure code={code} size={22} />
+                  {muscleByCode(code)?.label}
+                </span>
               </button>
             );
           })}
@@ -153,13 +155,17 @@ export function MusclePicker({ daily, selected, onClose }: { daily: DailyLog; se
                   disabled={busy}
                   onClick={() => tapGroup(g)}
                 >
-                  {g.key === REST ? <span className="rest-mark" aria-hidden="true">Zz</span> : <MuscleFigure code={g.key === 'arms' ? 'arms' : g.whole[0]} />}
-                  <span className="pk-name">{g.label}</span>
-                  <span className="pk-sub">{sub}</span>
+                  <span className="t-cap">
+                    {g.key === REST ? <span className="rest-mark" aria-hidden="true">Zz</span> : <MuscleFigure code={g.key === 'arms' ? 'arms' : g.whole[0]} />}
+                    <span className="pk-name">{g.label}</span>
+                    <span className="pk-sub">{sub}</span>
+                  </span>
                 </button>
                 {hasSubs && (
                   <button type="button" className={`pk-expand ${on ? 'on' : ''}`} aria-expanded={expanded} aria-label={`${g.label} 세부 부위 ${expanded ? '닫기' : '펼치기'}`} onClick={() => toggleOpen(g)}>
-                    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    <span className="t-cap">
+                      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    </span>
                   </button>
                 )}
               </div>
@@ -169,7 +175,7 @@ export function MusclePicker({ daily, selected, onClose }: { daily: DailyLog; se
         })}
       </div>
       <button className="btn primary block" style={{ marginTop: 16 }} onClick={onClose}>
-        완료 · {resting ? '완전휴식' : `${count}개 부위`}
+        <span className="t-cap">완료 · {resting ? '완전휴식' : `${count}개 부위`}</span>
       </button>
     </Sheet>
   );

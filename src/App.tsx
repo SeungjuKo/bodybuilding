@@ -48,7 +48,7 @@ function Loaded({ children }: { children: ReactNode }) {
     return (
       <div className="center">
         <p className="err" style={{ textAlign: 'center' }}>기록을 불러오지 못했습니다.<br /><span style={{ fontSize: 13 }}>{loadError}</span></p>
-        <button className="btn primary" onClick={() => location.reload()}>다시 시도</button>
+        <button className="btn primary" onClick={() => location.reload()}><span className="t-cap">다시 시도</span></button>
       </div>
     );
   if (!ready) return <div className="center muted">불러오는 중…</div>;

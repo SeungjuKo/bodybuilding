@@ -24,7 +24,7 @@ export function GoalsList() {
   const goals = [...snap.goals].sort((a, b) => (a.linkStart < b.linkStart ? 1 : -1));
   return (
     <>
-      <PageHead back title="목표" right={!readOnly && <Link to="/goals/new" className="btn small primary">+ 새 목표</Link>} />
+      <PageHead back title="목표" right={!readOnly && <Link to="/goals/new" className="btn small primary"><span className="t-cap">+ 새 목표</span></Link>} />
       <section className="card" style={{ padding: '4px 16px' }}>
         {goals.map((g) => {
           const st = goalState(g, today);
@@ -69,14 +69,14 @@ export function GoalPage() {
 
   return (
     <>
-      <PageHead back title="목표" right={!readOnly && <button className="btn small" onClick={() => setEditing(!editing)}>{editing ? '닫기' : '수정'}</button>} />
+      <PageHead back title="목표" right={!readOnly && <button className="btn small" onClick={() => setEditing(!editing)}><span className="t-cap">{editing ? '닫기' : '수정'}</span></button>} />
       {editing ? (
         <>
           <GoalForm goal={goal} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} />
           <button className="btn danger ghost block" onClick={() => {
             if (confirm(`‘${goal.name}’ 목표를 삭제할까요? 날짜별 기록은 지워지지 않지만 이 기간의 제목·목표 체중·마일리지 계산이 사라집니다.`))
               deleteGoal(goal).then(() => nav('/goals', { replace: true }), () => {});
-          }}>목표 삭제</button>
+          }}><span className="t-cap">목표 삭제</span></button>
         </>
       ) : (
         <section className="card">
@@ -105,7 +105,7 @@ export function GoalPage() {
           <>
             <textarea value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="자유 메모" style={{ minHeight: 140 }} />
             <div className="form-actions" style={{ marginTop: 8 }}>
-              <button className="btn primary" disabled={memo === goal.memo} onClick={() => patch('goals', goal, { memo }).catch(() => {})}>메모 저장</button>
+              <button className="btn primary" disabled={memo === goal.memo} onClick={() => patch('goals', goal, { memo }).catch(() => {})}><span className="t-cap">메모 저장</span></button>
             </div>
           </>
         )}

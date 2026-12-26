@@ -34,8 +34,8 @@ function DailyRecord({ date }: { date: string }) {
   const go = (d: string) => nav(`${base}/daily/${d}`, { replace: true });
   const dayNav = (
     <span className="day-nav">
-      <button className="btn ghost" aria-label="전날" onClick={() => go(addDays(date, -1))}>‹</button>
-      <button className="btn ghost" aria-label="다음날" onClick={() => go(addDays(date, 1))}>›</button>
+      <button className="btn ghost" aria-label="전날" onClick={() => go(addDays(date, -1))}><span className="t-cap">‹</span></button>
+      <button className="btn ghost" aria-label="다음날" onClick={() => go(addDays(date, 1))}><span className="t-cap">›</span></button>
     </span>
   );
   if (!v) return <><PageHead back title={date} right={dayNav} /><div className="center muted">{err ?? '불러오는 중…'}</div></>;
@@ -86,7 +86,7 @@ function DailyRecord({ date }: { date: string }) {
           <li>
             <span className="label">운동 부위</span>
             {readOnly ? <span className="value"><MuscleChips codes={v.muscles} /></span> : (
-              <button className="value" style={{ background: 'none', border: 0, minHeight: 44, cursor: 'pointer', padding: 0 }} onClick={() => setPicker(true)} aria-label="운동 부위 선택">
+              <button className="value" data-tactile="flat" style={{ background: 'none', border: 0, minHeight: 44, cursor: 'pointer', padding: 0 }} onClick={() => setPicker(true)} aria-label="운동 부위 선택">
                 <MuscleChips codes={v.muscles} />
                 <span className="text-link" style={{ minHeight: 0 }}>선택</span>
               </button>

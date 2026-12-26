@@ -34,9 +34,11 @@ export function MonthCalendar({ month, onOpen }: { month: string; onOpen?: () =>
           <button key={c.date} role="gridcell" className={`cal-day ${c.date === today ? 'today' : ''} ${c.date > today ? 'future' : ''}`}
             aria-label={`${Number(c.date.slice(8))}일${c.kg != null ? ` ${c.kg}kg` : ''}${c.groups.length ? ' 운동함' : ''}`}
             onClick={() => { onOpen?.(); nav(`${base}/daily/${c.date}`); }}>
-            <span className="cal-n">{Number(c.date.slice(8))}</span>
-            <span className="cal-kg num">{c.kg != null ? c.kg.toFixed(1) : ''}</span>
-            <span className="cal-dots">{c.groups.slice(0, 4).map((g) => <i key={g} style={{ background: groupColor(g).color }} />)}</span>
+            <span className="t-cap">
+              <span className="cal-n">{Number(c.date.slice(8))}</span>
+              <span className="cal-kg num">{c.kg != null ? c.kg.toFixed(1) : ''}</span>
+              <span className="cal-dots">{c.groups.slice(0, 4).map((g) => <i key={g} style={{ background: groupColor(g).color }} />)}</span>
+            </span>
           </button>
         ) : <span key={c.date} className="cal-pad" />,
       )}

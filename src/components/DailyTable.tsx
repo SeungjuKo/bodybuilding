@@ -20,16 +20,18 @@ export function DailyTable({ dailies, onOpen }: { dailies: DailyLog[]; onOpen?: 
         return (
           <li key={d.id}>
             <button className={d.localDate === today ? 'today' : ''} onClick={() => { onOpen?.(); nav(`${base}/daily/${d.localDate}`); }}>
-              <span className="dl-date num">{v.title}</span>
-              <span className="dl-nums num">
-                <span><b>{fmtKg(d.measuredKg)}</b>kg</span>
-                <span><b>{fmtKcal(v.totals.kcal)}</b>kcal</span>
-                {d.cardioKcal > 0 && <span>유산소 {fmtKcal(d.cardioKcal)}</span>}
-              </span>
-              <span className="dl-groups">
-                {groups.length ? groups.map((g) => (
-                  <span key={g}><i style={{ background: groupColor(g).color }} />{groupLabel(g)}</span>
-                )) : <span className="muted">운동 없음</span>}
+              <span className="t-cap">
+                <span className="dl-date num">{v.title}</span>
+                <span className="dl-nums num">
+                  <span><b>{fmtKg(d.measuredKg)}</b>kg</span>
+                  <span><b>{fmtKcal(v.totals.kcal)}</b>kcal</span>
+                  {d.cardioKcal > 0 && <span>유산소 {fmtKcal(d.cardioKcal)}</span>}
+                </span>
+                <span className="dl-groups">
+                  {groups.length ? groups.map((g) => (
+                    <span key={g}><i style={{ background: groupColor(g).color }} />{groupLabel(g)}</span>
+                  )) : <span className="muted">운동 없음</span>}
+                </span>
               </span>
             </button>
           </li>

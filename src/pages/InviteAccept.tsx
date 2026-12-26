@@ -43,10 +43,10 @@ export function InviteAccept() {
                 수락하면 {info.ownerName}님의 체중·식단·운동 기록을 읽기 전용으로 볼 수 있습니다{info.canComment ? ' (댓글 가능)' : ''}.
                 내 기록은 공유되지 않습니다.
               </p>
-              <button className="btn primary block" disabled={busy} onClick={accept}>수락하고 보기</button>
+              <button className="btn primary block" disabled={busy} onClick={accept}><span className="t-cap">수락하고 보기</span></button>
             </>
           )}
-        <button className="btn ghost block" onClick={() => nav('/', { replace: true })}>내 기록으로</button>
+        <button className="btn ghost block" onClick={() => nav('/', { replace: true })}><span className="t-cap">내 기록으로</span></button>
       </section>
     </>
   );

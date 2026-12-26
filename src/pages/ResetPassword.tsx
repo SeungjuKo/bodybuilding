@@ -30,14 +30,14 @@ export function ResetPassword({ hasSession, onDone }: { hasSession: boolean; onD
         {!hasSession ? (
           <div className="card" style={{ width: '100%' }}>
             <p>재설정 링크가 만료되었거나 이미 사용되었습니다. 로그인 화면에서 다시 요청하세요.</p>
-            <button className="btn primary block" onClick={() => { onDone(); nav('/', { replace: true }); }}>로그인 화면으로</button>
+            <button className="btn primary block" onClick={() => { onDone(); nav('/', { replace: true }); }}><span className="t-cap">로그인 화면으로</span></button>
           </div>
         ) : (
           <form onSubmit={submit} className="card" style={{ width: '100%', display: 'grid', gap: 10 }}>
             <label className="field"><span>새 비밀번호 (8자 이상)</span><input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
             <label className="field"><span>한 번 더</span><input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>
             {msg && <span className="err">{msg}</span>}
-            <button className="btn primary block" disabled={busy}>{busy ? '저장 중…' : '비밀번호 바꾸기'}</button>
+            <button className="btn primary block" disabled={busy}><span className="t-cap">{busy ? '저장 중…' : '비밀번호 바꾸기'}</span></button>
           </form>
         )}
       </div>

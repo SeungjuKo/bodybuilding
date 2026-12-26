@@ -23,8 +23,8 @@ export function MemoSheet({ goal, onClose }: { goal: Goal; onClose: () => void }
     <Sheet title={`목표 메모 · ${goal.name}`} onClose={onClose}>
       <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="자유롭게 메모하세요" autoFocus />
       <div className="form-actions" style={{ marginTop: 12, justifyContent: 'space-between' }}>
-        <Link to={`${base}/goals/${goal.id}`} className="btn ghost" onClick={onClose}>목표 상세</Link>
-        <button className="btn primary" onClick={save} disabled={saving || text === goal.memo}>{saving ? '저장 중…' : '저장'}</button>
+        <Link to={`${base}/goals/${goal.id}`} className="btn ghost" onClick={onClose}><span className="t-cap">목표 상세</span></Link>
+        <button className="btn primary" onClick={save} disabled={saving || text === goal.memo}><span className="t-cap">{saving ? '저장 중…' : '저장'}</span></button>
       </div>
     </Sheet>
   );

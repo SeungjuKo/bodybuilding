@@ -61,11 +61,11 @@ export function Sharing() {
       <section className="card" style={{ padding: '4px 16px' }}>
         {owners.map((p) => (
           <div key={p.userId} className="list-row">
-            <Link to={`/shared/${p.userId}`} style={{ flex: 1 }}>
+            <Link to={`/shared/${p.userId}`} style={{ flex: 1, minHeight: 44, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
               <div style={{ fontWeight: 600 }}>{p.displayName}</div>
               <div className="muted" style={{ fontSize: 13 }}>{p.iCanComment ? '읽기 · 댓글 가능' : '읽기 전용'}</div>
             </Link>
-            <button className="btn small ghost" onClick={() => confirm(`${p.displayName}님의 기록을 더 이상 보지 않을까요?`) && act(() => cloud.leaveShare(p.userId, userId!))}>그만 보기</button>
+            <button className="btn small ghost" onClick={() => confirm(`${p.displayName}님의 기록을 더 이상 보지 않을까요?`) && act(() => cloud.leaveShare(p.userId, userId!))}><span className="t-cap">그만 보기</span></button>
           </div>
         ))}
         {peers && !owners.length && <div className="empty">공유받은 기록이 없습니다. 상대가 보낸 초대 링크를 열면 여기에 나타납니다.</div>}
@@ -78,12 +78,13 @@ export function Sharing() {
           <div key={p.userId} className="list-row">
             <span style={{ flex: 1 }}>
               <div style={{ fontWeight: 600 }}>{p.displayName}</div>
-              <label className="check-row" style={{ fontSize: 13 }}>
-                <input type="checkbox" checked={p.canCommentOnMe} onChange={(e) => act(() => cloud.setViewerComment(p.userId, userId!, e.target.checked))} />
+              <label className="switch-row" style={{ fontSize: 13 }}>
+                <input type="checkbox" className="switch-input" checked={p.canCommentOnMe} onChange={(e) => act(() => cloud.setViewerComment(p.userId, userId!, e.target.checked))} />
+                <span className="switch-track" aria-hidden="true"><span className="switch-knob" /></span>
                 <span>댓글 허용</span>
               </label>
             </span>
-            <button className="btn small danger ghost" onClick={() => confirm(`${p.displayName}님이 더 이상 내 기록을 보지 못하게 할까요?`) && act(() => cloud.revokeViewer(p.userId, userId!))}>공유 중단</button>
+            <button className="btn small danger ghost" onClick={() => confirm(`${p.displayName}님이 더 이상 내 기록을 보지 못하게 할까요?`) && act(() => cloud.revokeViewer(p.userId, userId!))}><span className="t-cap">공유 중단</span></button>
           </div>
         ))}
         {peers && !viewers.length && <div className="empty">아직 아무도 내 기록을 보지 않습니다.</div>}
@@ -92,19 +93,23 @@ export function Sharing() {
       <div className="section-title">초대 링크 만들기</div>
       <section className="card" style={{ display: 'grid', gap: 10 }}>
         <p className="muted" style={{ margin: 0, fontSize: 14 }}>링크를 받은 사람이 로그인하면 내 기록 전체(체중·식단·운동·목표 메모)를 <b>읽기 전용</b>으로 볼 수 있습니다. 링크는 7일 뒤 만료되고 한 번 쓰면 사라집니다.</p>
-        <label className="check-row"><input type="checkbox" checked={canComment} onChange={(e) => setCanComment(e.target.checked)} /><span>댓글 허용 (코치 피드백용)</span></label>
+        <label className="switch-row">
+          <input type="checkbox" className="switch-input" checked={canComment} onChange={(e) => setCanComment(e.target.checked)} />
+          <span className="switch-track" aria-hidden="true"><span className="switch-knob" /></span>
+          <span>댓글 허용 (코치 피드백용)</span>
+        </label>
         <button className="btn primary block" onClick={() => act(async () => {
           const inv = await cloud.createInvite(canComment);
           setMsg(await shareLink(inviteUrl(inv.token), '내 운동 기록 공유'));
-        })}>링크 만들어 보내기</button>
+        })}><span className="t-cap">링크 만들어 보내기</span></button>
         {live.map((i) => (
           <div key={i.token} className="list-row" style={{ padding: 0 }}>
             <span className="muted" style={{ fontSize: 13 }}>
               {i.canComment ? '댓글 허용' : '읽기 전용'} · {new Date(i.expiresAt).toLocaleDateString('ko-KR')}까지
             </span>
             <span style={{ display: 'flex', gap: 4 }}>
-              <button className="btn small" onClick={() => shareLink(inviteUrl(i.token), '내 운동 기록 공유').then(setMsg)}>보내기</button>
-              <button className="btn small ghost" onClick={() => act(() => cloud.deleteInvite(i.token))}>취소</button>
+              <button className="btn small" onClick={() => shareLink(inviteUrl(i.token), '내 운동 기록 공유').then(setMsg)}><span className="t-cap">보내기</span></button>
+              <button className="btn small ghost" onClick={() => act(() => cloud.deleteInvite(i.token))}><span className="t-cap">취소</span></button>
             </span>
           </div>
         ))}

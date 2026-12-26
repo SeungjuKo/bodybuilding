@@ -7,7 +7,7 @@ export function Privacy() {
   return (
     <div className="app prose">
       <header className="page-head">
-        <Link to="/" className="back" aria-label="처음으로">‹</Link>
+        <Link to="/" className="back" aria-label="처음으로"><span className="t-cap">‹</span></Link>
         <h1>개인정보 처리방침</h1>
       </header>
       <section className="card">

@@ -43,16 +43,16 @@ export function TopSets() {
       <div className="tabs even" role="tablist">
         {TOPSET_GROUPS.map((g) => (
           <button key={g.code} role="tab" aria-selected={g.code === group} className={`tab ${g.code === group ? 'active' : ''}`} onClick={() => select(g.code)}>
-            {g.label}
+            <span className="t-cap">{g.label}</span>
           </button>
         ))}
       </div>
 
       <div className="tabs">
         {exercises.map((e) => (
-          <button key={e.id} className={`tab ${e.id === ex?.id ? 'active' : ''}`} onClick={() => select(group, e.id)}>{exTitle(e)}</button>
+          <button key={e.id} className={`tab ${e.id === ex?.id ? 'active' : ''}`} onClick={() => select(group, e.id)}><span className="t-cap">{exTitle(e)}</span></button>
         ))}
-        {!readOnly && <button className="tab" onClick={() => setAddEx(true)}>+ 종목 추가</button>}
+        {!readOnly && <button className="tab" onClick={() => setAddEx(true)}><span className="t-cap">+ 종목 추가</span></button>}
       </div>
 
       {!ex ? (
@@ -65,21 +65,21 @@ export function TopSets() {
                 {brandByLabel(ex.equipmentVariant) && <MachineIcon name={ex.name} size={36} />}
                 <span>{exTitle(ex)} <span className="badge gray">{basisLabel(ex.loadBasis)}</span></span>
               </span>
-              {!readOnly && <button className="btn small primary" onClick={() => setSetForm('new')}>기록 추가</button>}
+              {!readOnly && <button className="btn small primary" onClick={() => setSetForm('new')}><span className="t-cap">기록 추가</span></button>}
             </div>
             <MachinePhoto ex={ex} readOnly={readOnly} />
             {sets.length === 0 ? (
               <div className="empty">
                 <p>아직 기록이 없습니다.</p>
-                {!readOnly && <button className="btn primary" onClick={() => setSetForm('new')}>첫 기록 추가</button>}
+                {!readOnly && <button className="btn primary" onClick={() => setSetForm('new')}><span className="t-cap">첫 기록 추가</span></button>}
               </div>
             ) : (
               <>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8, alignItems: 'center' }}>
                   <div className="seg">
-                    <button className={mode === 'weight' ? 'on' : ''} onClick={() => setMode('weight')}>중량</button>
-                    <button className={mode === 'e1rm' ? 'on' : ''} onClick={() => setMode('e1rm')}>추정 1RM</button>
-                    <button className={mode === 'reps' ? 'on' : ''} onClick={() => setMode('reps')}>같은 중량 횟수</button>
+                    <button className={mode === 'weight' ? 'on' : ''} onClick={() => setMode('weight')}><span className="t-cap">중량</span></button>
+                    <button className={mode === 'e1rm' ? 'on' : ''} onClick={() => setMode('e1rm')}><span className="t-cap">추정 1RM</span></button>
+                    <button className={mode === 'reps' ? 'on' : ''} onClick={() => setMode('reps')}><span className="t-cap">같은 중량 횟수</span></button>
                   </div>
                   {mode === 'reps' && (
                     <select className="btn small" aria-label="중량 선택" value={activeLoad ?? ''} onChange={(e) => setLoad(Number(e.target.value))}>
@@ -131,7 +131,7 @@ export function TopSets() {
           )}
           {!readOnly && <button className="btn ghost small" onClick={() => {
             if (confirm(`‘${exTitle(ex)}’ 종목을 보관할까요? 기록은 유지됩니다.`)) patch('exercises', ex, { archived: true }).then(() => select(group), () => {});
-          }}>종목 보관</button>}
+          }}><span className="t-cap">종목 보관</span></button>}
         </>
       )}
 
@@ -168,15 +168,15 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
     <Sheet title="종목 추가" onClose={onClose}>
       <div style={{ display: 'grid', gap: 10 }}>
         <div className="seg wide" role="tablist">
-          <button type="button" role="tab" aria-selected={source === 'preset'} className={source === 'preset' ? 'on' : ''} onClick={() => setSource('preset')}>자주 쓰는 종목</button>
-          <button type="button" role="tab" aria-selected={source === 'machine'} className={source === 'machine' ? 'on' : ''} onClick={() => setSource('machine')}>머신 회사</button>
+          <button type="button" role="tab" aria-selected={source === 'preset'} className={source === 'preset' ? 'on' : ''} onClick={() => setSource('preset')}><span className="t-cap">자주 쓰는 종목</span></button>
+          <button type="button" role="tab" aria-selected={source === 'machine'} className={source === 'machine' ? 'on' : ''} onClick={() => setSource('machine')}><span className="t-cap">머신 회사</span></button>
         </div>
         {source === 'machine' && (
           <div>
             <div className="brand-grid">
               {MACHINE_BRANDS.map((b) => (
                 <button key={b.id} type="button" className={`brand-btn ${b.id === brandId ? 'on' : ''}`} onClick={() => setBrandId(b.id)}>
-                  <BrandBadge brand={b} /><b>{b.label}</b><span>{b.en}</span>
+                  <span className="t-cap"><BrandBadge brand={b} /><b>{b.label}</b><span>{b.en}</span></span>
                 </button>
               ))}
             </div>
@@ -188,9 +188,11 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
                     {machines.map((m) => (
                       <button key={m.name} type="button" className={`machine-card ${f.name === m.name && f.equipmentVariant === brand.label ? 'on' : ''}`}
                         onClick={() => setF({ ...f, name: m.name, equipmentVariant: brand.label, loadBasis: m.loadBasis })}>
-                        <MachineIcon name={m.name} />
-                        <b>{m.name}</b>
-                        <span>{m.loadBasis === 'per_side' ? '한쪽당 중량' : '총중량'}</span>
+                        <span className="t-cap">
+                          <MachineIcon name={m.name} />
+                          <b>{m.name}</b>
+                          <span>{m.loadBasis === 'per_side' ? '한쪽당 중량' : '총중량'}</span>
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -208,7 +210,7 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
               {presets.map((p) => (
                 <button key={p.name + (p.equipment ?? '')} type="button" className={`chip-btn ${f.name === p.name ? 'on' : ''}`}
                   onClick={() => setF({ ...f, name: p.name, equipmentVariant: p.equipment ?? '', loadBasis: p.loadBasis })}>
-                  {p.name}{p.equipment && <span className="muted"> · {p.equipment}</span>}
+                  <span className="t-cap">{p.name}{p.equipment && <span className="muted"> · {p.equipment}</span>}</span>
                 </button>
               ))}
             </div>
@@ -225,7 +227,7 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
         </label>
         <p className="muted" style={{ fontSize: 13, margin: 0 }}>기구나 중량 기준이 다르면 별도 종목으로 등록해야 그래프에서 섞이지 않습니다.</p>
         {err && <span className="err">{err}</span>}
-        <button className="btn primary block" onClick={save}>종목 저장</button>
+        <button className="btn primary block" onClick={save}><span className="t-cap">종목 저장</span></button>
       </div>
     </Sheet>
   );
@@ -270,8 +272,8 @@ function TopSetForm({ ex, initial, onClose }: { ex: Exercise; initial: TopSet | 
         <label className="field"><span>메모 (선택)</span><input value={f.memo} onChange={(e) => setF({ ...f, memo: e.target.value })} /></label>
         {err && <span className="err">{err}</span>}
         <div className="form-actions" style={{ justifyContent: initial ? 'space-between' : 'flex-end' }}>
-          {initial && <button className="btn danger ghost" onClick={() => deleteTopSet(initial).then(onClose, () => {})}>삭제</button>}
-          <button className="btn primary" onClick={save}>저장</button>
+          {initial && <button className="btn danger ghost" onClick={() => deleteTopSet(initial).then(onClose, () => {})}><span className="t-cap">삭제</span></button>}
+          <button className="btn primary" onClick={save}><span className="t-cap">저장</span></button>
         </div>
       </div>
     </Sheet>

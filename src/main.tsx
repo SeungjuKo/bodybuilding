@@ -6,6 +6,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import './components/InstallBanner';
 import { installGlobalErrorLogging } from './data/errorLog';
 import { registerServiceWorker } from './data/push';
+import { installTactile } from './tactile';
 import '@fontsource/fraunces/latin-600.css';
 import './styles.css';
 
@@ -17,6 +18,7 @@ declare global {
 
 installGlobalErrorLogging();
 registerServiceWorker();
+installTactile();
 
 const root = document.getElementById('root')!;
 createRoot(root).render(
