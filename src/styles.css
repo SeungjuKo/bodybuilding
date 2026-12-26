@@ -2177,7 +2177,31 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .brand-mark { display: inline-grid; place-items: center; width: 52px; height: 34px; margin: 2px 0; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 800; letter-spacing: 0.02em; }
 .brand-btn.on .brand-mark { background: var(--clay-btn); color: var(--on-clay); }
 
-.machine-search { width: 100%; margin: 4px 0 8px; font-size: 13.5px; }
+.machine-search {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  margin: 4px 0 8px;
+  border-radius: 10px;
+  border: 1px solid var(--well-border);
+  background-color: var(--recessed-surface);
+  box-shadow: var(--elev-recessed);
+  font-size: 16px;
+  color: var(--text);
+}
+.machine-search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.machine-load-err {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 10px 12px;
+  margin: 6px 0;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--recessed-surface);
+}
 .machine-series-list { display: grid; gap: 12px; }
 .machine-series-group { display: grid; gap: 6px; }
 .machine-series-head {

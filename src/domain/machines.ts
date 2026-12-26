@@ -91,7 +91,7 @@ export function formatSavedMachineName(entry: MachineCatalogEntry, catalog: Mach
   return `${entry.name} · ${shortSeriesName(entry.series)}`;
 }
 
-/** 기존에 저장된 종목이 현재 카탈로그 머신과 겹치는지(별칭 및 시리즈 구분명 포함) 확인 */
+/** 기존에 저장된 종목이 현재 카탈로그 머신과 겹치는지 확인 (모호한 옛 이름은 숨기지 않음) */
 export function isMachineRegistered(
   entry: MachineCatalogEntry,
   brandLabel: string,
@@ -100,8 +100,21 @@ export function isMachineRegistered(
 ): boolean {
   const qualified = formatSavedMachineName(entry, catalog);
   if (existingKeys.has(`${qualified}|${brandLabel}`)) return true;
-  if (existingKeys.has(`${entry.name}|${brandLabel}`)) return true;
-  if (entry.aliases?.some((a) => existingKeys.has(`${a}|${brandLabel}`))) return true;
+
+  const sameNameSeriesCount = new Set(catalog.filter((x) => x.name === entry.name).map((x) => x.series)).size;
+  if (sameNameSeriesCount === 1 && existingKeys.has(`${entry.name}|${brandLabel}`)) {
+    return true;
+  }
+
+  if (entry.aliases) {
+    for (const alias of entry.aliases) {
+      if (!existingKeys.has(`${alias}|${brandLabel}`)) continue;
+      const matches = catalog.filter((x) => x.name === alias || x.aliases?.includes(alias));
+      if (matches.length === 1 && matches[0].id === entry.id) {
+        return true;
+      }
+    }
+  }
   return false;
 }
 

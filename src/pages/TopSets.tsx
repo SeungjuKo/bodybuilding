@@ -162,6 +162,8 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
   const [brandId, setBrandId] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<MachineCatalogEntry[]>([]);
   const [loadingCatalog, setLoadingCatalog] = useState(false);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [machineQuery, setMachineQuery] = useState('');
   const [selectedMachineId, setSelectedMachineId] = useState<string | null>(null);
   const brand = MACHINE_BRANDS.find((b) => b.id === brandId) ?? null;
@@ -169,24 +171,32 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
   useEffect(() => {
     if (!brandId) {
       setCatalog([]);
+      setCatalogError(null);
       setLoadingCatalog(false);
       return;
     }
     let cancelled = false;
+    setCatalog([]);
+    setCatalogError(null);
     setLoadingCatalog(true);
     setMachineQuery('');
     setSelectedMachineId(null);
     loadBrandCatalog(brandId)
-      .then((list) => {
-        if (!cancelled) setCatalog(list);
-      })
+      .then(
+        (list) => {
+          if (!cancelled) setCatalog(list);
+        },
+        () => {
+          if (!cancelled) setCatalogError('머신 목록을 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.');
+        },
+      )
       .finally(() => {
         if (!cancelled) setLoadingCatalog(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [brandId]);
+  }, [brandId, reloadTick]);
 
   const groupMachines = useMemo(
     () => (brand ? catalog.filter((m) => machineMatchesGroup(m, group) && !isMachineRegistered(m, brand.label, catalog, existing)) : []),
@@ -249,6 +259,13 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
                 <div className="muted" style={{ fontSize: 13, margin: '10px 0 6px' }}>{brand.label} · {brand.note}</div>
                 {loadingCatalog ? (
                   <p className="muted" style={{ fontSize: 13, margin: '8px 0' }}>머신 목록을 불러오는 중...</p>
+                ) : catalogError ? (
+                  <div className="machine-load-err" role="alert">
+                    <p className="err" style={{ margin: 0 }}>{catalogError}</p>
+                    <button type="button" className="btn small" onClick={() => setReloadTick((t) => t + 1)}>
+                      <span className="t-cap">다시 시도</span>
+                    </button>
+                  </div>
                 ) : groupMachines.length > 0 ? (
                   <>
                     <input
@@ -256,7 +273,7 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
                       type="search"
                       value={machineQuery}
                       onChange={(e) => setMachineQuery(e.target.value)}
-                      placeholder="기구 · 영문 · 모델 · 시리즈 검색"
+                      placeholder="기구명 · 영문 · 모델 검색"
                       aria-label="머신 검색"
                     />
                     {visibleCount > 0 ? (
