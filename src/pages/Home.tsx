@@ -204,6 +204,7 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
   const arcFillMaskId = useId();
   const arcGlowMaskId = useId();
   const arcGlowId = useId();
+  const knobMarbleId = useId();
   const knobGradId = useId();
   const knobShadowId = useId();
 
@@ -365,10 +366,14 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
               <filter id={arcGlowId} filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
                 <feGaussianBlur stdDeviation="2.6" />
               </filter>
-              <radialGradient id={knobGradId} cx="36%" cy="32%" r="72%">
-                <stop offset="0%" stopColor="#BA6D4A" />
-                <stop offset="55%" stopColor="#9C4D2E" />
-                <stop offset="100%" stopColor="#733017" />
+              <pattern id={knobMarbleId} patternUnits="userSpaceOnUse" width="84" height="84">
+                <rect width="84" height="84" fill="#863F22" />
+                <image href="/textures/marble-clay-light.webp" x="0" y="0" width="84" height="84" preserveAspectRatio="xMidYMid slice" />
+              </pattern>
+              <radialGradient id={knobGradId} cx="35%" cy="30%" r="72%">
+                <stop offset="0%" stopColor="rgba(255, 234, 212, 0.36)" />
+                <stop offset="48%" stopColor="rgba(120, 48, 20, 0.08)" />
+                <stop offset="100%" stopColor="rgba(48, 16, 4, 0.56)" />
               </radialGradient>
               <filter id={knobShadowId} filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
                 <feDropShadow dx="2.5" dy="5.5" stdDeviation="3.5" floodColor="#2C1608" floodOpacity="0.58" />
@@ -453,7 +458,10 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
                   >
                     {/* 최소 44x44px 이상 터치 영역 */}
                     <circle cx={knobPos.x} cy={knobPos.y} r="24" fill="transparent" />
-                    <circle className="dial-knob-ball" cx={knobPos.x} cy={knobPos.y} r="15.5" fill={`url(#${knobGradId})`} />
+                    <g className="dial-knob-ball">
+                      <circle cx={knobPos.x} cy={knobPos.y} r="15.5" fill={`url(#${knobMarbleId})`} />
+                      <circle cx={knobPos.x} cy={knobPos.y} r="15.5" fill={`url(#${knobGradId})`} />
+                    </g>
                   </g>
                 )}
               </>
