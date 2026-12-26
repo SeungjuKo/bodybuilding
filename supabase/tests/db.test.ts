@@ -11,9 +11,11 @@ import { emptySnapshot, type Snapshot } from '../../src/domain/types';
 
 const MIGRATIONS = fileURLToPath(new URL('../migrations/', import.meta.url));
 const ROLLBACK_0007 = fileURLToPath(new URL('../rollback/0007_report_and_block.rollback.sql', import.meta.url));
+const ROLLBACK_0008 = fileURLToPath(new URL('../rollback/0008_machine_photos.rollback.sql', import.meta.url));
 const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const E = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const today = todayIn('Asia/Seoul');
 let db: PGlite;
 
@@ -39,9 +41,9 @@ const goalSql = (start: string, end: string, type = 'cut', budget = 2000) => `
   insert into goals (name, link_start, stats_start, end_date, target_kg, kcal_budget, weight_base_date, base_weight_tenths, daily_delta_tenths, goal_type, path_mode)
   values ('목표', '${start}', '${start}', '${end}', 70, ${budget}, '${start}', 730, -1, '${type}', 'reach_target') returning id`;
 
-beforeAll(async () => {
-  db = new PGlite({ extensions: { btree_gist } });
-  await db.exec(`
+async function createMockSupabaseDb() {
+  const instance = new PGlite({ extensions: { btree_gist } });
+  await instance.exec(`
     create schema auth;
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable as $$
@@ -50,7 +52,34 @@ beforeAll(async () => {
     create role anon;
     grant usage on schema auth to authenticated;
     grant execute on function auth.uid() to authenticated;
+
+    create schema if not exists storage;
+    create table if not exists storage.buckets (
+      id text primary key,
+      name text not null,
+      public boolean not null default false,
+      file_size_limit bigint,
+      allowed_mime_types text[]
+    );
+    create table if not exists storage.objects (
+      id uuid primary key default gen_random_uuid(),
+      bucket_id text not null references storage.buckets(id),
+      name text not null,
+      owner uuid,
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now(),
+      unique (bucket_id, name)
+    );
+    alter table storage.objects enable row level security;
+    grant usage on schema storage to authenticated, anon;
+    grant select on storage.buckets to authenticated;
+    grant select, insert, update, delete on storage.objects to authenticated, anon;
   `);
+  return instance;
+}
+
+beforeAll(async () => {
+  db = await createMockSupabaseDb();
   for (const f of readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort()) {
     await db.exec(readFileSync(MIGRATIONS + f, 'utf8'));
   }
@@ -398,6 +427,108 @@ describe('댓글 신고 · 사용자 차단 (0007)', () => {
   });
 });
 
+describe('머신 사진 접근 권한 (0008)', () => {
+  it('비공개 버킷 설정과 12개 브랜드 기본값(false)이 시드된다', async () => {
+    const bucket = await db.query<{
+      id: string; name: string; public: boolean; file_size_limit: string; allowed_mime_types: string[];
+    }>(`select id, name, public, file_size_limit::text, allowed_mime_types from storage.buckets where id = 'machine-photos'`);
+    expect(bucket.rows).toEqual([{
+      id: 'machine-photos',
+      name: 'machine-photos',
+      public: false,
+      file_size_limit: '1048576',
+      allowed_mime_types: ['image/webp'],
+    }]);
+
+    const brands = (await as<{ brand_id: string; approved: boolean }>(
+      B, `select brand_id, approved from public.machine_photo_brands order by brand_id`)).rows;
+    expect(brands).toHaveLength(12);
+    expect(brands.every((b) => b.approved === false)).toBe(true);
+    expect(brands.map((b) => b.brand_id)).toEqual([
+      'arsenal', 'cybex', 'drax', 'gym80', 'hammer', 'lifefitness',
+      'matrix', 'nautilus', 'newtech', 'panatta', 'precor', 'technogym',
+    ]);
+  });
+
+  it('뷰어 명단(A, C)은 자기 행만 보고 모든 머신 사진을 읽고, 미명단(B)은 승인 브랜드만 읽는다', async () => {
+    await db.exec(`
+      insert into public.machine_photo_viewers (user_id) values ('${A}'), ('${C}') on conflict do nothing;
+      insert into storage.buckets (id, name, public) values ('other-bucket', 'other-bucket', false) on conflict do nothing;
+      insert into storage.objects (bucket_id, name) values
+        ('machine-photos', 'hammer/hammer.hack-squat.webp'),
+        ('machine-photos', 'lifefitness/lifefitness.leg-press.webp'),
+        ('machine-photos', 'root-only.webp'),
+        ('machine-photos', '/leading-slash.webp'),
+        ('other-bucket', 'hammer/other.webp')
+      on conflict do nothing;
+    `);
+
+    // 뷰어 명단은 본인 행만 조회 가능 (A는 C의 행을 볼 수 없고, B는 0행)
+    expect((await as<{ user_id: string }>(A, `select user_id from public.machine_photo_viewers`)).rows).toEqual([{ user_id: A }]);
+    expect((await as<{ user_id: string }>(C, `select user_id from public.machine_photo_viewers`)).rows).toEqual([{ user_id: C }]);
+    expect((await as<{ user_id: string }>(B, `select user_id from public.machine_photo_viewers`)).rows).toEqual([]);
+
+    // 모두 approved=false일 때: 뷰어(A)는 정상 경로 2건 모두 읽고, 비뷰어(B)는 0건
+    const aFiles = (await as<{ name: string }>(
+      A, `select name from storage.objects where bucket_id = 'machine-photos' order by name`)).rows.map((r) => r.name);
+    expect(aFiles).toEqual(['hammer/hammer.hack-squat.webp', 'lifefitness/lifefitness.leg-press.webp']);
+    expect((await as(B, `select name from storage.objects where bucket_id = 'machine-photos'`)).rows).toEqual([]);
+    expect((await as('', `select name from storage.objects where bucket_id = 'machine-photos'`)).rows).toEqual([]);
+
+    // lifefitness 브랜드만 approved=true로 변경 후: B는 lifefitness 파일만 읽을 수 있음
+    await db.exec(`update public.machine_photo_brands set approved = true where brand_id = 'lifefitness'`);
+    const bFiles = (await as<{ name: string }>(
+      B, `select name from storage.objects where bucket_id = 'machine-photos' order by name`)).rows.map((r) => r.name);
+    expect(bFiles).toEqual(['lifefitness/lifefitness.leg-press.webp']);
+  });
+
+  it('비로그인(anon)과 로그인(A, B) 모두 명단·브랜드·저장함 쓰기가 차단된다', async () => {
+    // anon: machine_photo_viewers / machine_photo_brands 조회 및 쓰기 차단
+    await expect(asAnon(`select * from public.machine_photo_viewers`)).rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select * from public.machine_photo_brands`)).rejects.toThrow(/permission denied/);
+    await expect(asAnon(`insert into public.machine_photo_viewers (user_id) values ($1)`, [B])).rejects.toThrow(/permission denied/);
+    await expect(asAnon(`update public.machine_photo_brands set approved = true where brand_id = 'hammer'`)).rejects.toThrow(/permission denied/);
+
+    // anon: storage.objects(machine-photos) 조회 0건 및 쓰기 차단
+    expect((await asAnon(`select name from storage.objects where bucket_id = 'machine-photos'`)).rows).toEqual([]);
+    await expect(asAnon(`insert into storage.objects (bucket_id, name) values ('machine-photos', 'lifefitness/x.webp')`)).rejects.toThrow(/row-level security/);
+    expect((await asAnon(`update storage.objects set name = 'x/y.webp' where bucket_id = 'machine-photos'`)).affectedRows).toBe(0);
+    expect((await asAnon(`delete from storage.objects where bucket_id = 'machine-photos'`)).affectedRows).toBe(0);
+
+    // A(뷰어), B(비뷰어): machine_photo_viewers / machine_photo_brands 직접 쓰기 거부
+    for (const uid of [A, B]) {
+      await expect(as(uid, `insert into public.machine_photo_viewers (user_id) values ($1)`, [B])).rejects.toThrow(/permission denied/);
+      await expect(as(uid, `update public.machine_photo_viewers set user_id = $1`, [uid])).rejects.toThrow(/permission denied/);
+      await expect(as(uid, `delete from public.machine_photo_viewers where user_id = $1`, [A])).rejects.toThrow(/permission denied/);
+      await expect(as(uid, `insert into public.machine_photo_brands (brand_id, approved) values ('newbrand', true)`)).rejects.toThrow(/permission denied/);
+      await expect(as(uid, `update public.machine_photo_brands set approved = true where brand_id = 'hammer'`)).rejects.toThrow(/permission denied/);
+      await expect(as(uid, `delete from public.machine_photo_brands where brand_id = 'hammer'`)).rejects.toThrow(/permission denied/);
+
+      // storage.objects 쓰기 정책 없음 -> insert/update/delete 모두 차단
+      await expect(as(uid, `insert into storage.objects (bucket_id, name) values ('machine-photos', 'hammer/upload.webp')`)).rejects.toThrow(/row-level security/);
+      expect((await as(uid, `update storage.objects set name = 'hammer/hacked.webp' where bucket_id = 'machine-photos'`)).affectedRows).toBe(0);
+      expect((await as(uid, `delete from storage.objects where bucket_id = 'machine-photos'`)).affectedRows).toBe(0);
+    }
+  });
+
+  it('delete_my_account() 호출 시 machine_photo_viewers 행까지 삭제된다', async () => {
+    await db.exec(`
+      insert into auth.users (id) values ('${E}');
+      insert into public.machine_photo_viewers (user_id) values ('${E}');
+    `);
+    expect((await as<{ name: string }>(
+      E, `select name from storage.objects where bucket_id = 'machine-photos' order by name`)).rows).toHaveLength(2);
+
+    expect((await one<{ r: string }>(E, `select delete_my_account() r`)).r).toBe('deleted');
+    const leftViewer = await db.query<{ c: number }>(
+      `select count(*)::int c from public.machine_photo_viewers where user_id = $1`, [E]);
+    expect(leftViewer.rows[0].c).toBe(0);
+    // 다른 뷰어(A, C)는 유지됨
+    const remaining = await db.query<{ c: number }>(`select count(*)::int c from public.machine_photo_viewers`);
+    expect(remaining.rows[0].c).toBe(2);
+  });
+});
+
 describe('회원 탈퇴', () => {
   it('B 탈퇴: B의 모든 데이터(신고·차단 포함) 삭제, A는 그대로', async () => {
     expect((await one<{ r: string }>(B, `select delete_my_account() r`)).r).toBe('deleted');
@@ -412,26 +543,17 @@ describe('회원 탈퇴', () => {
     expect((await one<{ c: number }>(A, `select count(*)::int c from foods`)).c).toBeGreaterThan(0);
     expect((await one<{ c: number }>(A, `select count(*)::int c from group_members`)).c).toBe(1);
   });
-  it('A 탈퇴: 방장이던 그룹·신고 기록도 삭제', async () => {
+  it('A 탈퇴: 방장이던 그룹·신고·뷰어 명단 기록도 삭제', async () => {
     expect((await one<{ r: string }>(A, `select delete_my_account() r`)).r).toBe('deleted');
     expect(Number((await db.query<{ c: number }>(`select count(*) c from groups`)).rows[0].c)).toBe(0);
     expect(Number((await db.query<{ c: number }>(`select count(*) c from comment_reports`)).rows[0].c)).toBe(0);
+    expect(Number((await db.query<{ c: number }>(`select count(*) c from public.machine_photo_viewers where user_id = $1`, [A])).rows[0].c)).toBe(0);
   });
 });
 
 describe('마이그레이션 0007 멱등성 및 되돌리기 검증', () => {
   it('0007 두 번 실행해도 오류 없고, rollback 실행 후 0002·0004 상태로 복원된다', async () => {
-    const db2 = new PGlite({ extensions: { btree_gist } });
-    await db2.exec(`
-      create schema auth;
-      create table auth.users (id uuid primary key);
-      create function auth.uid() returns uuid language sql stable as $$
-        select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-      create role authenticated;
-      create role anon;
-      grant usage on schema auth to authenticated;
-      grant execute on function auth.uid() to authenticated;
-    `);
+    const db2 = await createMockSupabaseDb();
     const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();
     for (const f of files) {
       await db2.exec(readFileSync(MIGRATIONS + f, 'utf8'));
@@ -476,6 +598,89 @@ describe('마이그레이션 0007 멱등성 및 되돌리기 검증', () => {
     const reapplied = await db2.query<{ cr: string | null }>(`select to_regclass('public.comment_reports')::text cr`);
     expect(reapplied.rows[0].cr).toBe('comment_reports');
     await db2.close();
+  }, 60_000);
+});
+
+describe('마이그레이션 0008 멱등성 및 되돌리기 검증', () => {
+  it('0008 두 번 실행해도 오류 없고, rollback 2회 실행 후 0007 상태 복원 및 재적용이 가능하다', async () => {
+    const db3 = await createMockSupabaseDb();
+    const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();
+    for (const f of files) {
+      await db3.exec(readFileSync(MIGRATIONS + f, 'utf8'));
+    }
+
+    // 0008 두 번째 실행 (멱등성)
+    await db3.exec(readFileSync(MIGRATIONS + '0008_machine_photos.sql', 'utf8'));
+    const afterIdempotent = await db3.query<{
+      mv: string | null; mb: string | null; brand_cnt: number; bucket_cnt: number; policy_cnt: number;
+    }>(`
+      select to_regclass('public.machine_photo_viewers')::text mv,
+             to_regclass('public.machine_photo_brands')::text mb,
+             (select count(*)::int from public.machine_photo_brands) brand_cnt,
+             (select count(*)::int from storage.buckets where id = 'machine-photos') bucket_cnt,
+             (select count(*)::int from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'machine_photos_select_authenticated') policy_cnt
+    `);
+    expect(afterIdempotent.rows[0]).toEqual({
+      mv: 'machine_photo_viewers',
+      mb: 'machine_photo_brands',
+      brand_cnt: 12,
+      bucket_cnt: 1,
+      policy_cnt: 1,
+    });
+
+    // 객체와 뷰어 행이 있는 상태에서 rollback 2회 실행
+    await db3.exec(`
+      insert into auth.users (id) values ('${A}');
+      insert into public.machine_photo_viewers (user_id) values ('${A}');
+      insert into storage.objects (bucket_id, name) values ('machine-photos', 'hammer/hammer.hack-squat.webp');
+    `);
+    const rollbackSql = readFileSync(ROLLBACK_0008, 'utf8');
+    await db3.exec(rollbackSql);
+    await db3.exec(rollbackSql);
+
+    const afterRollback = await db3.query<{
+      mv: string | null; mb: string | null; bucket_cnt: number; obj_cnt: number; policy_cnt: number;
+    }>(`
+      select to_regclass('public.machine_photo_viewers')::text mv,
+             to_regclass('public.machine_photo_brands')::text mb,
+             (select count(*)::int from storage.buckets where id = 'machine-photos') bucket_cnt,
+             (select count(*)::int from storage.objects where bucket_id = 'machine-photos') obj_cnt,
+             (select count(*)::int from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'machine_photos_select_authenticated') policy_cnt
+    `);
+    expect(afterRollback.rows[0]).toEqual({
+      mv: null,
+      mb: null,
+      bucket_cnt: 0,
+      obj_cnt: 0,
+      policy_cnt: 0,
+    });
+
+    // delete_my_account()가 0007 상태로 복원되었는지 확인
+    const delSrcRollback = await db3.query<{ src: string }>(
+      `select prosrc src from pg_proc where oid = to_regprocedure('public.delete_my_account()')`);
+    expect(delSrcRollback.rows[0].src).toContain('comment_reports');
+    expect(delSrcRollback.rows[0].src).toContain('user_blocks');
+    expect(delSrcRollback.rows[0].src).not.toContain('machine_photo_viewers');
+
+    // rollback 후 0008 재적용 검증
+    await db3.exec(readFileSync(MIGRATIONS + '0008_machine_photos.sql', 'utf8'));
+    const reapplied = await db3.query<{
+      mv: string | null; mb: string | null; brand_cnt: number; bucket_cnt: number; policy_cnt: number; src: string;
+    }>(`
+      select to_regclass('public.machine_photo_viewers')::text mv,
+             to_regclass('public.machine_photo_brands')::text mb,
+             (select count(*)::int from public.machine_photo_brands) brand_cnt,
+             (select count(*)::int from storage.buckets where id = 'machine-photos') bucket_cnt,
+             (select count(*)::int from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'machine_photos_select_authenticated') policy_cnt,
+             (select prosrc from pg_proc where oid = to_regprocedure('public.delete_my_account()')) src
+    `);
+    expect(reapplied.rows[0].mv).toBe('machine_photo_viewers');
+    expect(reapplied.rows[0].mb).toBe('machine_photo_brands');
+    expect(reapplied.rows[0].brand_cnt).toBe(12);
+    expect(reapplied.rows[0].bucket_cnt).toBe(1);
+    expect(reapplied.rows[0].policy_cnt).toBe(1);
+    expect(reapplied.rows[0].src).toContain('machine_photo_viewers');
+    await db3.close();
   }, 60_000);
 });
 

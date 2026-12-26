@@ -1,7 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LineChart } from '../components/LineChart';
 import { PageHead, Sheet } from '../components/ui';
+import {
+  emptyMachinePhotoAccess,
+  isBrandPhotoEnabled,
+  loadMachinePhotoAccess,
+  requestMachinePhotoUrls,
+  type MachinePhotoAccess,
+} from '../data/machinePhotos';
 import { useStore } from '../data/store';
 import { distinctLoads, estimate1RM, personalRecords, PR_LABEL, progressByE1RM, progressByReps, progressByWeight } from '../domain/calc';
 import { EXERCISE_PRESETS } from '../domain/exercises';
@@ -27,7 +34,7 @@ const basisLabel = (b: LoadBasis) => (b === 'per_side' ? '한쪽당 중량' : '�
 const exTitle = (e: Exercise) => [e.name, e.equipmentVariant, e.subpart].filter(Boolean).join(' · ');
 
 export function TopSets() {
-  const { snap, patch, readOnly } = useStore();
+  const { snap, patch, readOnly, userId } = useStore();
   const [params, setParams] = useSearchParams();
   const group = params.get('g') ?? TOPSET_GROUPS[0].code;
   const exId = params.get('ex');
@@ -35,6 +42,17 @@ export function TopSets() {
   const [setForm, setSetForm] = useState<TopSet | 'new' | null>(null);
   const [mode, setMode] = useState<'weight' | 'reps' | 'e1rm'>('weight');
   const [load, setLoad] = useState<number | null>(null);
+  const [photoAccess, setPhotoAccess] = useState<MachinePhotoAccess>(emptyMachinePhotoAccess);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadMachinePhotoAccess(userId).then((acc) => {
+      if (!cancelled) setPhotoAccess(acc);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   const exercises = snap.exercises.filter((e) => e.muscleGroup === group && !e.archived);
   const ex = snap.exercises.find((e) => e.id === exId && e.muscleGroup === group) ?? null;
@@ -78,7 +96,7 @@ export function TopSets() {
               </span>
               {!readOnly && <button className="btn small primary" onClick={() => setSetForm('new')}><span className="t-cap">기록 추가</span></button>}
             </div>
-            <MachinePhoto ex={ex} readOnly={readOnly} />
+            <MachinePhoto ex={ex} readOnly={readOnly} access={photoAccess} userId={userId} />
             {sets.length === 0 ? (
               <div className="empty">
                 <p>아직 기록이 없습니다.</p>
@@ -146,13 +164,66 @@ export function TopSets() {
         </>
       )}
 
-      {addEx && <ExerciseForm group={group} onClose={() => setAddEx(false)} onSaved={(id) => { setAddEx(false); select(group, id); }} />}
+      {addEx && <ExerciseForm group={group} access={photoAccess} userId={userId} onClose={() => setAddEx(false)} onSaved={(id) => { setAddEx(false); select(group, id); }} />}
       {setForm && ex && <TopSetForm ex={ex} initial={setForm === 'new' ? null : setForm} onClose={() => setSetForm(null)} />}
     </>
   );
 }
 
-function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () => void; onSaved: (id: string) => void }) {
+function MachineCardVisual({
+  machine,
+  brandId,
+  access,
+  thumbUrl,
+  observeEl,
+}: {
+  machine: MachineCatalogEntry;
+  brandId: string;
+  access: MachinePhotoAccess;
+  thumbUrl?: string;
+  observeEl: (machineId: string, el: HTMLSpanElement | null) => void;
+}) {
+  const [failed, setFailed] = useState(false);
+  const [prevUrl, setPrevUrl] = useState(thumbUrl);
+  if (prevUrl !== thumbUrl) {
+    setPrevUrl(thumbUrl);
+    setFailed(false);
+  }
+  const allowed = isBrandPhotoEnabled(access, brandId);
+  const showPhoto = allowed && Boolean(thumbUrl) && !failed;
+  const setRef = useCallback(
+    (el: HTMLSpanElement | null) => {
+      observeEl(machine.id, el);
+    },
+    [machine.id, observeEl],
+  );
+
+  // 사진 권한이 없으면 원래 그림만 보인다
+  if (!allowed) return <MachineIcon name={machine.name} />;
+  return (
+    <span ref={setRef} className="machine-thumb-box" data-machine-id={machine.id}>
+      {showPhoto ? (
+        <img src={thumbUrl} alt="" loading="lazy" onError={() => setFailed(true)} />
+      ) : (
+        <MachineIcon name={machine.name} />
+      )}
+    </span>
+  );
+}
+
+function ExerciseForm({
+  group,
+  access,
+  userId,
+  onClose,
+  onSaved,
+}: {
+  group: string;
+  access: MachinePhotoAccess;
+  userId: string | null;
+  onClose: () => void;
+  onSaved: (id: string) => void;
+}) {
   const { saveExercise, snap } = useStore();
   const existing = new Set(snap.exercises.filter((e) => e.muscleGroup === group && !e.archived).map((e) => `${e.name}|${e.equipmentVariant ?? ''}`));
   const presets = (EXERCISE_PRESETS[group] ?? []).filter((p) => !existing.has(`${p.name}|${p.equipment ?? ''}`));
@@ -166,7 +237,83 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
   const [reloadTick, setReloadTick] = useState(0);
   const [machineQuery, setMachineQuery] = useState('');
   const [selectedMachineId, setSelectedMachineId] = useState<string | null>(null);
+  const [thumbUrls, setThumbUrls] = useState<Record<string, string>>({});
   const brand = MACHINE_BRANDS.find((b) => b.id === brandId) ?? null;
+  const brandAllowed = Boolean(brand && isBrandPhotoEnabled(access, brand.id));
+  const observerRef = useRef<IntersectionObserver | null>(null);
+  const observedElsRef = useRef(new Map<string, HTMLSpanElement>());
+  const requestedPathsRef = useRef(new Set<string>());
+  const pendingPathsRef = useRef(new Set<string>());
+  const flushTimerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    setThumbUrls({});
+    requestedPathsRef.current.clear();
+    pendingPathsRef.current.clear();
+    window.clearTimeout(flushTimerRef.current);
+
+    if (!brandId || !brandAllowed || typeof IntersectionObserver === 'undefined') {
+      observerRef.current?.disconnect();
+      observerRef.current = null;
+      return;
+    }
+
+    let cancelled = false;
+    const flushBatch = () => {
+      const batch = [...pendingPathsRef.current];
+      pendingPathsRef.current.clear();
+      if (batch.length === 0) return;
+      requestMachinePhotoUrls(batch, userId, access).then((urls) => {
+        if (cancelled || Object.keys(urls).length === 0) return;
+        setThumbUrls((prev) => ({ ...prev, ...urls }));
+      });
+    };
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        let added = false;
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const id = (entry.target as HTMLElement).dataset.machineId;
+          if (!id) continue;
+          io.unobserve(entry.target);
+          const path = `${brandId}/${id}.thumb.webp`;
+          if (requestedPathsRef.current.has(path)) continue;
+          requestedPathsRef.current.add(path);
+          pendingPathsRef.current.add(path);
+          added = true;
+        }
+        if (added) {
+          window.clearTimeout(flushTimerRef.current);
+          flushTimerRef.current = window.setTimeout(flushBatch, 16);
+        }
+      },
+      { rootMargin: '120px' },
+    );
+    observerRef.current = io;
+    for (const el of observedElsRef.current.values()) {
+      io.observe(el);
+    }
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(flushTimerRef.current);
+      io.disconnect();
+      if (observerRef.current === io) observerRef.current = null;
+    };
+  }, [brandId, brandAllowed, userId, access]);
+
+  const observeCardEl = useCallback((machineId: string, el: HTMLSpanElement | null) => {
+    const prev = observedElsRef.current.get(machineId);
+    if (prev && prev !== el) {
+      observerRef.current?.unobserve(prev);
+      observedElsRef.current.delete(machineId);
+    }
+    if (el) {
+      observedElsRef.current.set(machineId, el);
+      observerRef.current?.observe(el);
+    }
+  }, []);
 
   useEffect(() => {
     if (!brandId) {
@@ -299,7 +446,13 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
                                     }}
                                   >
                                     <span className="t-cap">
-                                      <MachineIcon name={m.name} />
+                                      <MachineCardVisual
+                                        machine={m}
+                                        brandId={brand.id}
+                                        access={access}
+                                        thumbUrl={thumbUrls[`${brand.id}/${m.id}.thumb.webp`]}
+                                        observeEl={observeCardEl}
+                                      />
                                       <b>{m.name}</b>
                                       <span>{[m.model, MODE_LABEL[m.mode], m.loadBasis === 'per_side' ? '한쪽당' : '총중량'].filter(Boolean).join(' · ')}</span>
                                     </span>

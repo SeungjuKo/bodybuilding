@@ -301,6 +301,32 @@ describe('public/sw.js 오프라인 새 판·캐시·푸시 검증', () => {
     expect(supa.res).toBeUndefined();
   });
 
+  it('동일 출처 비공개 머신 사진과 signed URL 요청은 가로채지도 캐시하지도 않는다', async () => {
+    const h = createSwHarness({
+      ...ALL_TEXTURES,
+      '/index.html': '<script src="/assets/index-V1.js"></script>',
+      '/assets/index-V1.js': 'v1',
+      '/__private_machine_photos/hammer/hammer.plate-loaded.chest-press.webp': 'secret-webp',
+      '/storage/v1/object/sign/machine-photos/hammer/hammer.plate-loaded.chest-press.webp': 'signed-webp',
+    });
+    await h.dispatchLifecycle('install');
+    await h.dispatchLifecycle('activate');
+
+    const priv = await h.dispatchFetch('/__private_machine_photos/hammer/hammer.plate-loaded.chest-press.webp');
+    expect(priv.res).toBeUndefined();
+
+    const signed = await h.dispatchFetch('/storage/v1/object/sign/machine-photos/hammer/hammer.plate-loaded.chest-press.webp?token=secret-token');
+    expect(signed.res).toBeUndefined();
+
+    const bucketPath = await h.dispatchFetch('/machine-photos/hammer/hammer.plate-loaded.chest-press.thumb.webp');
+    expect(bucketPath.res).toBeUndefined();
+
+    const shell = h.store.get('shell-v4')!;
+    expect(await shell.match('/__private_machine_photos/hammer/hammer.plate-loaded.chest-press.webp')).toBeUndefined();
+    expect(await shell.match('/storage/v1/object/sign/machine-photos/hammer/hammer.plate-loaded.chest-press.webp?token=secret-token')).toBeUndefined();
+    expect(await shell.match('/machine-photos/hammer/hammer.plate-loaded.chest-press.thumb.webp')).toBeUndefined();
+  });
+
   it('push 수신과 notificationclick 동작을 유지한다', async () => {
     const h = createSwHarness({
       ...ALL_TEXTURES,
