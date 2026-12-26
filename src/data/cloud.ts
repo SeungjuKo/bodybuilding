@@ -15,6 +15,8 @@ export interface GroupMember { userId: string; displayName: string; joinedAt: st
 export interface LeaderRow {
   userId: string; displayName: string; foodDays: number; workoutDays: number; weighDays: number; cardioKcal: number; mileage: number;
 }
+export type ReportReason = 'spam' | 'harassment' | 'hate' | 'sexual' | 'self_harm' | 'other';
+export interface BlockedUser { blockedId: string; displayName: string; createdAt: string }
 
 const unwrap = <T,>(r: { data: T; error: unknown }) => {
   if (r.error) throw r.error;
@@ -100,5 +102,20 @@ export const cloud = {
   /** 'deleted': 계정까지 삭제 · 'data_deleted': 기록만 삭제 (계정 삭제는 운영자 처리) */
   async deleteMyAccount(): Promise<string> {
     return unwrap(await db().rpc('delete_my_account')) as string;
+  },
+
+  async reportComment(commentId: string, reason: ReportReason, detail?: string): Promise<string> {
+    return unwrap(await db().rpc('report_comment', {
+      p_comment_id: commentId, p_reason: reason, p_detail: detail ?? '',
+    })) as string;
+  },
+  async blockUser(targetId: string): Promise<void> {
+    unwrap(await db().rpc('block_user', { p_target: targetId }));
+  },
+  async unblockUser(targetId: string): Promise<void> {
+    unwrap(await db().rpc('unblock_user', { p_target: targetId }));
+  },
+  async myBlocks(): Promise<BlockedUser[]> {
+    return camel<BlockedUser>(unwrap(await db().rpc('my_blocks')));
   },
 };

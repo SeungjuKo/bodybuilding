@@ -47,6 +47,7 @@ export interface Store {
   dismissStatus(): void;
   reload(): Promise<void>;
   refresh(): Promise<void>;
+  syncNow(): Promise<void>;
   ensureDay(date: string): Promise<void>;
   patch<T extends { id: string; version?: number }>(table: Table, row: T, changes: Partial<T>): Promise<void>;
   addMuscle(daily: DailyLog, code: string): Promise<void>;
@@ -64,6 +65,7 @@ export interface Store {
   saveProfile(changes: Partial<Profile>): Promise<void>;
   addComment(localDate: string, body: string): Promise<void>;
   deleteComment(c: Comment): Promise<void>;
+  removeCommentsByAuthor(authorId: string): void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -357,6 +359,7 @@ export function StoreProvider({ children, repo, userId = null, ownerId = userId,
       dismissStatus: () => setStatus({ kind: 'idle' }),
       reload,
       refresh,
+      syncNow: refresh,
       ensureDay,
       patch,
       async addMuscle(daily, code) {
@@ -463,6 +466,9 @@ export function StoreProvider({ children, repo, userId = null, ownerId = userId,
           setStatus({ kind: 'error', message: `댓글 삭제 실패: ${errMsg(e)}` });
           throw e;
         }
+      },
+      removeCommentsByAuthor(authorId) {
+        setSnap((s) => ({ ...s, comments: s.comments.filter((c) => c.authorId !== authorId) }));
       },
     }),
     [snap, today, timeZone, profile, ledger, ready, loadError, status, repo, readOnly, base, ownerId, userId, ownerName, canComment,

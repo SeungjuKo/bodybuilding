@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHead } from '../components/ui';
 import { authErrorKo, rpcErrorKo } from '../data/authErrors';
-import { cloud } from '../data/cloud';
+import { cloud, type BlockedUser } from '../data/cloud';
 import { appVersion } from '../data/errorLog';
 import { exportCsv, exportJson } from '../data/exportData';
 import { importLocal } from '../data/localRepo';
@@ -27,6 +27,7 @@ export function Settings() {
       {mode === 'supabase' && <ReminderSection />}
       <DataSection />
       {mode === 'supabase' && <PasswordSection />}
+      {mode === 'supabase' && <BlockSection />}
       <DangerSection />
       <p className="muted" style={{ fontSize: 12, textAlign: 'center' }}>
         {mode === 'supabase' ? '클라우드 저장' : '로컬 저장'} · {ENV} · {appVersion} · <Link to="/privacy" className="link">개인정보 처리방침</Link>
@@ -194,15 +195,99 @@ function PasswordSection() {
   );
 }
 
+function BlockSection() {
+  const { reload } = useStore();
+  const [blocks, setBlocks] = useState<BlockedUser[] | null>(null);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ text: string; err?: boolean } | null>(null);
+
+  const load = useCallback(async () => {
+    setLoadErr(null);
+    setBlocks(null);
+    try {
+      setBlocks(await cloud.myBlocks());
+    } catch (e) {
+      setLoadErr(rpcErrorKo(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function unblock(b: BlockedUser) {
+    if (busyId) return;
+    if (!confirm(`${b.displayName}님의 차단을 해제할까요?`)) return;
+    setBusyId(b.blockedId);
+    setMsg(null);
+    try {
+      await cloud.unblockUser(b.blockedId);
+      setBlocks((prev) => (prev ? prev.filter((item) => item.blockedId !== b.blockedId) : prev));
+      setMsg({ text: `${b.displayName}님의 차단을 해제했습니다.` });
+      reload().catch(() => {});
+    } catch (e) {
+      setMsg({ err: true, text: rpcErrorKo(e) });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <>
+      <div className="section-title">차단한 사람</div>
+      <section className="card" style={{ padding: '4px 16px' }}>
+        {loadErr ? (
+          <div style={{ padding: '14px 0', display: 'grid', gap: 10, justifyItems: 'start' }}>
+            <span className="err" role="alert">{loadErr}</span>
+            <button type="button" className="btn small" onClick={() => void load()}><span className="t-cap">다시 시도</span></button>
+          </div>
+        ) : blocks === null ? (
+          <div className="empty">불러오는 중…</div>
+        ) : blocks.length === 0 ? (
+          <div className="empty">차단한 사람이 없습니다.</div>
+        ) : (
+          blocks.map((b) => (
+            <div key={b.blockedId} className="list-row">
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{b.displayName}</div>
+                <div className="muted num" style={{ fontSize: 12 }}>
+                  {new Date(b.createdAt).toLocaleDateString('ko-KR')} 차단
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn small"
+                disabled={busyId === b.blockedId}
+                onClick={() => void unblock(b)}
+              >
+                <span className="t-cap">{busyId === b.blockedId ? '해제 중…' : '차단 해제'}</span>
+              </button>
+            </div>
+          ))
+        )}
+        {msg && (
+          <p className={msg.err ? 'err' : 'ok'} role={msg.err ? 'alert' : 'status'} style={{ margin: '8px 0 12px' }}>
+            {msg.text}
+          </p>
+        )}
+      </section>
+    </>
+  );
+}
+
 function DangerSection() {
   const { mode, snap } = useStore();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const lockRef = useRef(false);
   const word = mode === 'supabase' ? '탈퇴' : '삭제';
 
   async function run() {
+    if (busy || lockRef.current) return;
+    lockRef.current = true;
     setBusy(true);
     setMsg(null);
     try {
@@ -220,26 +305,49 @@ function DangerSection() {
     } catch (e) {
       setMsg(rpcErrorKo(e));
     } finally {
+      lockRef.current = false;
       setBusy(false);
     }
   }
   return (
     <>
       <div className="section-title">{mode === 'supabase' ? '회원 탈퇴' : '기록 초기화'}</div>
-      <section className="card" style={{ display: 'grid', gap: 8 }}>
+      <section className="card" style={{ display: 'grid', gap: 10 }}>
         {!open ? (
           <button className="btn danger block" onClick={() => setOpen(true)}><span className="t-cap">{mode === 'supabase' ? '탈퇴하고 모든 기록 삭제' : '이 기기의 모든 기록 삭제'}</span></button>
         ) : (
           <>
-            <p style={{ margin: 0, fontSize: 14 }}>
-              일일 기록 {snap.dailies.length}일, 음식 {snap.foods.length}건, 탑세트 {snap.topSets.length}건이 <b>되돌릴 수 없게</b> 삭제됩니다.
-              {mode === 'supabase' && ' 공유·그룹·댓글도 함께 사라집니다.'} 먼저 위에서 데이터를 내보내 두세요.
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }}>
+              아래 항목이 <b>되돌릴 수 없게</b> 삭제됩니다. 먼저 위에서 데이터를 내보내 두세요.
             </p>
-            <label className="field"><span>확인을 위해 ‘{word}’를 입력하세요</span><input value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
-            {msg && <span className="err">{msg}</span>}
+            <div className="danger-details">
+              <div>
+                <b>지워지는 것</b>
+                <ul>
+                  <li>일일 기록 <span className="num">{snap.dailies.length}</span>일 · 음식 <span className="num">{snap.foods.length}</span>건 · 탑세트 <span className="num">{snap.topSets.length}</span>건 · 목표 · 프로필{mode === 'supabase' ? ' · 알림 구독' : ''}</li>
+                  {mode === 'supabase' && (
+                    <>
+                      <li>내가 만든(그룹장인) 그룹 전체와 남의 그룹에서 내 참여 기록</li>
+                      <li>내 기록에 남이 쓴 댓글 및 내가 쓴 댓글, 신고·차단 기록</li>
+                    </>
+                  )}
+                </ul>
+              </div>
+              {mode === 'supabase' && (
+                <div>
+                  <b>남는 것</b>
+                  <ul>
+                    <li>남이 만든 그룹 자체는 유지되며, 내 이름과 기록만 빠집니다.</li>
+                    <li>매일 자동으로 만들어지는 암호화 백업본은 최대 30일간 보관된 뒤 자동으로 사라집니다.</li>
+                  </ul>
+                </div>
+              )}
+            </div>
+            <label className="field"><span>확인을 위해 ‘{word}’를 입력하세요</span><input value={typed} disabled={busy} onChange={(e) => setTyped(e.target.value)} /></label>
+            {msg && <span className="err" role="alert">{msg}</span>}
             <div className="form-actions">
-              <button className="btn ghost" onClick={() => { setOpen(false); setTyped(''); }}><span className="t-cap">취소</span></button>
-              <button className="btn danger" disabled={typed !== word || busy} onClick={run}><span className="t-cap">{busy ? '삭제 중…' : '영구 삭제'}</span></button>
+              <button className="btn ghost" disabled={busy} onClick={() => { setOpen(false); setTyped(''); setMsg(null); }}><span className="t-cap">취소</span></button>
+              <button className="btn danger" disabled={typed !== word || busy} onClick={run}><span className="t-cap">{busy ? '삭제 중…' : msg ? '다시 시도' : '영구 삭제'}</span></button>
             </div>
           </>
         )}
