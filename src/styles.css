@@ -2177,6 +2177,54 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .brand-mark { display: inline-grid; place-items: center; width: 52px; height: 34px; margin: 2px 0; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 800; letter-spacing: 0.02em; }
 .brand-btn.on .brand-mark { background: var(--clay-btn); color: var(--on-clay); }
 
+.machine-search {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  margin: 4px 0 8px;
+  border-radius: 10px;
+  border: 1px solid var(--well-border);
+  background-color: var(--recessed-surface);
+  box-shadow: var(--elev-recessed);
+  font-size: 16px;
+  color: var(--text);
+}
+.machine-search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.machine-load-err {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 10px 12px;
+  margin: 6px 0;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--recessed-surface);
+}
+.machine-series-list { display: grid; gap: 12px; }
+.machine-series-group { display: grid; gap: 6px; }
+.machine-series-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 2px 2px 0;
+  min-width: 0;
+}
+.machine-series-head > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.machine-disc-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
 .machine-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 6px; padding-top: 4px; }
 .machine-card {
   --lift: var(--elev-btn-mid);
@@ -2189,9 +2237,10 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   justify-items: center;
   gap: 2px;
   padding: 8px 6px;
+  min-width: 0;
 }
-.machine-card b { font-size: 13px; line-height: 1.25; font-weight: 600; }
-.machine-card span { font-size: 11px; color: var(--muted); }
+.machine-card b { font-size: 13px; line-height: 1.25; font-weight: 600; word-break: keep-all; overflow-wrap: anywhere; }
+.machine-card span { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
 .machine-card.on { --lift: 0px; }
 .machine-card.on::before,
 .machine-card.on::after { opacity: 0; }
