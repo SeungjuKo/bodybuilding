@@ -13,6 +13,7 @@ export interface MachineBrand {
   en: string;
   mark: string; // 배지 이니셜 (로고를 못 불러올 때)
   logo?: string; // 앱에 넣어 둔 공식 로고(가로형)
+  logoDarkSrc?: string; // 어두운 화면(@media prefers-color-scheme: dark) 전용 로고
   logoDark?: boolean; // 흰색 로고 전용 어두운 판
   note: string;
   machines: Machine[];
@@ -52,7 +53,7 @@ const PLATE_LOADED: Machine[] = [
 
 export const MACHINE_BRANDS: MachineBrand[] = [
   {
-    id: 'hammer', label: '해머 스트렝스', en: 'Hammer Strength', mark: 'HS', logo: '/brands/hammer-strength.svg', note: '원판 머신의 대명사',
+    id: 'hammer', label: '해머 스트렝스', en: 'Hammer Strength', mark: 'HS', logo: '/brands/hammer-strength.svg', logoDarkSrc: '/brands/hammer-strength-dark.svg', note: '원판 머신의 대명사',
     machines: [
       plate('아이소 래터럴 체스트 프레스', 'chest'),
       plate('아이소 래터럴 인클라인 프레스', 'chest'),
@@ -73,7 +74,7 @@ export const MACHINE_BRANDS: MachineBrand[] = [
     ],
   },
   {
-    id: 'lifefitness', label: '라이프 피트니스', en: 'Life Fitness', mark: 'LF', logo: '/brands/lifefitness.svg', note: '시그니처 시리즈 핀 머신',
+    id: 'lifefitness', label: '라이프 피트니스', en: 'Life Fitness', mark: 'LF', logo: '/brands/lifefitness.svg', logoDarkSrc: '/brands/lifefitness-dark.svg', note: '시그니처 시리즈 핀 머신',
     machines: [...SELECTORIZED, pin('힙 어덕터', 'legs'), pin('힙 앱덕터', 'legs')],
   },
   {
@@ -88,7 +89,7 @@ export const MACHINE_BRANDS: MachineBrand[] = [
     ],
   },
   {
-    id: 'cybex', label: '싸이벡스', en: 'Cybex', mark: 'CY', logo: '/brands/cybex.png', note: '이글 시리즈',
+    id: 'cybex', label: '싸이벡스', en: 'Cybex', mark: 'CY', logo: '/brands/cybex.png', logoDarkSrc: '/brands/cybex-dark.png', note: '이글 시리즈',
     machines: [...SELECTORIZED, pin('힙 어덕터', 'legs'), pin('힙 앱덕터', 'legs')],
   },
   {
@@ -109,7 +110,7 @@ export const MACHINE_BRANDS: MachineBrand[] = [
     ],
   },
   {
-    id: 'panatta', label: '파나타', en: 'Panatta', mark: 'PA', logo: '/brands/panatta.png', note: '이탈리아 프리미엄',
+    id: 'panatta', label: '파나타', en: 'Panatta', mark: 'PA', logo: '/brands/panatta.png', logoDarkSrc: '/brands/panatta-dark.png', note: '이탈리아 프리미엄',
     machines: [
       ...PLATE_LOADED,
       pin('컨버징 체스트 프레스', 'chest'),
@@ -120,7 +121,7 @@ export const MACHINE_BRANDS: MachineBrand[] = [
     ],
   },
   {
-    id: 'gym80', label: '짐80', en: 'gym80', mark: '80', logo: '/brands/gym80.png', note: '독일 원판 머신',
+    id: 'gym80', label: '짐80', en: 'gym80', mark: '80', logo: '/brands/gym80.png', logoDarkSrc: '/brands/gym80-dark.png', note: '독일 원판 머신',
     machines: [...PLATE_LOADED, pin('레그 익스텐션', 'legs'), pin('라잉 레그 컬', 'legs'), pin('랫 풀다운', 'back')],
   },
   {
@@ -132,15 +133,15 @@ export const MACHINE_BRANDS: MachineBrand[] = [
     machines: SELECTORIZED,
   },
   {
-    id: 'arsenal', label: '아스널 스트렝스', en: 'Arsenal Strength', mark: 'AS', logo: '/brands/arsenal.png', note: '원판 머신',
+    id: 'arsenal', label: '아스널 스트렝스', en: 'Arsenal Strength', mark: 'AS', logo: '/brands/arsenal.png', logoDarkSrc: '/brands/arsenal-dark.png', note: '원판 머신',
     machines: PLATE_LOADED,
   },
   {
-    id: 'newtech', label: '뉴텍', en: 'Newtech', mark: 'NT', logo: '/brands/newtech.png', note: '국내 헬스장에 흔함',
+    id: 'newtech', label: '뉴텍', en: 'Newtech', mark: 'NT', logo: '/brands/newtech.png', logoDarkSrc: '/brands/newtech-dark.png', note: '국내 헬스장에 흔함',
     machines: [...SELECTORIZED, ...PLATE_LOADED.filter((m) => ['핵 스쿼트', '레그 프레스', '로우'].includes(m.name))],
   },
   {
-    id: 'drax', label: '드랙스', en: 'DRAX', mark: 'DX', logo: '/brands/drax.png', note: '국내 원판·핀 머신',
+    id: 'drax', label: '드랙스', en: 'DRAX', mark: 'DX', logo: '/brands/drax.png', logoDarkSrc: '/brands/drax-dark.png', note: '국내 원판·핀 머신',
     machines: [...SELECTORIZED, ...PLATE_LOADED.filter((m) => ['핵 스쿼트', '레그 프레스', '인클라인 프레스'].includes(m.name))],
   },
 ];
