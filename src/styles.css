@@ -2209,9 +2209,17 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .machine-icon .mi-frame { stroke: var(--muted); stroke-width: 2.2; opacity: 0.7; }
 .machine-icon .mi-body { stroke: var(--accent); stroke-width: 2.6; }
 .ex-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.brand-logo { width: 28px; height: 28px; border-radius: 6px; object-fit: contain; background: #fff; margin-bottom: 2px; }
-.brand-logo.wide { width: 100%; max-width: min(100%, 82px); height: 28px; padding: 4px 6px; box-sizing: border-box; }
-.brand-logo.dark { background: #141210; }
+.brand-logo-wrap { display: flex; align-items: center; justify-content: center; width: 100%; height: 30px; margin-bottom: 2px; }
+.brand-logo { width: auto; height: auto; max-width: 100%; max-height: 28px; object-fit: contain; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.brand-logo.wide { max-width: min(100%, 86px); max-height: 26px; padding: 0; box-sizing: border-box; }
+.brand-logo-wrap[data-brand="panatta"] .brand-logo.wide { max-height: 30px; max-width: min(100%, 76px); }
+.brand-logo-wrap[data-brand="drax"] .brand-logo.wide { max-height: 29px; max-width: min(100%, 76px); }
+.brand-logo-wrap[data-brand="gym80"] .brand-logo.wide { max-height: 28px; max-width: min(100%, 72px); }
+.brand-logo-wrap[data-brand="hammer"] .brand-logo.wide { max-height: 25px; max-width: min(100%, 70px); }
+.brand-logo-wrap[data-brand="technogym"] .brand-logo.wide { max-height: 23px; max-width: min(100%, 84px); }
+.brand-logo-wrap[data-brand="lifefitness"] .brand-logo.wide,
+.brand-logo-wrap[data-brand="cybex"] .brand-logo.wide { max-width: min(100%, 88px); }
+.brand-logo.dark { width: 100%; max-width: min(100%, 82px); height: 25px; max-height: 25px; padding: 4px 6px; border-radius: 6px; background: #141210; }
 .brand-legal { margin: 8px 0 0; font-size: 11.5px; line-height: 1.45; word-break: keep-all; }
 .machine-photo { display: grid; gap: 8px; margin-bottom: 12px; }
 .machine-photo img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; background: var(--surface-2); }

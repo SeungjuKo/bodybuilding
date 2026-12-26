@@ -87,14 +87,20 @@ export function BrandBadge({ brand }: { brand: MachineBrand }) {
   const [failed, setFailed] = useState(false);
   const url = brandLogoUrl(brand);
   if (url && !failed) {
+    const cls = `brand-logo wide${brand.logoDark ? ' dark' : ''}`;
     return (
-      <img
-        className={`brand-logo wide${brand.logoDark ? ' dark' : ''}`}
-        src={url}
-        alt=""
-        loading="lazy"
-        onError={() => setFailed(true)}
-      />
+      <picture className="brand-logo-wrap" data-brand={brand.id}>
+        {brand.logoDarkSrc && (
+          <source media="(prefers-color-scheme: dark)" srcSet={brand.logoDarkSrc} />
+        )}
+        <img
+          className={cls}
+          src={url}
+          alt=""
+          loading="lazy"
+          onError={() => setFailed(true)}
+        />
+      </picture>
     );
   }
   return <span className="brand-mark" aria-hidden="true">{brand.mark}</span>;
