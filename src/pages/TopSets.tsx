@@ -176,7 +176,7 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
             <div className="brand-grid">
               {MACHINE_BRANDS.map((b) => (
                 <button key={b.id} type="button" className={`brand-btn ${b.id === brandId ? 'on' : ''}`} onClick={() => setBrandId(b.id)}>
-                  <span className="t-cap"><BrandBadge brand={b} /><b>{b.label}</b><span>{b.en}</span></span>
+                  <span className="t-cap"><BrandBadge brand={b} /><b>{b.label}</b></span>
                 </button>
               ))}
             </div>

@@ -2151,12 +2151,14 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 }
 .brand-btn .t-cap {
   display: grid;
-  gap: 1px;
+  gap: 3px;
   justify-items: center;
-  padding: 6px 4px;
+  padding: 6px 3px;
 }
-.brand-btn b { font-size: 13px; line-height: 1.2; }
-.brand-btn span { font-size: 11px; color: var(--muted); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.brand-btn b { font-size: 13px; line-height: 1.2; white-space: nowrap; max-width: 100%; }
+@media (max-width: 359px) {
+  .brand-btn b { font-size: 12px; letter-spacing: -0.02em; }
+}
 .brand-btn.on { --lift: 0px; }
 .brand-btn.on::before,
 .brand-btn.on::after { opacity: 0; }
@@ -2172,7 +2174,7 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 }
 .brand-btn.on b { font-weight: 800; }
 .brand-btn.on span { color: var(--accent-text); font-weight: 600; }
-.brand-mark { display: inline-grid; place-items: center; width: 30px; height: 22px; border-radius: 6px; background: var(--text); color: var(--bg); font-size: 11px; font-weight: 800; letter-spacing: 0.02em; margin-bottom: 2px; }
+.brand-mark { display: inline-grid; place-items: center; width: 52px; height: 34px; margin: 2px 0; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 800; letter-spacing: 0.02em; }
 .brand-btn.on .brand-mark { background: var(--clay-btn); color: var(--on-clay); }
 
 .machine-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 6px; padding-top: 4px; }
@@ -2209,17 +2211,19 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .machine-icon .mi-frame { stroke: var(--muted); stroke-width: 2.2; opacity: 0.7; }
 .machine-icon .mi-body { stroke: var(--accent); stroke-width: 2.6; }
 .ex-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.brand-logo-wrap { display: flex; align-items: center; justify-content: center; width: 100%; height: 30px; margin-bottom: 2px; }
-.brand-logo { width: auto; height: auto; max-width: 100%; max-height: 28px; object-fit: contain; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
-.brand-logo.wide { max-width: min(100%, 86px); max-height: 26px; padding: 0; box-sizing: border-box; }
-.brand-logo-wrap[data-brand="panatta"] .brand-logo.wide { max-height: 30px; max-width: min(100%, 76px); }
-.brand-logo-wrap[data-brand="drax"] .brand-logo.wide { max-height: 29px; max-width: min(100%, 76px); }
-.brand-logo-wrap[data-brand="gym80"] .brand-logo.wide { max-height: 28px; max-width: min(100%, 72px); }
-.brand-logo-wrap[data-brand="hammer"] .brand-logo.wide { max-height: 25px; max-width: min(100%, 70px); }
-.brand-logo-wrap[data-brand="technogym"] .brand-logo.wide { max-height: 23px; max-width: min(100%, 84px); }
-.brand-logo-wrap[data-brand="lifefitness"] .brand-logo.wide,
-.brand-logo-wrap[data-brand="cybex"] .brand-logo.wide { max-width: min(100%, 88px); }
-.brand-logo.dark { width: 100%; max-width: min(100%, 82px); height: 25px; max-height: 25px; padding: 4px 6px; border-radius: 6px; background: #141210; }
+.brand-logo-wrap { display: flex; align-items: center; justify-content: center; width: 100%; height: 38px; padding-inline: 5px; box-sizing: border-box; }
+.brand-logo { width: auto; height: auto; max-width: 100%; max-height: 36px; object-fit: contain; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.brand-logo.wide { max-width: min(100%, 95px); max-height: 32px; padding: 0; box-sizing: border-box; }
+.brand-logo-wrap[data-brand="panatta"] .brand-logo.wide { max-height: 37px; max-width: min(100%, 88px); }
+.brand-logo-wrap[data-brand="drax"] .brand-logo.wide { max-height: 35px; max-width: min(100%, 90px); }
+.brand-logo-wrap[data-brand="gym80"] .brand-logo.wide { max-height: 34px; max-width: min(100%, 80px); }
+.brand-logo-wrap[data-brand="hammer"] .brand-logo.wide { height: 33px; max-height: 33px; max-width: min(100%, 84px); }
+.brand-logo-wrap[data-brand="arsenal"] .brand-logo.wide { max-height: 29px; max-width: min(100%, 94px); }
+.brand-logo-wrap[data-brand="newtech"] .brand-logo.wide { max-height: 28px; max-width: min(100%, 95px); }
+.brand-logo-wrap[data-brand="technogym"] .brand-logo.wide { max-height: 26px; max-width: min(100%, 92px); }
+.brand-logo-wrap[data-brand="lifefitness"] .brand-logo.wide { width: 96px; max-width: 100%; }
+.brand-logo-wrap[data-brand="cybex"] .brand-logo.wide { max-width: min(100%, 96px); }
+.brand-logo.dark { width: 100%; max-width: min(100%, 92px); height: 30px; max-height: 30px; padding: 4px 7px; border-radius: 6px; background: #141210; }
 .brand-legal { margin: 8px 0 0; font-size: 11.5px; line-height: 1.45; word-break: keep-all; }
 .machine-photo { display: grid; gap: 8px; margin-bottom: 12px; }
 .machine-photo img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; background: var(--surface-2); }
