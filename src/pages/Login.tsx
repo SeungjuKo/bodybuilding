@@ -85,19 +85,19 @@ export function Login() {
           <Turnstile onToken={onToken} resetKey={resetKey} />
           {msg && <span className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</span>}
           <button className="btn primary block" disabled={busy}>
-            {busy ? '처리 중…' : mode === 'in' ? '로그인' : mode === 'up' ? '가입하기' : '재설정 메일 보내기'}
+            <span className="t-cap">{busy ? '처리 중…' : mode === 'in' ? '로그인' : mode === 'up' ? '가입하기' : '재설정 메일 보내기'}</span>
           </button>
           {KAKAO && mode === 'in' && (
-            <button type="button" className="btn block kakao" onClick={kakao}>카카오로 계속하기</button>
+            <button type="button" className="btn block kakao" onClick={kakao}><span className="t-cap">카카오로 계속하기</span></button>
           )}
           <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
-            {mode !== 'in' && <button type="button" className="btn ghost small" onClick={() => { setMode('in'); setMsg(null); }}>로그인으로</button>}
-            {mode === 'in' && SIGNUP_OPEN && <button type="button" className="btn ghost small" onClick={() => { setMode('up'); setMsg(null); }}>계정 만들기</button>}
-            {mode === 'in' && <button type="button" className="btn ghost small" onClick={() => { setMode('forgot'); setMsg(null); }}>비밀번호를 잊었어요</button>}
+            {mode !== 'in' && <button type="button" className="btn ghost small" onClick={() => { setMode('in'); setMsg(null); }}><span className="t-cap">로그인으로</span></button>}
+            {mode === 'in' && SIGNUP_OPEN && <button type="button" className="btn ghost small" onClick={() => { setMode('up'); setMsg(null); }}><span className="t-cap">계정 만들기</span></button>}
+            {mode === 'in' && <button type="button" className="btn ghost small" onClick={() => { setMode('forgot'); setMsg(null); }}><span className="t-cap">비밀번호를 잊었어요</span></button>}
           </div>
           {!SIGNUP_OPEN && mode === 'in' && <p className="muted" style={{ fontSize: 13, margin: 0 }}>지금은 초대받은 사람만 가입할 수 있습니다.</p>}
         </form>
-        <Link to="/privacy" className="muted" style={{ fontSize: 13 }}>개인정보 처리방침</Link>
+        <Link to="/privacy" className="muted" style={{ fontSize: 13, minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 10px' }}>개인정보 처리방침</Link>
       </div>
     </div>
   );

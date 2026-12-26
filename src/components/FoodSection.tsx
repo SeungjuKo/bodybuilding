@@ -116,7 +116,7 @@ function FoodForm({ initial, onSubmit, onCancel, submitLabel, library }: {
             <label className="field"><span>먹은 시각</span>
               <input type="time" value={d.time} required onChange={(e) => setD({ ...d, time: e.target.value })} />
             </label>
-            <button type="button" className="btn ghost" onClick={() => setD({ ...d, time: clockTime(new Date()) })}>지금 시각</button>
+            <button type="button" className="btn ghost" onClick={() => setD({ ...d, time: clockTime(new Date()) })}><span className="t-cap">지금 시각</span></button>
           </div>
         )}
         {errors.time && !d.time && <span className="err">{errors.time}</span>}
@@ -140,12 +140,12 @@ function FoodForm({ initial, onSubmit, onCancel, submitLabel, library }: {
           </span>
           {errors.protein && <span className="err">{errors.protein}</span>}
         </label>
-        {!onCancel && <button className="btn primary" disabled={saving}>{saving ? '저장…' : submitLabel}</button>}
+        {!onCancel && <button className="btn primary" disabled={saving}><span className="t-cap">{saving ? '저장…' : submitLabel}</span></button>}
       </div>
       {onCancel && (
         <div className="form-actions">
-          <button type="button" className="btn ghost" onClick={onCancel}>취소</button>
-          <button className="btn primary" disabled={saving}>{saving ? '저장 중…' : submitLabel}</button>
+          <button type="button" className="btn ghost" onClick={onCancel}><span className="t-cap">취소</span></button>
+          <button className="btn primary" disabled={saving}><span className="t-cap">{saving ? '저장 중…' : submitLabel}</span></button>
         </div>
       )}
     </form>
@@ -206,19 +206,19 @@ export function FoodSection({ daily, foods, isFuture, legacy, openedAt }: { open
               <li key={f.id} className="food-item">
                 {!readOnly && (
                   <button className={`star-btn ${favByName.has(normalizeFoodName(f.name)) ? 'on' : ''}`} aria-label={`${f.name} 즐겨찾기`}
-                    aria-pressed={favByName.has(normalizeFoodName(f.name))} onClick={() => toggleFav(f)}>★</button>
+                    aria-pressed={favByName.has(normalizeFoodName(f.name))} onClick={() => toggleFav(f)}><span className="t-cap">★</span></button>
                 )}
                 <div className="name">
                   <time className="food-clock" dateTime={f.eatenAt ?? f.createdAt}>{displayTime(clockTime(new Date(f.eatenAt ?? f.createdAt)))}</time>
                   {readOnly ? f.name : (
-                    <button className="name" style={{ background: 'none', border: 0, textAlign: 'left', padding: 0, minHeight: 44, cursor: 'pointer' }}
+                    <button className="name food-name-btn" data-tactile="flat" style={{ background: 'none', border: 0, textAlign: 'left', padding: 0, minHeight: 44, cursor: 'pointer' }}
                       onClick={() => setEditing(f.id)}>
                       {f.name}
                     </button>
                   )}
                 </div>
                 <span className="nums num">{fmtKcal(f.kcal)} kcal · {fmtProtein(f.proteinG)} g</span>
-                {!readOnly && <button className="icon-btn" aria-label={`${f.name} 삭제`} onClick={() => deleteFood(f).catch(() => {})}>✕</button>}
+                {!readOnly && <button className="icon-btn" aria-label={`${f.name} 삭제`} onClick={() => deleteFood(f).catch(() => {})}><span className="t-cap">✕</span></button>}
               </li>
             ),
           )}
@@ -232,7 +232,7 @@ export function FoodSection({ daily, foods, isFuture, legacy, openedAt }: { open
               await copyFoods(daily, prev.foods).catch(() => {});
               setBusy(false);
             }}>
-              {shortDate(prev.daily.localDate)} 식단 그대로 복사 ({prev.foods.length}건 · {fmtKcal(prev.foods.reduce((s, f) => s + f.kcal, 0))} kcal)
+              <span className="t-cap">{shortDate(prev.daily.localDate)} 식단 그대로 복사 ({prev.foods.length}건 · {fmtKcal(prev.foods.reduce((s, f) => s + f.kcal, 0))} kcal)</span>
             </button>
           )}
           {quick.length > 0 && (
@@ -245,7 +245,7 @@ export function FoodSection({ daily, foods, isFuture, legacy, openedAt }: { open
                     await addFood({ name: q.name, kcal: q.kcal, protein: q.proteinG }).catch(() => {});
                     setBusy(false);
                   }}>
-                    {q.favoriteId && <span className="star on">★</span>}{q.name} <span className="muted num">{fmtKcal(q.kcal)}</span>
+                    <span className="t-cap">{q.favoriteId && <span className="star on">★</span>}{q.name} <span className="muted num">{fmtKcal(q.kcal)}</span></span>
                   </button>
                 ))}
               </div>

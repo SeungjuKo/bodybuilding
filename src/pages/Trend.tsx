@@ -46,8 +46,8 @@ export function Trend() {
           <p className="muted" style={{ margin: 0 }}>진행 중인 목표가 없습니다.</p>
         )}
         <div className="tg-actions">
-          <Link to={`${base}/goals`} className="btn small ghost">모든 목표</Link>
-          {!readOnly && <Link to="/goals/new" className="btn small primary">새 목표</Link>}
+          <Link to={`${base}/goals`} className="btn small ghost"><span className="t-cap">모든 목표</span></Link>
+          {!readOnly && <Link to="/goals/new" className="btn small primary"><span className="t-cap">새 목표</span></Link>}
         </div>
       </section>
 
@@ -70,7 +70,7 @@ export function Trend() {
             {canApply && (
               <button className="btn primary block" style={{ marginTop: 10 }}
                 onClick={() => { if (confirm(`목표 칼로리를 ${fmtKcal(est.suggestedBudget!)}kcal로 바꿀까요? 지난 날의 마일리지도 새 값으로 다시 계산됩니다.`)) patch('goals', goal, { kcalBudget: est.suggestedBudget! }).catch(() => {}); }}>
-                목표 칼로리를 {fmtKcal(est.suggestedBudget!)}kcal로 바꾸기
+                <span className="t-cap">목표 칼로리를 {fmtKcal(est.suggestedBudget!)}kcal로 바꾸기</span>
               </button>
             )}
             <p className="hint" style={{ marginTop: 8 }}>

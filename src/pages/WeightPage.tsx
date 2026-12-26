@@ -42,7 +42,7 @@ export function WeightBody() {
     <>
       <div className="seg wide" style={{ marginBottom: 12 }}>
         {([30, 90, 365, 0] as Range[]).map((r) => (
-          <button key={r} className={range === r ? 'on' : ''} onClick={() => setRange(r)}>{r ? (r === 365 ? '1년' : `${r}일`) : '전체'}</button>
+          <button key={r} className={range === r ? 'on' : ''} onClick={() => setRange(r)}><span className="t-cap">{r ? (r === 365 ? '1년' : `${r}일`) : '전체'}</span></button>
         ))}
       </div>
       <section className="card"><TrendChart {...t} /></section>

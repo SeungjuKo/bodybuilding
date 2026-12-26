@@ -43,9 +43,9 @@ export function MachinePhoto({ ex, readOnly }: { ex: Exercise; readOnly: boolean
     <div className="machine-photo">
       {photo && <img src={photo} alt={`${ex.name} 사진`} />}
       <div className="mp-actions">
-        {!readOnly && <button type="button" className="btn small" onClick={() => input.current?.click()}>{photo ? '사진 바꾸기' : '📷 내 머신 사진'}</button>}
-        {!readOnly && photo && <button type="button" className="btn small ghost" onClick={remove}>지우기</button>}
-        {brand && <a className="btn small ghost" href={machinePhotoSearchUrl(brand, ex.name)} target="_blank" rel="noopener noreferrer">실제 사진 찾아보기 ↗</a>}
+        {!readOnly && <button type="button" className="btn small" onClick={() => input.current?.click()}><span className="t-cap">{photo ? '사진 바꾸기' : '📷 내 머신 사진'}</span></button>}
+        {!readOnly && photo && <button type="button" className="btn small ghost" onClick={remove}><span className="t-cap">지우기</span></button>}
+        {brand && <a className="btn small ghost" href={machinePhotoSearchUrl(brand, ex.name)} target="_blank" rel="noopener noreferrer"><span className="t-cap">실제 사진 찾아보기 ↗</span></a>}
       </div>
       {err && <span className="err">{err}</span>}
       <input ref={input} type="file" accept="image/*" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />

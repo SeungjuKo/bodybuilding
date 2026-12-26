@@ -9,7 +9,7 @@ export function PageHead({ title, back, right }: { title: ReactNode; back?: stri
     <header className="page-head">
       {back && (
         <button className="back" aria-label="뒤로" onClick={() => (typeof back === 'string' ? nav(back) : nav(-1))}>
-          ‹
+          <span className="t-cap">‹</span>
         </button>
       )}
       <h1>{title}</h1>
@@ -35,7 +35,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       <div className="sheet" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
           <h2>{title}</h2>
-          <button className="btn small ghost" onClick={onClose}>닫기</button>
+          <button className="btn small ghost" onClick={onClose}><span className="t-cap">닫기</span></button>
         </div>
         {children}
       </div>

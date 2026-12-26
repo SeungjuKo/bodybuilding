@@ -44,8 +44,8 @@ export function InstallBanner() {
           await deferred!.userChoice.catch(() => null);
           deferred = null;
           close();
-        }}>설치</button>
-        <button className="icon-btn" aria-label="닫기" onClick={close}>✕</button>
+        }}><span className="t-cap">설치</span></button>
+        <button className="icon-btn" aria-label="닫기" onClick={close}><span className="t-cap">✕</span></button>
       </div>
     );
   }
@@ -53,7 +53,7 @@ export function InstallBanner() {
     return (
       <div className="install">
         <span>Safari 아래쪽 <b>공유 버튼</b> → <b>홈 화면에 추가</b>로 앱처럼 쓸 수 있어요. 알림도 이렇게 설치해야 받을 수 있습니다.</span>
-        <button className="icon-btn" aria-label="닫기" onClick={close}>✕</button>
+        <button className="icon-btn" aria-label="닫기" onClick={close}><span className="t-cap">✕</span></button>
       </div>
     );
   }

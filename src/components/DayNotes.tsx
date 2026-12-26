@@ -26,7 +26,7 @@ export function DayNotes({ daily }: { daily: DailyLog }) {
           {[1, 2, 3, 4, 5].map((n) => (
             <button key={n} role="radio" aria-checked={cond === n} aria-label={`${n} ${CONDITION_LABEL[n]}`} className={`cond-btn ${cond === n ? 'on' : ''}`} disabled={readOnly}
               onClick={() => patch('daily_logs', daily, { condition: cond === n ? null : n }).catch(() => {})}>
-              <b className="num">{n}</b><span>{CONDITION_LABEL[n]}</span>
+              <span className="t-cap"><b className="num">{n}</b><span>{CONDITION_LABEL[n]}</span></span>
             </button>
           ))}
         </div>
@@ -51,7 +51,7 @@ export function DayNotes({ daily }: { daily: DailyLog }) {
             <div className="form-actions" style={{ marginTop: 8 }}>
               <span className="hint" style={{ flex: 1, alignSelf: 'center' }}>기록을 공유한 사람도 볼 수 있어요</span>
               <button className="btn primary small" disabled={memo === (daily.memo ?? '')}
-                onClick={() => patch('daily_logs', daily, { memo: memo.trim() ? memo : null }).catch(() => {})}>메모 저장</button>
+                onClick={() => patch('daily_logs', daily, { memo: memo.trim() ? memo : null }).catch(() => {})}><span className="t-cap">메모 저장</span></button>
             </div>
           </>
         )}

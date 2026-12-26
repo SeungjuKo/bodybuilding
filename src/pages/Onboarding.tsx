@@ -63,8 +63,8 @@ function ProfileStep() {
         <span><Link to="/privacy" target="_blank" className="link">개인정보 수집·이용</Link>에 동의합니다 (필수). 이메일과 직접 입력한 체중·식단·운동 기록을 저장하며, 내가 허락한 사람에게만 공유됩니다.</span>
       </label>
       {err && <span className="err">{err}</span>}
-      <button className="btn primary block" disabled={busy} onClick={next}>{busy ? '저장 중…' : '다음'}</button>
-      <button className="btn ghost small" onClick={() => supabase?.auth.signOut()}>다른 계정으로 로그인</button>
+      <button className="btn primary block" disabled={busy} onClick={next}><span className="t-cap">{busy ? '저장 중…' : '다음'}</span></button>
+      <button className="btn ghost small" onClick={() => supabase?.auth.signOut()}><span className="t-cap">다른 계정으로 로그인</span></button>
     </section>
   );
 }
@@ -82,7 +82,7 @@ function GoalStep() {
       {mode === 'local' && (
         <section className="card" style={{ display: 'grid', gap: 8 }}>
           <span className="muted" style={{ fontSize: 14 }}>다른 기기에서 받은 백업 파일이 있나요?</span>
-          <button className="btn" onClick={() => fileRef.current?.click()}>백업 파일 가져오기</button>
+          <button className="btn" onClick={() => fileRef.current?.click()}><span className="t-cap">백업 파일 가져오기</span></button>
           <input ref={fileRef} type="file" accept="application/json" hidden onChange={async (e) => {
             const file = e.target.files?.[0];
             if (!file) return;

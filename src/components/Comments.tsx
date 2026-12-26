@@ -30,7 +30,7 @@ export function Comments({ date }: { date: string }) {
             <b>{c.authorId === userId ? '나' : c.authorName}</b>
             <span className="muted">{new Date(c.createdAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
             {(c.authorId === userId || (!readOnly && ownerId === userId)) && (
-              <button className="icon-btn" aria-label="댓글 삭제" onClick={() => confirm('댓글을 삭제할까요?') && deleteComment(c).catch(() => {})}>✕</button>
+              <button className="icon-btn" aria-label="댓글 삭제" onClick={() => confirm('댓글을 삭제할까요?') && deleteComment(c).catch(() => {})}><span className="t-cap">✕</span></button>
             )}
           </div>
           <p>{c.body}</p>
@@ -40,7 +40,7 @@ export function Comments({ date }: { date: string }) {
       {canComment && (
         <div className="comment-form">
           <textarea value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder="댓글 입력" rows={2} />
-          <button className="btn primary" disabled={busy || !text.trim()} onClick={send}>등록</button>
+          <button className="btn primary" disabled={busy || !text.trim()} onClick={send}><span className="t-cap">등록</span></button>
         </div>
       )}
     </section>

@@ -118,7 +118,7 @@ export function GoalForm({ goal, onSaved, onCancel, submitLabel }: {
       <div className="field"><span>목표 종류</span>
         <div className="seg wide">
           {(['cut', 'maintain', 'bulk'] as GoalType[]).map((t) => (
-            <button type="button" key={t} className={f.goalType === t ? 'on' : ''} onClick={() => set('goalType', t)}>{GOAL_TYPE_LABEL[t]}</button>
+            <button type="button" key={t} className={f.goalType === t ? 'on' : ''} onClick={() => set('goalType', t)}><span className="t-cap">{GOAL_TYPE_LABEL[t]}</span></button>
           ))}
         </div>
       </div>
@@ -147,7 +147,7 @@ export function GoalForm({ goal, onSaved, onCancel, submitLabel }: {
       </label>
 
       <button type="button" className="btn ghost small" style={{ justifySelf: 'start' }} onClick={() => set('advanced', !f.advanced)}>
-        {f.advanced ? '▾' : '▸'} 고급 설정
+        <span className="t-cap">{f.advanced ? '▾' : '▸'} 고급 설정</span>
       </button>
       {f.advanced && (
         <div style={{ display: 'grid', gap: 10 }}>
@@ -159,8 +159,8 @@ export function GoalForm({ goal, onSaved, onCancel, submitLabel }: {
           </label>
           <div className="field"><span>목표 체중 경로</span>
             <div className="seg wide">
-              <button type="button" className={f.pathMode === 'reach_target' ? 'on' : ''} onClick={() => set('pathMode', 'reach_target')}>마감일에 목표 도달</button>
-              <button type="button" className={f.pathMode === 'daily_delta' ? 'on' : ''} onClick={() => set('pathMode', 'daily_delta')}>하루 고정 변화량</button>
+              <button type="button" className={f.pathMode === 'reach_target' ? 'on' : ''} onClick={() => set('pathMode', 'reach_target')}><span className="t-cap">마감일에 목표 도달</span></button>
+              <button type="button" className={f.pathMode === 'daily_delta' ? 'on' : ''} onClick={() => set('pathMode', 'daily_delta')}><span className="t-cap">하루 고정 변화량</span></button>
             </div>
           </div>
           {f.pathMode === 'daily_delta' && (
@@ -172,8 +172,8 @@ export function GoalForm({ goal, onSaved, onCancel, submitLabel }: {
       )}
       {err && <span className="err">{err}</span>}
       <div className="form-actions">
-        {onCancel && <button type="button" className="btn ghost" onClick={onCancel}>취소</button>}
-        <button className="btn primary" disabled={saving}>{saving ? '저장 중…' : submitLabel ?? (goal ? '목표 저장' : '목표 만들기')}</button>
+        {onCancel && <button type="button" className="btn ghost" onClick={onCancel}><span className="t-cap">취소</span></button>}
+        <button className="btn primary" disabled={saving}><span className="t-cap">{saving ? '저장 중…' : submitLabel ?? (goal ? '목표 저장' : '목표 만들기')}</span></button>
       </div>
     </form>
   );

@@ -52,9 +52,9 @@ function AccountSection() {
         </label>
         <div className="form-actions">
           <button className="btn primary" disabled={!name.trim() || name.trim() === profile?.displayName}
-            onClick={() => saveProfile({ displayName: name.trim() }).catch(() => {})}>이름 저장</button>
+            onClick={() => saveProfile({ displayName: name.trim() }).catch(() => {})}><span className="t-cap">이름 저장</span></button>
         </div>
-        <button className="btn block" onClick={() => supabase?.auth.signOut()}>로그아웃</button>
+        <button className="btn block" onClick={() => supabase?.auth.signOut()}><span className="t-cap">로그아웃</span></button>
       </section>
     </>
   );
@@ -118,7 +118,7 @@ function ReminderSection() {
           <>
             <div className="list-row" style={{ padding: 0, border: 0 }}>
               <span>이 기기로 알림 받기</span>
-              <button className={`btn small ${on ? '' : 'primary'}`} disabled={on == null} onClick={toggle}>{on ? '끄기' : '켜기'}</button>
+              <button className={`btn small ${on ? '' : 'primary'}`} disabled={on == null} onClick={toggle}><span className="t-cap">{on ? '끄기' : '켜기'}</span></button>
             </div>
             {hourSelect('체중 기록 알림 (그날 체중이 비어 있으면)', 'reminderWeightHour')}
             {hourSelect('식단 기록 알림 (그날 음식이 비어 있으면)', 'reminderFoodHour')}
@@ -141,15 +141,15 @@ function DataSection() {
       <section className="card" style={{ display: 'grid', gap: 8 }}>
         <p className="muted" style={{ fontSize: 13, margin: 0 }}>CSV는 엑셀·구글 시트에서 바로 열 수 있습니다.</p>
         <div className="grid2">
-          <button className="btn" onClick={() => exportCsv(snap, 'daily')}>일일 기록 CSV</button>
-          <button className="btn" onClick={() => exportCsv(snap, 'foods')}>음식 CSV</button>
-          <button className="btn" onClick={() => exportCsv(snap, 'topsets')}>탑세트 CSV</button>
-          <button className="btn" onClick={() => exportJson(snap)}>전체 백업 JSON</button>
+          <button className="btn" onClick={() => exportCsv(snap, 'daily')}><span className="t-cap">일일 기록 CSV</span></button>
+          <button className="btn" onClick={() => exportCsv(snap, 'foods')}><span className="t-cap">음식 CSV</span></button>
+          <button className="btn" onClick={() => exportCsv(snap, 'topsets')}><span className="t-cap">탑세트 CSV</span></button>
+          <button className="btn" onClick={() => exportJson(snap)}><span className="t-cap">전체 백업 JSON</span></button>
         </div>
         {mode === 'local' && (
           <>
             <p className="muted" style={{ fontSize: 13, margin: '8px 0 0' }}>로컬 모드는 이 브라우저에만 저장됩니다. 기기를 바꾸기 전 백업 파일을 받아 두세요.</p>
-            <button className="btn" onClick={() => fileRef.current?.click()}>백업 파일 가져오기</button>
+            <button className="btn" onClick={() => fileRef.current?.click()}><span className="t-cap">백업 파일 가져오기</span></button>
             <input ref={fileRef} type="file" accept="application/json" hidden onChange={async (e) => {
               const file = e.target.files?.[0];
               e.target.value = '';
@@ -188,7 +188,7 @@ function PasswordSection() {
           <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
         </label>
         {msg && <span className={msg.ok ? 'ok' : 'err'}>{msg.text}</span>}
-        <div className="form-actions"><button className="btn primary" disabled={!pw} onClick={save}>변경</button></div>
+        <div className="form-actions"><button className="btn primary" disabled={!pw} onClick={save}><span className="t-cap">변경</span></button></div>
       </section>
     </>
   );
@@ -228,7 +228,7 @@ function DangerSection() {
       <div className="section-title">{mode === 'supabase' ? '회원 탈퇴' : '기록 초기화'}</div>
       <section className="card" style={{ display: 'grid', gap: 8 }}>
         {!open ? (
-          <button className="btn danger block" onClick={() => setOpen(true)}>{mode === 'supabase' ? '탈퇴하고 모든 기록 삭제' : '이 기기의 모든 기록 삭제'}</button>
+          <button className="btn danger block" onClick={() => setOpen(true)}><span className="t-cap">{mode === 'supabase' ? '탈퇴하고 모든 기록 삭제' : '이 기기의 모든 기록 삭제'}</span></button>
         ) : (
           <>
             <p style={{ margin: 0, fontSize: 14 }}>
@@ -238,8 +238,8 @@ function DangerSection() {
             <label className="field"><span>확인을 위해 ‘{word}’를 입력하세요</span><input value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
             {msg && <span className="err">{msg}</span>}
             <div className="form-actions">
-              <button className="btn ghost" onClick={() => { setOpen(false); setTyped(''); }}>취소</button>
-              <button className="btn danger" disabled={typed !== word || busy} onClick={run}>{busy ? '삭제 중…' : '영구 삭제'}</button>
+              <button className="btn ghost" onClick={() => { setOpen(false); setTyped(''); }}><span className="t-cap">취소</span></button>
+              <button className="btn danger" disabled={typed !== word || busy} onClick={run}><span className="t-cap">{busy ? '삭제 중…' : '영구 삭제'}</span></button>
             </div>
           </>
         )}

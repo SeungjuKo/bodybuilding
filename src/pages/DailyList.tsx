@@ -44,20 +44,20 @@ export function DailyList() {
           onChange={(e) => { if (isDateKey(e.target.value)) { remember(); nav(`${base}/daily/${e.target.value}`); } }} />
       } />
       <div className="seg wide" role="tablist" style={{ marginBottom: 14 }}>
-        <button role="tab" aria-selected={tab === 'month'} className={tab === 'month' ? 'on' : ''} onClick={() => setTab('month')}>달력</button>
-        <button role="tab" aria-selected={tab === 'week'} className={tab === 'week' ? 'on' : ''} onClick={() => setTab('week')}>주간 통계</button>
+        <button role="tab" aria-selected={tab === 'month'} className={tab === 'month' ? 'on' : ''} onClick={() => setTab('month')}><span className="t-cap">달력</span></button>
+        <button role="tab" aria-selected={tab === 'week'} className={tab === 'week' ? 'on' : ''} onClick={() => setTab('week')}><span className="t-cap">주간 통계</span></button>
       </div>
 
       {tab === 'month' ? (
         <>
           <div className="month-head">
-            <button className="icon-btn" aria-label="이전 달" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
+            <button className="icon-btn" aria-label="이전 달" onClick={() => setMonth(shiftMonth(month, -1))}><span className="t-cap">‹</span></button>
             <h2 className="num">{y}년 {m}월</h2>
-            <button className="icon-btn" aria-label="다음 달" onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
+            <button className="icon-btn" aria-label="다음 달" onClick={() => setMonth(shiftMonth(month, 1))}><span className="t-cap">›</span></button>
           </div>
           <MonthCalendar month={month} onOpen={remember} />
           {month !== today.slice(0, 7) && (
-            <button className="btn small ghost" style={{ marginTop: 8 }} onClick={() => setMonth(today.slice(0, 7))}>이번 달로</button>
+            <button className="btn small ghost" style={{ marginTop: 8 }} onClick={() => setMonth(today.slice(0, 7))}><span className="t-cap">이번 달로</span></button>
           )}
           <h2 className="list-head">{m}월 기록</h2>
           <DailyTable dailies={days} onOpen={remember} />
