@@ -6,11 +6,11 @@
 
 ---
 
-## 1. 브랜드별 공식 카탈로그 대조 현황 (총 12개 브랜드 · 1,231대 · 78개 시리즈)
+## 1. 브랜드별 공식 카탈로그 대조 현황 (총 12개 브랜드 · 1,237대 · 78개 시리즈)
 
 | 브랜드 | 공식 원전 전체 개수 | 앱 수록 개수 (단종 포함) | 시리즈 수 | 차이와 이유 | 주요 출처 |
 | --- | ---: | ---: | ---: | --- | --- |
-| 해머 스트렝스 | 115 | 85 (10) | 5 | 사이트맵 115개 중 `accessories/*` 7개(범퍼·바벨·덤벨·케틀벨·볼), `benches/racks/storage` 14개, 단품 노르딕 1개, 중복 단축 URL 6개, LF 브랜드(`life-fitness-*`) 13개 분리 제외(대신 `life-fitness-*`는 라이프 피트니스에 수록) | `https://www.lifefitness.com/en-us/sitemap.xml` |
+| 해머 스트렝스 | 115 | 91 (12) | 5 | 사이트맵 `hammer-strength`/`plate-loaded`/`selectorized`/`benches` 115개 중 `accessories/*` 7개(범퍼·바벨·덤벨·케틀벨·볼), 프리웨이트 벤치/랙/스토리지 16개, `Assisted Nordic Ham` 1개, 중복 단축 URL, LF 브랜드(`life-fitness-*`) 13개(라이프 피트니스로 분리) 제외 (`iso-lateral-decline-chest-press`·`iso-lateral-leg-extension`·`iso-lateral-t-bar-row`·`mts-iso-lateral-shoulder-press`·`mts-iso-lateral-triceps-extension`·`smith-machine(HSSM)` 반영) | `https://www.lifefitness.com/en-us/sitemap.xml` |
 | 라이프 피트니스 | 193 | 95 (1) | 7 | 사이트맵 193개(+LF Signature PL 12개 포함) 중 `racks/benches/storage` 90여개, 카테고리 인덱스 4개, 가정용 4종(`G2/G4/G7 Home Gym`, `Fit 3 Multi Gym`), 중복 슬러그 2개 제외 | `https://www.lifefitness.com/en-us/sitemap.xml` |
 | 테크노짐 | 135 | 129 (22) | 7 | 정비 명세표 135개 중 Pure `Glute-Ham` / `Adjustable Decline Abdominal` / `Lower Back` 벤치 및 구형 `P8/P9`·올림피아 벤치 6종 제외.<br>**참고**: 공식 본사(`technogym.com`)는 봇 차단(403), 한국 공식몰(`technogymkr.com`)은 `리폼·유니카·키네시스 퍼스널·덤벨/벤치` 등 가정·부티크 품목만 판매하므로 상업용 셀렉션/퓨어 라인업은 정비 명세표(`maestrowellness.com`)를 출처로 사용했다. | `https://maestrowellness.com/reparation-musculation-technogym-selection-700-900-paris/` 외 3개 정비표<br>`https://www.technogymkr.com/product/list.html?cate_no=88` |
 | 싸이벡스 | 149 | 103 (37) | 7 | 사이트맵 `cybex-products` 127개 중 유산소(Arc Trainer·R/V 시리즈·IC5·SPARC), 콘솔(50L/70T), 벤치·랙·덤벨·스토리지 46개 제외 + LF Support Hub 공식 매뉴얼 검증 `VR3(12000~12220)` 22종 추가 | `https://www.lifefitness.com/en-us/sitemap.xml`<br>Life Fitness Support Hub Cybex VR3 Manual |
