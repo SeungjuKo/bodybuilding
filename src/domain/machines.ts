@@ -12,8 +12,8 @@ export interface MachineBrand {
   label: string; // 기구·변형 칸에 들어가는 이름
   en: string;
   mark: string; // 배지 이니셜 (로고를 못 불러올 때)
-  domain?: string; // 로고(사이트 아이콘)를 가져올 공식 사이트
-  logo?: string; // 앱에 넣어 둔 공식 로고(가로형) — 있으면 사이트 아이콘보다 우선
+  logo?: string; // 앱에 넣어 둔 공식 로고(가로형)
+  logoDark?: boolean; // 흰색 로고 전용 어두운 판
   note: string;
   machines: Machine[];
 }
@@ -73,11 +73,11 @@ export const MACHINE_BRANDS: MachineBrand[] = [
     ],
   },
   {
-    id: 'lifefitness', label: '라이프 피트니스', en: 'Life Fitness', mark: 'LF', domain: 'lifefitness.com', note: '시그니처 시리즈 핀 머신',
+    id: 'lifefitness', label: '라이프 피트니스', en: 'Life Fitness', mark: 'LF', logo: '/brands/lifefitness.svg', note: '시그니처 시리즈 핀 머신',
     machines: [...SELECTORIZED, pin('힙 어덕터', 'legs'), pin('힙 앱덕터', 'legs')],
   },
   {
-    id: 'technogym', label: '테크노짐', en: 'Technogym', mark: 'TG', domain: 'technogym.com', note: '셀렉션 · 퓨어 스트렝스',
+    id: 'technogym', label: '테크노짐', en: 'Technogym', mark: 'TG', logo: '/brands/technogym.svg', note: '셀렉션 · 퓨어 스트렝스',
     machines: [
       ...SELECTORIZED,
       plate('퓨어 체스트 프레스', 'chest'),
@@ -92,7 +92,7 @@ export const MACHINE_BRANDS: MachineBrand[] = [
     machines: [...SELECTORIZED, pin('힙 어덕터', 'legs'), pin('힙 앱덕터', 'legs')],
   },
   {
-    id: 'matrix', label: '매트릭스', en: 'Matrix', mark: 'MX', domain: 'matrixfitness.com', note: '울트라 · 매그넘',
+    id: 'matrix', label: '매트릭스', en: 'Matrix', mark: 'MX', logo: '/brands/matrix.svg', logoDark: true, note: '울트라 · 매그넘',
     machines: [
       pin('컨버징 체스트 프레스', 'chest'),
       pin('펙 플라이 / 리어 델트', 'chest'),
@@ -109,7 +109,7 @@ export const MACHINE_BRANDS: MachineBrand[] = [
     ],
   },
   {
-    id: 'panatta', label: '파나타', en: 'Panatta', mark: 'PA', domain: 'panattasport.com', note: '이탈리아 프리미엄',
+    id: 'panatta', label: '파나타', en: 'Panatta', mark: 'PA', logo: '/brands/panatta.png', note: '이탈리아 프리미엄',
     machines: [
       ...PLATE_LOADED,
       pin('컨버징 체스트 프레스', 'chest'),
@@ -120,27 +120,27 @@ export const MACHINE_BRANDS: MachineBrand[] = [
     ],
   },
   {
-    id: 'gym80', label: '짐80', en: 'gym80', mark: '80', domain: 'gym80.de', note: '독일 원판 머신',
+    id: 'gym80', label: '짐80', en: 'gym80', mark: '80', logo: '/brands/gym80.png', note: '독일 원판 머신',
     machines: [...PLATE_LOADED, pin('레그 익스텐션', 'legs'), pin('라잉 레그 컬', 'legs'), pin('랫 풀다운', 'back')],
   },
   {
-    id: 'nautilus', label: '노틸러스', en: 'Nautilus', mark: 'NA', domain: 'nautilus.com', note: '핀 머신',
+    id: 'nautilus', label: '노틸러스', en: 'Nautilus', mark: 'NA', logo: '/brands/nautilus.svg', logoDark: true, note: '핀 머신',
     machines: SELECTORIZED,
   },
   {
-    id: 'precor', label: '프리코', en: 'Precor', mark: 'PR', domain: 'precor.com', note: '핀 머신',
+    id: 'precor', label: '프리코', en: 'Precor', mark: 'PR', logo: '/brands/precor.svg', logoDark: true, note: '핀 머신',
     machines: SELECTORIZED,
   },
   {
-    id: 'arsenal', label: '아스널 스트렝스', en: 'Arsenal Strength', mark: 'AS', domain: 'arsenalstrength.com', note: '원판 머신',
+    id: 'arsenal', label: '아스널 스트렝스', en: 'Arsenal Strength', mark: 'AS', logo: '/brands/arsenal.png', note: '원판 머신',
     machines: PLATE_LOADED,
   },
   {
-    id: 'newtech', label: '뉴텍', en: 'Newtech', mark: 'NT', logo: '/brands/newtech.png', domain: 'ntws.co.kr', note: '국내 헬스장에 흔함',
+    id: 'newtech', label: '뉴텍', en: 'Newtech', mark: 'NT', logo: '/brands/newtech.png', note: '국내 헬스장에 흔함',
     machines: [...SELECTORIZED, ...PLATE_LOADED.filter((m) => ['핵 스쿼트', '레그 프레스', '로우'].includes(m.name))],
   },
   {
-    id: 'drax', label: '드랙스', en: 'DRAX', mark: 'DX', logo: '/brands/drax.png', domain: 'draxfit.com', note: '국내 원판·핀 머신',
+    id: 'drax', label: '드랙스', en: 'DRAX', mark: 'DX', logo: '/brands/drax.png', note: '국내 원판·핀 머신',
     machines: [...SELECTORIZED, ...PLATE_LOADED.filter((m) => ['핵 스쿼트', '레그 프레스', '인클라인 프레스'].includes(m.name))],
   },
 ];
@@ -151,9 +151,8 @@ export const machinesFor = (brand: MachineBrand, group: string) => brand.machine
 /** 기구·변형 칸 값으로 회사 찾기 */
 export const brandByLabel = (label: string | null) => MACHINE_BRANDS.find((b) => b.label === label) ?? null;
 
-/** 회사 로고: 공식 사이트 아이콘을 그때그때 불러온다 (앱에 파일로 넣지 않음) */
-export const brandLogoUrl = (b: MachineBrand) =>
-  b.logo ?? (b.domain ? `https://www.google.com/s2/favicons?domain=${b.domain}&sz=128` : null);
+/** 회사 로고: 앱에 넣어 둔 공식 파일만 쓴다 (외부 호출 없음) */
+export const brandLogoUrl = (b: MachineBrand) => b.logo ?? null;
 
 /** 실제 머신 사진 검색 (새 창) */
 export const machinePhotoSearchUrl = (b: MachineBrand, machine: string) =>
