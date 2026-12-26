@@ -145,6 +145,42 @@ const GROOVE_START = polarOnDial(DIAL_START_DEG);
 const GROOVE_END = polarOnDial(DIAL_START_DEG + DIAL_SWEEP_DEG);
 const GROOVE_PATH = `M ${GROOVE_START.x.toFixed(1)} ${GROOVE_START.y.toFixed(1)} A ${DIAL_R} ${DIAL_R} 0 1 1 ${GROOVE_END.x.toFixed(1)} ${GROOVE_END.y.toFixed(1)}`;
 
+const ARC_STOPS: ReadonlyArray<[number, readonly [number, number, number]]> = [
+  [0.0, [250, 242, 220]],  // #FAF2DC 따뜻한 크림 (135°, 시작)
+  [0.36, [243, 179, 104]], // #F3B368 살구빛 오렌지
+  [0.68, [219, 121, 58]],  // #DB793A 주황
+  [1.0, [160, 66, 32]],    // #A04220 테라코타 점토 (405°, 목표)
+];
+
+function arcColorAt(t: number): string {
+  const clamped = Math.max(0, Math.min(1, t));
+  for (let i = 0; i < ARC_STOPS.length - 1; i++) {
+    const [t0, c0] = ARC_STOPS[i];
+    const [t1, c1] = ARC_STOPS[i + 1];
+    if (clamped <= t1) {
+      const k = (clamped - t0) / (t1 - t0);
+      const r = Math.round(c0[0] + (c1[0] - c0[0]) * k);
+      const g = Math.round(c0[1] + (c1[1] - c0[1]) * k);
+      const b = Math.round(c0[2] + (c1[2] - c0[2]) * k);
+      return `rgb(${r} ${g} ${b})`;
+    }
+  }
+  return 'rgb(160 66 32)';
+}
+
+// 135°~405° 전체 270° 링에 고정된 각도별 그라데이션 조각 (진행률 마스크로 잘라 표시)
+const ARC_SEGMENTS = Array.from({ length: 60 }, (_, i) => {
+  const a0 = DIAL_START_DEG + (i / 60) * DIAL_SWEEP_DEG - (i === 0 ? 7 : 0.7);
+  const a1 = DIAL_START_DEG + ((i + 1) / 60) * DIAL_SWEEP_DEG + (i === 59 ? 7 : 0.7);
+  const p0 = polarOnDial(a0);
+  const p1 = polarOnDial(a1);
+  return {
+    key: i,
+    d: `M ${p0.x.toFixed(2)} ${p0.y.toFixed(2)} A ${DIAL_R} ${DIAL_R} 0 0 1 ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
+    color: arcColorAt((i + 0.5) / 60),
+  };
+});
+
 /** 오늘 체중: 스톤 다이얼 + ±0.1 조절 + 직접 입력 + 기록 */
 function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, onSave }: {
   measured: number | null;
@@ -163,7 +199,11 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const knobRef = useRef<SVGGElement | null>(null);
   const dragRef = useRef<DialDragState | null>(null);
-  const arcGradId = useId();
+  const grooveMaskId = useId();
+  const grooveSoftId = useId();
+  const arcFillMaskId = useId();
+  const arcGlowMaskId = useId();
+  const arcGlowId = useId();
   const knobGradId = useId();
   const knobShadowId = useId();
 
@@ -310,25 +350,57 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
             onKeyDown={onDialKeyDown}
           >
             <defs>
-              <linearGradient id={arcGradId} x1="15%" y1="85%" x2="88%" y2="25%">
-                <stop offset="0%" stopColor="#C3924F" />
-                <stop offset="55%" stopColor="#B46F50" />
-                <stop offset="100%" stopColor="#8E472A" />
-              </linearGradient>
-              <radialGradient id={knobGradId} cx="32%" cy="28%" r="72%">
-                <stop offset="0%" stopColor="#DFA07D" />
-                <stop offset="45%" stopColor="#B46F50" />
-                <stop offset="100%" stopColor="#76351B" />
+              <mask id={grooveMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
+                <path d={GROOVE_PATH} fill="none" stroke="#FFFFFF" strokeWidth="22" strokeLinecap="round" />
+              </mask>
+              <filter id={grooveSoftId} filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
+                <feGaussianBlur stdDeviation="2.0" />
+              </filter>
+              <mask id={arcFillMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
+                {fillPath && <path d={fillPath} fill="none" stroke="#FFFFFF" strokeWidth="16" strokeLinecap="round" />}
+              </mask>
+              <mask id={arcGlowMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
+                {fillPath && <path d={fillPath} fill="none" stroke="#FFFFFF" strokeWidth="20" strokeLinecap="round" />}
+              </mask>
+              <filter id={arcGlowId} filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
+                <feGaussianBlur stdDeviation="2.6" />
+              </filter>
+              <radialGradient id={knobGradId} cx="36%" cy="32%" r="72%">
+                <stop offset="0%" stopColor="#BA6D4A" />
+                <stop offset="55%" stopColor="#9C4D2E" />
+                <stop offset="100%" stopColor="#733017" />
               </radialGradient>
-              <filter id={knobShadowId} x="-40%" y="-40%" width="180%" height="180%">
-                <feDropShadow dx="3" dy="4" stdDeviation="3.2" floodColor="#3B210E" floodOpacity="0.42" />
+              <filter id={knobShadowId} filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
+                <feDropShadow dx="2" dy="4.5" stdDeviation="3.5" floodColor="#2C1608" floodOpacity="0.50" />
               </filter>
             </defs>
 
-            {/* 파인 홈 (목표가 없으면 홈만 조용히 표시) */}
-            <path d={GROOVE_PATH} fill="none" stroke="var(--inset-light)" strokeWidth="26" strokeLinecap="round" transform="translate(1.2, 1.2)" opacity="0.65" />
-            <path d={GROOVE_PATH} fill="none" stroke="var(--groove)" strokeWidth="24" strokeLinecap="round" />
-            <path d={GROOVE_PATH} fill="none" stroke="var(--inset-dark)" strokeWidth="22" strokeLinecap="round" transform="translate(-1, -1)" opacity="0.28" />
+            {/* 깊이 파인 U자 홈 (좌상단 안쪽 벽 어둡고 우하단 모서리는 밝게 빛받음) */}
+            <path d={GROOVE_PATH} fill="none" stroke="var(--groove-rim-hi)" strokeWidth="25" strokeLinecap="round" transform="translate(1.6, 1.6)" />
+            <path d={GROOVE_PATH} fill="none" stroke="var(--groove-rim-lo)" strokeWidth="24.5" strokeLinecap="round" transform="translate(-1.4, -1.4)" />
+            <path d={GROOVE_PATH} fill="none" stroke="var(--groove-deep)" strokeWidth="22" strokeLinecap="round" />
+            <g mask={`url(#${grooveMaskId})`}>
+              <g filter={`url(#${grooveSoftId})`}>
+                <path
+                  d={GROOVE_PATH}
+                  fill="none"
+                  stroke="var(--groove)"
+                  strokeWidth="16"
+                  strokeLinecap="round"
+                  transform="translate(2.8, 2.8)"
+                  opacity="0.88"
+                />
+                <path
+                  d={GROOVE_PATH}
+                  fill="none"
+                  stroke="var(--groove-rim-lo)"
+                  strokeWidth="18"
+                  strokeLinecap="round"
+                  transform="translate(-3.4, -3.4)"
+                  opacity="0.65"
+                />
+              </g>
+            </g>
 
             {dial.hasArc && (
               <>
@@ -344,13 +416,28 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
                 ))}
 
                 {fillPath && (
-                  <path d={fillPath} fill="none" stroke={`url(#${arcGradId})`} strokeWidth="15" strokeLinecap="round" />
+                  <>
+                    {/* 홈 안쪽 가장자리 따뜻한 번짐 */}
+                    <g mask={`url(#${arcGlowMaskId})`}>
+                      <g filter={`url(#${arcGlowId})`} opacity="0.60">
+                        {ARC_SEGMENTS.map((seg) => (
+                          <path key={seg.key} d={seg.d} fill="none" stroke={seg.color} strokeWidth="19" strokeLinecap="butt" />
+                        ))}
+                      </g>
+                    </g>
+                    {/* 고정 270도 각도 그라데이션 채움 (시작=크림 → 중간=주황 → 목표=테라코타) */}
+                    <g mask={`url(#${arcFillMaskId})`}>
+                      {ARC_SEGMENTS.map((seg) => (
+                        <path key={seg.key} d={seg.d} fill="none" stroke={seg.color} strokeWidth="17" strokeLinecap="butt" />
+                      ))}
+                    </g>
+                  </>
                 )}
 
-                <text x="58" y="255" textAnchor="middle" fill="var(--muted)" fontSize="12" fontWeight="700" className="num">
+                <text x="104" y="259" textAnchor="middle" fill="var(--muted)" fontSize="12" fontWeight="700" className="num">
                   시작 {dial.startKg!.toFixed(1)}
                 </text>
-                <text x="242" y="255" textAnchor="middle" fill="var(--accent-text)" fontSize="12" fontWeight="700" className="num">
+                <text x="196" y="259" textAnchor="middle" fill="var(--accent-text)" fontSize="12" fontWeight="700" className="num">
                   목표 {dial.targetKg!.toFixed(1)}
                 </text>
 
@@ -367,7 +454,6 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
                     {/* 최소 44x44px 이상 터치 영역 */}
                     <circle cx={knobPos.x} cy={knobPos.y} r="24" fill="transparent" />
                     <circle cx={knobPos.x} cy={knobPos.y} r="15.5" fill={`url(#${knobGradId})`} />
-                    <circle cx={knobPos.x - 5} cy={knobPos.y - 5} r="4.2" fill="#FFF3E6" opacity="0.32" />
                   </g>
                 )}
               </>
