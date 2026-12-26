@@ -4,12 +4,18 @@ import {
   computeWeightDial,
   DIAL_CX,
   DIAL_CY,
+  DIAL_SETTLE_DURATION_MS,
   DIAL_START_DEG,
   DIAL_SWEEP_DEG,
+  easeOutCubic,
+  interpolateDialProgress,
   pointerToProgress,
   polarOnDial,
+  progressToAngleDeg,
   progressToKg,
+  progressToTenths,
   shortestAngleDelta,
+  snappedProgressForTenths,
   startDialDrag,
   stepDialDrag,
 } from './weightDial';
@@ -275,6 +281,143 @@ describe('체중 다이얼 계산', () => {
       const backInside = stepDialDrag(state, vecAt(155).dx, vecAt(155).dy);
       expect(backInside.state.arcDeg).toBeCloseTo(20, 6);
       expect(backInside.progress).toBeCloseTo(20 / DIAL_SWEEP_DEG, 6);
+    });
+  });
+
+  describe('연속 각도와 0.1kg 이산 값 분리 및 정착 보간', () => {
+    it('연속 각도는 미세 이동마다 연속 변하지만 0.1kg 값은 반올림된 칸에서만 바뀐다', () => {
+      const goal = { baseWeightTenths: 760, targetKg: 72 }; // 4.0kg = 40칸, 칸당 6.75°
+      let state = startDialDrag(vecAt(135).dx, vecAt(135).dy, 0);
+
+      // 0°에서 1°씩 3번 이동: 각도는 1°, 2°, 3° 연속 증가하지만 값은 계속 76.0kg(760 tenths)
+      for (const stepDeg of [136, 137, 138]) {
+        const res = stepDialDrag(state, vecAt(stepDeg).dx, vecAt(stepDeg).dy);
+        state = res.state;
+        const visualDeg = progressToAngleDeg(res.progress);
+        expect(visualDeg).toBeCloseTo(stepDeg, 5);
+        expect(progressToTenths(76, 72, res.progress)).toBe(760);
+        // 정착 목표는 아직 0(135°), 보이는 각도는 이미 stepDeg(136~138°)로 분리됨
+        expect(snappedProgressForTenths(goal, 760)).toBe(0);
+        expect(visualDeg).toBeGreaterThan(progressToAngleDeg(snappedProgressForTenths(goal, 760)));
+      }
+
+      // 3.4°를 넘어 4°(139°) 이동하면 반올림이 75.9kg(759 tenths)로 바뀜
+      const crossStep = stepDialDrag(state, vecAt(139).dx, vecAt(139).dy);
+      expect(progressToAngleDeg(crossStep.progress)).toBeCloseTo(139, 5);
+      expect(progressToTenths(76, 72, crossStep.progress)).toBe(759);
+      expect(snappedProgressForTenths(goal, 759)).toBeCloseTo(0.025, 6);
+    });
+
+    it('놓았을 때 가장 가까운 0.1kg 정착 자리로 180ms ease-out 보간되며 60Hz/120Hz 독립적이고 튕기지 않는다', () => {
+      const goal = { baseWeightTenths: 760, targetKg: 72 };
+      // 73.976kg (progress=0.506)에서 놓음 → 가장 가까운 0.1kg은 74.0kg (progress=0.5)
+      const releaseProgress = 0.506;
+      const tenths = progressToTenths(76, 72, releaseProgress);
+      expect(tenths).toBe(740);
+      const settleTarget = snappedProgressForTenths(goal, tenths);
+      expect(settleTarget).toBeCloseTo(0.5, 6);
+
+      // 60Hz(16.67ms * 3 = 50ms)와 120Hz(8.33ms * 6 = 50ms)에서 같은 경과시간이면 같은 위치
+      const s0 = interpolateDialProgress(releaseProgress, settleTarget, 0);
+      expect(s0.progress).toBeCloseTo(releaseProgress, 6);
+      expect(s0.done).toBe(false);
+
+      const s60 = interpolateDialProgress(releaseProgress, settleTarget, (1000 / 60) * 3);
+      const s120 = interpolateDialProgress(releaseProgress, settleTarget, (1000 / 120) * 6);
+      expect(s60.progress).toBeCloseTo(s120.progress, 9);
+
+      // 경과시간 내내 [settleTarget, releaseProgress] 범위를 벗어나지 않고(튕김·오버슈트 없음) 단조 감소
+      let prev = releaseProgress;
+      for (let t = 10; t <= DIAL_SETTLE_DURATION_MS; t += 10) {
+        const sample = interpolateDialProgress(releaseProgress, settleTarget, t);
+        expect(sample.progress).toBeLessThanOrEqual(prev + 1e-12);
+        expect(sample.progress).toBeGreaterThanOrEqual(settleTarget - 1e-12);
+        prev = sample.progress;
+      }
+
+      const sEnd = interpolateDialProgress(releaseProgress, settleTarget, DIAL_SETTLE_DURATION_MS);
+      expect(sEnd.progress).toBeCloseTo(settleTarget, 9);
+      expect(sEnd.done).toBe(true);
+      expect(easeOutCubic(0)).toBe(0);
+      expect(easeOutCubic(1)).toBe(1);
+    });
+
+    it('정착 도중 다시 잡으면 현재 보이는 그 자리에서 드래그를 이어받는다', () => {
+      const releaseProgress = 0.52;
+      const settleTarget = 0.5;
+      // 정착 중간(60ms)에 보이는 위치 계산
+      const mid = interpolateDialProgress(releaseProgress, settleTarget, 60);
+      expect(mid.done).toBe(false);
+      expect(mid.progress).toBeGreaterThan(settleTarget);
+      expect(mid.progress).toBeLessThan(releaseProgress);
+
+      // 보이는 위치에서 구슬을 다시 잡음 (예: 포인터 각도 280°)
+      const downVec = vecAt(280);
+      const grabbed = startDialDrag(downVec.dx, downVec.dy, mid.progress);
+      expect(grabbed.arcDeg).toBeCloseTo(mid.progress * DIAL_SWEEP_DEG, 6);
+      expect(grabbed.moved).toBe(false);
+
+      // 미세 흔들림(0.2°)은 무시되어 보이는 자리 유지
+      const tiny = stepDialDrag(grabbed, vecAt(280.2).dx, vecAt(280.2).dy);
+      expect(tiny.state.moved).toBe(false);
+      expect(tiny.progress).toBeCloseTo(mid.progress, 6);
+
+      // 시계 방향으로 +5° 이동하면 mid.progress 위치에서 정확히 +5°만 이어서 이동
+      const moved = stepDialDrag(grabbed, vecAt(285).dx, vecAt(285).dy);
+      expect(moved.state.moved).toBe(true);
+      expect(moved.state.arcDeg).toBeCloseTo(mid.progress * DIAL_SWEEP_DEG + 5, 6);
+    });
+
+    it('양 끝 범위 밖 체중도 정착 자리가 0과 1로 클램프되며 목표 없음이면 0을 반환한다', () => {
+      const goal = { baseWeightTenths: 760, targetKg: 72 };
+      expect(snappedProgressForTenths(goal, 775)).toBe(0);
+      expect(snappedProgressForTenths(goal, 705)).toBe(1);
+      expect(snappedProgressForTenths(null, 740)).toBe(0);
+      expect(snappedProgressForTenths({ baseWeightTenths: 700, targetKg: 70 }, 700)).toBe(0);
+    });
+
+    it('시작·목표가 0.1kg 차이(69.9↔70.0)뿐이어도 연속 각도 분리와 정착이 동작한다', () => {
+      const bulkOneStep = { baseWeightTenths: 699, targetKg: 70 };
+      const cutOneStep = { baseWeightTenths: 700, targetKg: 69.9 };
+
+      expect(computeWeightDial(bulkOneStep, 69.9).hasArc).toBe(true);
+      expect(snappedProgressForTenths(bulkOneStep, 699)).toBe(0);
+      expect(snappedProgressForTenths(bulkOneStep, 700)).toBe(1);
+      expect(progressToTenths(69.9, 70, 0.4)).toBe(699);
+      expect(progressToTenths(69.9, 70, 0.6)).toBe(700);
+      // 0.6에서 놓으면 목표(1.0 = 405°)로 정착
+      const bulkMid = interpolateDialProgress(0.6, snappedProgressForTenths(bulkOneStep, 700), 90);
+      expect(bulkMid.progress).toBeGreaterThan(0.6);
+      expect(bulkMid.progress).toBeLessThan(1);
+
+      expect(computeWeightDial(cutOneStep, 70.0).hasArc).toBe(true);
+      expect(snappedProgressForTenths(cutOneStep, 700)).toBe(0);
+      expect(snappedProgressForTenths(cutOneStep, 699)).toBe(1);
+      expect(progressToTenths(70.0, 69.9, 0.4)).toBe(700);
+      expect(progressToTenths(70.0, 69.9, 0.6)).toBe(699);
+    });
+
+    it('증량 목표(65.0 → 75.0)에서도 연속 각도 분리·정착 보간·양 끝 클램프가 정확하다', () => {
+      const bulkGoal = { baseWeightTenths: 650, targetKg: 75 };
+      expect(snappedProgressForTenths(bulkGoal, 650)).toBe(0);
+      expect(snappedProgressForTenths(bulkGoal, 700)).toBeCloseTo(0.5, 6);
+      expect(snappedProgressForTenths(bulkGoal, 750)).toBe(1);
+      expect(snappedProgressForTenths(bulkGoal, 640)).toBe(0);
+      expect(snappedProgressForTenths(bulkGoal, 760)).toBe(1);
+
+      // 70.04kg (progress = 0.504) → 0.1kg 값은 70.0kg(700), 정착 목표 0.5
+      expect(progressToTenths(65, 75, 0.504)).toBe(700);
+      // 65.0kg → 65.5kg (progress 0 → 0.05) +0.5kg 이동 시 정방향 보간도 단조 증가 및 무오버슈트
+      const from = snappedProgressForTenths(bulkGoal, 650);
+      const to = snappedProgressForTenths(bulkGoal, 655);
+      let prev = from;
+      for (let t = 15; t <= DIAL_SETTLE_DURATION_MS; t += 15) {
+        const sample = interpolateDialProgress(from, to, t);
+        expect(sample.progress).toBeGreaterThanOrEqual(prev - 1e-12);
+        expect(sample.progress).toBeLessThanOrEqual(to + 1e-12);
+        prev = sample.progress;
+      }
+      expect(interpolateDialProgress(from, to, DIAL_SETTLE_DURATION_MS).progress).toBeCloseTo(to, 9);
     });
   });
 });

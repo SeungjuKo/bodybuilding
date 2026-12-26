@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AminoDayBar } from '../components/AminoDayBar';
 import { AminoPool } from '../components/AminoPool';
@@ -16,8 +16,9 @@ import { addDays, dRemaining, mondayOf, shortDate } from '../domain/dates';
 import { groupLabel, STAT_GROUPS } from '../domain/muscles';
 import type { Goal, GoalType } from '../domain/types';
 import {
-  computeWeightDial, DIAL_R, DIAL_START_DEG, DIAL_SWEEP_DEG, polarOnDial, progressToKg,
-  startDialDrag, stepDialDrag, type DialDragState,
+  computeWeightDial, DIAL_R, DIAL_SETTLE_DURATION_MS, DIAL_START_DEG, DIAL_SWEEP_DEG,
+  interpolateDialProgress, polarOnDial, progressToAngleDeg, progressToTenths,
+  snappedProgressForTenths, startDialDrag, stepDialDrag, type DialDragState,
 } from '../domain/weightDial';
 import { useWeightTrend } from './WeightPage';
 
@@ -181,6 +182,14 @@ const ARC_SEGMENTS = Array.from({ length: 60 }, (_, i) => {
   };
 });
 
+const ARC_GLOW_PATHS = ARC_SEGMENTS.map((seg) => (
+  <path key={seg.key} d={seg.d} fill="none" stroke={seg.color} strokeWidth="19" strokeLinecap="butt" />
+));
+
+const ARC_FILL_PATHS = ARC_SEGMENTS.map((seg) => (
+  <path key={seg.key} d={seg.d} fill="none" stroke={seg.color} strokeWidth="17" strokeLinecap="butt" />
+));
+
 /** 오늘 체중: 스톤 다이얼 + ±0.1 조절 + 직접 입력 + 기록 */
 function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, onSave }: {
   measured: number | null;
@@ -198,7 +207,18 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
   const [dragging, setDragging] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const knobRef = useRef<SVGGElement | null>(null);
+  const arcFillGroupRef = useRef<SVGGElement | null>(null);
+  const arcGlowGroupRef = useRef<SVGGElement | null>(null);
+  const arcFillMaskPathRef = useRef<SVGPathElement | null>(null);
+  const arcGlowMaskPathRef = useRef<SVGPathElement | null>(null);
   const dragRef = useRef<DialDragState | null>(null);
+  const isDraggingRef = useRef(false);
+  const dragRafRef = useRef<number | null>(null);
+  const pendingDragProgressRef = useRef<number | null>(null);
+  const settleRafRef = useRef<number | null>(null);
+  const settleStartTimeRef = useRef<number | null>(null);
+  const settleFromRef = useRef(0);
+  const svgCenterRef = useRef<{ x: number; y: number } | null>(null);
   const grooveMaskId = useId();
   const grooveSoftId = useId();
   const arcFillMaskId = useId();
@@ -206,10 +226,13 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
   const arcGlowId = useId();
   const knobStoneId = useId();
   const knobGradId = useId();
-  const knobShadowId = useId();
+  const knobShadowGradId = useId();
 
   // 저장된 값이 바뀌면 (다른 기기 동기화 등) 따라간다
   useEffect(() => { setDraft(Math.round(start * 10)); }, [start]);
+
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
 
   const kg = draft / 10;
   const saved = measured != null && Math.round(measured * 10) === draft;
@@ -217,7 +240,155 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
   const diff = shown != null && targetTenths != null ? Math.round(shown * 10 - targetTenths) / 10 : null;
 
   const dial = computeWeightDial(goal, shown);
-  const knobPos = polarOnDial(dial.endDeg);
+  const dialRangeRef = useRef<{ startKg: number; targetKg: number } | null>(null);
+  dialRangeRef.current = dial.hasArc && dial.startKg != null && dial.targetKg != null
+    ? { startKg: dial.startKg, targetKg: dial.targetKg }
+    : null;
+
+  const visualProgressRef = useRef(dial.hasArc ? dial.progress : 0);
+  const settleTargetRef = useRef(dial.hasArc ? dial.progress : 0);
+  const didMountRef = useRef(false);
+  const prevHasArcRef = useRef(dial.hasArc);
+  const prevReadOnlyRef = useRef(readOnly);
+
+  function cancelDragFrame() {
+    if (dragRafRef.current != null) {
+      cancelAnimationFrame(dragRafRef.current);
+      dragRafRef.current = null;
+    }
+    pendingDragProgressRef.current = null;
+  }
+
+  function cancelSettleAnimation() {
+    if (settleRafRef.current != null) {
+      cancelAnimationFrame(settleRafRef.current);
+      settleRafRef.current = null;
+    }
+    settleStartTimeRef.current = null;
+  }
+
+  function applyDialVisual(progress: number) {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
+    visualProgressRef.current = clamped;
+
+    if (knobRef.current) {
+      const pos = polarOnDial(progressToAngleDeg(clamped));
+      knobRef.current.style.transform = `translate3d(${pos.x.toFixed(3)}px, ${pos.y.toFixed(3)}px, 0)`;
+    }
+
+    const showFill = clamped > 0.0005;
+    if (arcFillGroupRef.current) {
+      arcFillGroupRef.current.style.display = showFill ? '' : 'none';
+    }
+    if (arcGlowGroupRef.current) {
+      arcGlowGroupRef.current.style.display = showFill ? '' : 'none';
+    }
+    if (showFill) {
+      const dashOffset = (1000 * (1 - clamped)).toFixed(3);
+      arcFillMaskPathRef.current?.setAttribute('stroke-dashoffset', dashOffset);
+      arcGlowMaskPathRef.current?.setAttribute('stroke-dashoffset', dashOffset);
+    }
+  }
+
+  function animateToProgress(targetProgress: number) {
+    const clampedTarget = Math.max(0, Math.min(1, Number.isFinite(targetProgress) ? targetProgress : 0));
+    settleTargetRef.current = clampedTarget;
+
+    const reduceMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false;
+
+    if (reduceMotion || Math.abs(visualProgressRef.current - clampedTarget) <= 1e-4) {
+      cancelSettleAnimation();
+      applyDialVisual(clampedTarget);
+      return;
+    }
+
+    cancelSettleAnimation();
+    settleFromRef.current = visualProgressRef.current;
+    const startTime = performance.now();
+    settleStartTimeRef.current = startTime;
+
+    const tick = () => {
+      if (settleStartTimeRef.current !== startTime) return;
+      const elapsed = Math.max(0, performance.now() - startTime);
+      const { progress, done } = interpolateDialProgress(
+        settleFromRef.current,
+        clampedTarget,
+        elapsed,
+        DIAL_SETTLE_DURATION_MS,
+      );
+      applyDialVisual(progress);
+      if (done) {
+        settleRafRef.current = null;
+        settleStartTimeRef.current = null;
+        return;
+      }
+      settleRafRef.current = requestAnimationFrame(tick);
+    };
+
+    settleRafRef.current = requestAnimationFrame(tick);
+  }
+
+  function commitDragProgress(progress: number) {
+    applyDialVisual(progress);
+    const range = dialRangeRef.current;
+    if (!range) return;
+    const nextTenths = progressToTenths(range.startKg, range.targetKg, progress);
+    if (nextTenths !== draftRef.current) {
+      draftRef.current = nextTenths;
+      setDraft(nextTenths);
+    }
+  }
+
+  useLayoutEffect(() => {
+    const hadArc = prevHasArcRef.current;
+    const wasReadOnly = prevReadOnlyRef.current;
+    prevHasArcRef.current = dial.hasArc;
+    prevReadOnlyRef.current = readOnly;
+
+    if (!dial.hasArc) {
+      isDraggingRef.current = false;
+      dragRef.current = null;
+      cancelDragFrame();
+      cancelSettleAnimation();
+      setDragging(false);
+      visualProgressRef.current = 0;
+      settleTargetRef.current = 0;
+      didMountRef.current = true;
+      return;
+    }
+
+    if (!didMountRef.current || !hadArc || wasReadOnly !== readOnly) {
+      didMountRef.current = true;
+      if (wasReadOnly !== readOnly && readOnly) {
+        isDraggingRef.current = false;
+        dragRef.current = null;
+        cancelDragFrame();
+        setDragging(false);
+      }
+      cancelSettleAnimation();
+      settleTargetRef.current = dial.progress;
+      applyDialVisual(dial.progress);
+      return;
+    }
+
+    if (isDraggingRef.current) return;
+
+    if (
+      Math.abs(settleTargetRef.current - dial.progress) > 1e-6 ||
+      (settleRafRef.current == null && Math.abs(visualProgressRef.current - dial.progress) > 1e-4)
+    ) {
+      animateToProgress(dial.progress);
+    }
+  }, [dial.hasArc, dial.progress, readOnly]);
+
+  useEffect(() => {
+    return () => {
+      cancelDragFrame();
+      cancelSettleAnimation();
+    };
+  }, []);
 
   // iOS Safari에서 SVG <g>의 touch-action: none만으로는 세로 드래그 시 페이지 스크롤이 같이 움직일 수 있어
   // 구슬 요소에 passive: false 네이티브 터치 리스너를 직접 등록해 스크롤을 차단하고, 다이얼 밖 스크롤은 그대로 둔다.
@@ -235,11 +406,6 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
       el.removeEventListener('touchmove', preventTouch);
     };
   }, [dial.hasArc, readOnly]);
-  const showFill = dial.hasArc && shown != null && dial.progress > 0.002;
-  const largeArc = dial.progress * DIAL_SWEEP_DEG > 180 ? 1 : 0;
-  const fillPath = showFill
-    ? `M ${GROOVE_START.x.toFixed(1)} ${GROOVE_START.y.toFixed(1)} A ${DIAL_R} ${DIAL_R} 0 ${largeArc} 1 ${knobPos.x.toFixed(1)} ${knobPos.y.toFixed(1)}`
-    : '';
 
   async function save(value = kg) {
     if (busy) return;
@@ -257,21 +423,32 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
     if (measured == null || Math.round(measured * 10) !== t) void save(t / 10);
   }
 
-  function pointerOffsetFromSvg(clientX: number, clientY: number): { dx: number; dy: number } | null {
+  function readSvgCenter(): { x: number; y: number } | null {
     const svg = svgRef.current;
     if (!svg) return null;
     const rect = svg.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
     return {
-      dx: clientX - (rect.left + rect.width / 2),
-      dy: clientY - (rect.top + rect.height / 2),
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+    };
+  }
+
+  function pointerOffsetFromSvg(clientX: number, clientY: number): { dx: number; dy: number } | null {
+    const center = svgCenterRef.current ?? readSvgCenter();
+    if (!center) return null;
+    return {
+      dx: clientX - center.x,
+      dy: clientY - center.y,
     };
   }
 
   function onKnobPointerDown(e: PointerEvent<SVGGElement>) {
     if (readOnly || !dial.hasArc) return;
-    const offset = pointerOffsetFromSvg(e.clientX, e.clientY);
-    if (!offset) return;
+    const center = readSvgCenter();
+    if (!center) return;
+    svgCenterRef.current = center;
+    const offset = { dx: e.clientX - center.x, dy: e.clientY - center.y };
     e.preventDefault();
     e.stopPropagation();
     try {
@@ -279,29 +456,56 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
     } catch {
       /* 일부 환경에서 pointerId 캡처 미지원 시 무시 */
     }
-    dragRef.current = startDialDrag(offset.dx, offset.dy, dial.progress);
+    cancelSettleAnimation();
+    cancelDragFrame();
+    dragRef.current = startDialDrag(offset.dx, offset.dy, visualProgressRef.current);
+    isDraggingRef.current = true;
     setDragging(true);
   }
 
   function onKnobPointerMove(e: PointerEvent<SVGGElement>) {
-    if (!dragging || !dragRef.current || !dial.hasArc || dial.startKg == null || dial.targetKg == null) return;
+    if (!isDraggingRef.current || !dragRef.current || !dial.hasArc) return;
     const offset = pointerOffsetFromSvg(e.clientX, e.clientY);
     if (!offset) return;
     e.preventDefault();
     const { state, progress } = stepDialDrag(dragRef.current, offset.dx, offset.dy);
     dragRef.current = state;
     if (!state.moved) return;
-    const nextKg = progressToKg(dial.startKg, dial.targetKg, progress);
-    const nextTenths = Math.max(1, Math.min(3999, Math.round(nextKg * 10)));
-    setDraft(nextTenths);
+    pendingDragProgressRef.current = progress;
+    if (dragRafRef.current == null) {
+      dragRafRef.current = requestAnimationFrame(() => {
+        dragRafRef.current = null;
+        if (!isDraggingRef.current) return;
+        const pending = pendingDragProgressRef.current;
+        if (pending == null) return;
+        pendingDragProgressRef.current = null;
+        commitDragProgress(pending);
+      });
+    }
   }
 
   function stopKnobDrag(e: PointerEvent<SVGGElement>) {
-    if (!dragging && !dragRef.current) return;
+    if (!isDraggingRef.current && !dragRef.current) return;
+    const wasMoved = Boolean(dragRef.current?.moved);
+    if (dragRafRef.current != null) {
+      cancelAnimationFrame(dragRafRef.current);
+      dragRafRef.current = null;
+    }
+    const pending = pendingDragProgressRef.current;
+    pendingDragProgressRef.current = null;
+    if (pending != null) {
+      commitDragProgress(pending);
+    }
     dragRef.current = null;
+    isDraggingRef.current = false;
+    svgCenterRef.current = null;
     setDragging(false);
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    const targetProgress = snappedProgressForTenths(goal, draftRef.current);
+    if (wasMoved || Math.abs(visualProgressRef.current - targetProgress) > 1e-4) {
+      animateToProgress(targetProgress);
     }
   }
 
@@ -358,15 +562,33 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
                 <feGaussianBlur stdDeviation="2.0" />
               </filter>
               <mask id={arcFillMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
-                {fillPath && <path d={fillPath} fill="none" stroke="#FFFFFF" strokeWidth="16" strokeLinecap="round" />}
+                <path
+                  ref={arcFillMaskPathRef}
+                  d={GROOVE_PATH}
+                  pathLength={1000}
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="16"
+                  strokeLinecap="round"
+                  strokeDasharray="1000 1050"
+                />
               </mask>
               <mask id={arcGlowMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
-                {fillPath && <path d={fillPath} fill="none" stroke="#FFFFFF" strokeWidth="20" strokeLinecap="round" />}
+                <path
+                  ref={arcGlowMaskPathRef}
+                  d={GROOVE_PATH}
+                  pathLength={1000}
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="20"
+                  strokeLinecap="round"
+                  strokeDasharray="1000 1050"
+                />
               </mask>
               <filter id={arcGlowId} filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
                 <feGaussianBlur stdDeviation="2.6" />
               </filter>
-              <pattern id={knobStoneId} patternUnits="userSpaceOnUse" x={knobPos ? knobPos.x - 208 : 0} y={knobPos ? knobPos.y - 156 : 0} width="300" height="300">
+              <pattern id={knobStoneId} patternUnits="userSpaceOnUse" x="-208" y="-156" width="300" height="300">
                 <rect width="300" height="300" fill="var(--clay-btn)" />
                 <image className="dial-knob-img-light" href="/textures/stone-clay-light.webp" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid slice" />
                 <image className="dial-knob-img-dark" href="/textures/stone-clay-dark.webp" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid slice" />
@@ -376,9 +598,13 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
                 <stop offset="52%" stopColor="#783014" stopOpacity="0.00" />
                 <stop offset="100%" stopColor="#2A0E04" stopOpacity="0.26" />
               </radialGradient>
-              <filter id={knobShadowId} filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="300">
-                <feDropShadow dx="2.5" dy="5.5" stdDeviation="3.5" floodColor="#2C1608" floodOpacity="0.58" />
-              </filter>
+              <radialGradient id={knobShadowGradId} cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#2C1608" stopOpacity="0.58" />
+                <stop offset="52%" stopColor="#2C1608" stopOpacity="0.46" />
+                <stop offset="70%" stopColor="#2C1608" stopOpacity="0.26" />
+                <stop offset="86%" stopColor="#2C1608" stopOpacity="0.08" />
+                <stop offset="100%" stopColor="#2C1608" stopOpacity="0" />
+              </radialGradient>
             </defs>
 
             {/* 깊이 파인 U자 홈 (좌상단 안쪽 벽 어둡고 우하단 모서리는 밝게 빛받음) */}
@@ -421,24 +647,16 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
                   />
                 ))}
 
-                {fillPath && (
-                  <>
-                    {/* 홈 안쪽 가장자리 따뜻한 번짐 */}
-                    <g mask={`url(#${arcGlowMaskId})`}>
-                      <g filter={`url(#${arcGlowId})`} opacity="0.60">
-                        {ARC_SEGMENTS.map((seg) => (
-                          <path key={seg.key} d={seg.d} fill="none" stroke={seg.color} strokeWidth="19" strokeLinecap="butt" />
-                        ))}
-                      </g>
-                    </g>
-                    {/* 고정 270도 각도 그라데이션 채움 (시작=크림 → 중간=주황 → 목표=테라코타) */}
-                    <g mask={`url(#${arcFillMaskId})`}>
-                      {ARC_SEGMENTS.map((seg) => (
-                        <path key={seg.key} d={seg.d} fill="none" stroke={seg.color} strokeWidth="17" strokeLinecap="butt" />
-                      ))}
-                    </g>
-                  </>
-                )}
+                {/* 홈 안쪽 가장자리 따뜻한 번짐 */}
+                <g ref={arcGlowGroupRef} mask={`url(#${arcGlowMaskId})`}>
+                  <g filter={`url(#${arcGlowId})`} opacity="0.60">
+                    {ARC_GLOW_PATHS}
+                  </g>
+                </g>
+                {/* 고정 270도 각도 그라데이션 채움 (시작=크림 → 중간=주황 → 목표=테라코타) */}
+                <g ref={arcFillGroupRef} mask={`url(#${arcFillMaskId})`}>
+                  {ARC_FILL_PATHS}
+                </g>
 
                 <text x="104" y="259" textAnchor="middle" fill="var(--muted)" fontSize="12" fontWeight="700" className="num">
                   시작 {dial.startKg!.toFixed(1)}
@@ -451,17 +669,17 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
                   <g
                     ref={knobRef}
                     className="dial-knob"
-                    filter={`url(#${knobShadowId})`}
                     onPointerDown={onKnobPointerDown}
                     onPointerMove={onKnobPointerMove}
                     onPointerUp={stopKnobDrag}
                     onPointerCancel={stopKnobDrag}
                   >
                     {/* 최소 44x44px 이상 터치 영역 */}
-                    <circle cx={knobPos.x} cy={knobPos.y} r="24" fill="transparent" />
+                    <circle cx="0" cy="0" r="24" fill="transparent" />
+                    <circle cx="2.5" cy="5.5" r="22.5" fill={`url(#${knobShadowGradId})`} pointerEvents="none" />
                     <g className="dial-knob-ball">
-                      <circle cx={knobPos.x} cy={knobPos.y} r="15.5" fill={`url(#${knobStoneId})`} />
-                      <circle cx={knobPos.x} cy={knobPos.y} r="15.5" fill={`url(#${knobGradId})`} />
+                      <circle cx="0" cy="0" r="15.5" fill={`url(#${knobStoneId})`} />
+                      <circle cx="0" cy="0" r="15.5" fill={`url(#${knobGradId})`} />
                     </g>
                   </g>
                 )}

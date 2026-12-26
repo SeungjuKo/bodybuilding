@@ -1552,6 +1552,7 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   touch-action: none;
   pointer-events: auto;
   cursor: grab;
+  will-change: transform;
 }
 .dial-svg.dragging .dial-knob { cursor: grabbing; }
 .dial-knob-ball {

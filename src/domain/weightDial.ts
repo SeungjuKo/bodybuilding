@@ -5,6 +5,8 @@ export const DIAL_CY = 150;
 export const DIAL_R = 108;
 export const DIAL_START_DEG = 135;
 export const DIAL_SWEEP_DEG = 270;
+export const DIAL_ARC_LENGTH = (DIAL_SWEEP_DEG / 360) * 2 * Math.PI * DIAL_R;
+export const DIAL_SETTLE_DURATION_MS = 180;
 
 export type DialGoalInput = Pick<Goal, 'baseWeightTenths' | 'targetKg'>;
 export type DialOutOfRange = 'before-start' | 'past-target' | null;
@@ -30,10 +32,20 @@ export interface DialDragStep {
   progress: number;
 }
 
+export interface DialSettleSample {
+  progress: number;
+  done: boolean;
+}
+
 const EPS = 1e-9;
 
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+}
+
+/** 연속 진행률 [0, 1]을 다이얼 원호 위 SVG 각도(135°~405°)로 변환 */
+export function progressToAngleDeg(progress: number): number {
+  return DIAL_START_DEG + clamp01(progress) * DIAL_SWEEP_DEG;
 }
 
 /** 다이얼 원호 위 각도(deg)에 해당하는 SVG 좌표 */
@@ -115,6 +127,47 @@ export function progressToKg(startKg: number, targetKg: number, progress: number
   const raw = startKg + clamped * (targetKg - startKg);
   const rounded = Math.round(raw * 10) / 10;
   return rounded === 0 ? 0 : rounded;
+}
+
+/** 진행률 t ∈ [0, 1]을 유효 범위 [1, 3999]의 0.1kg 정수로 역산 */
+export function progressToTenths(startKg: number, targetKg: number, progress: number): number {
+  const kg = progressToKg(startKg, targetKg, progress);
+  return Math.max(1, Math.min(3999, Math.round(kg * 10)));
+}
+
+/** 0.1kg 단위 체중(tenths)이 원호 위에서 정착할 목표 진행률 [0, 1] 계산 */
+export function snappedProgressForTenths(goal: DialGoalInput | null | undefined, tenths: number): number {
+  if (!Number.isFinite(tenths)) return 0;
+  return computeWeightDial(goal, tenths / 10).progress;
+}
+
+/** 튕김과 오버슈트 없는 ease-out cubic 곡선 */
+export function easeOutCubic(t: number): number {
+  const c = clamp01(t);
+  return 1 - (1 - c) ** 3;
+}
+
+/** 경과 시간(ms) 기반 원호 진행률 보간 (주사율 60Hz/120Hz 독립, 튕김 없음) */
+export function interpolateDialProgress(
+  fromProgress: number,
+  toProgress: number,
+  elapsedMs: number,
+  durationMs = DIAL_SETTLE_DURATION_MS,
+): DialSettleSample {
+  const from = clamp01(fromProgress);
+  const to = clamp01(toProgress);
+  if (!Number.isFinite(durationMs) || durationMs <= 0 || Math.abs(to - from) <= EPS) {
+    return { progress: to, done: true };
+  }
+  const safeElapsed = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : durationMs;
+  if (safeElapsed >= durationMs) {
+    return { progress: to, done: true };
+  }
+  const eased = easeOutCubic(safeElapsed / durationMs);
+  return {
+    progress: clamp01(from + (to - from) * eased),
+    done: false,
+  };
 }
 
 /** 목표(시작/목표 체중)와 현재 체중으로 다이얼 고리 진행률·범위 밖 상태 계산 */
