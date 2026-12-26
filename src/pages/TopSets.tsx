@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LineChart } from '../components/LineChart';
 import { PageHead, Sheet } from '../components/ui';
@@ -8,7 +8,18 @@ import { EXERCISE_PRESETS } from '../domain/exercises';
 import { isDateKey, shortDate } from '../domain/dates';
 import { TOPSET_GROUPS } from '../domain/muscles';
 import type { Exercise, LoadBasis, TopSet } from '../domain/types';
-import { brandByLabel, MACHINE_BRANDS, machinePhotoSearchUrl, machinesFor } from '../domain/machines';
+import {
+  brandByLabel,
+  formatSavedMachineName,
+  isMachineRegistered,
+  loadBrandCatalog,
+  MACHINE_BRANDS,
+  machineMatchesGroup,
+  machineMatchesQuery,
+  machinePhotoSearchUrl,
+  MODE_LABEL,
+  type MachineCatalogEntry,
+} from '../domain/machines';
 import { MachinePhoto } from '../components/MachinePhoto';
 import { BrandBadge, MachineIcon } from '../components/MachineIcon';
 
@@ -149,8 +160,60 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
   const [err, setErr] = useState<string | null>(null);
   const [source, setSource] = useState<'preset' | 'machine'>('preset');
   const [brandId, setBrandId] = useState<string | null>(null);
+  const [catalog, setCatalog] = useState<MachineCatalogEntry[]>([]);
+  const [loadingCatalog, setLoadingCatalog] = useState(false);
+  const [machineQuery, setMachineQuery] = useState('');
+  const [selectedMachineId, setSelectedMachineId] = useState<string | null>(null);
   const brand = MACHINE_BRANDS.find((b) => b.id === brandId) ?? null;
-  const machines = brand ? machinesFor(brand, group).filter((m) => !existing.has(`${m.name}|${brand.label}`)) : [];
+
+  useEffect(() => {
+    if (!brandId) {
+      setCatalog([]);
+      setLoadingCatalog(false);
+      return;
+    }
+    let cancelled = false;
+    setLoadingCatalog(true);
+    setMachineQuery('');
+    setSelectedMachineId(null);
+    loadBrandCatalog(brandId)
+      .then((list) => {
+        if (!cancelled) setCatalog(list);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCatalog(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [brandId]);
+
+  const groupMachines = useMemo(
+    () => (brand ? catalog.filter((m) => machineMatchesGroup(m, group) && !isMachineRegistered(m, brand.label, catalog, existing)) : []),
+    [brand, catalog, group, existing],
+  );
+
+  const seriesGroups = useMemo(() => {
+    const filtered = machineQuery.trim()
+      ? groupMachines.filter((m) => machineMatchesQuery(m, machineQuery))
+      : groupMachines;
+    const map = new Map<string, { series: string; discontinued: boolean; items: MachineCatalogEntry[] }>();
+    for (const m of filtered) {
+      let bucket = map.get(m.series);
+      if (!bucket) {
+        bucket = { series: m.series, discontinued: Boolean(m.discontinued), items: [] };
+        map.set(m.series, bucket);
+      } else if (!m.discontinued) {
+        bucket.discontinued = false;
+      }
+      bucket.items.push(m);
+    }
+    const list = [...map.values()];
+    list.sort((a, b) => Number(a.discontinued) - Number(b.discontinued));
+    return list;
+  }, [groupMachines, machineQuery]);
+
+  const visibleCount = seriesGroups.reduce((sum, g) => sum + g.items.length, 0);
   async function save() {
     if (!f.name.trim()) return setErr('운동 이름을 입력하세요');
     const ex: Exercise = {
@@ -184,20 +247,59 @@ function ExerciseForm({ group, onClose, onSaved }: { group: string; onClose: () 
             {brand && (
               <>
                 <div className="muted" style={{ fontSize: 13, margin: '10px 0 6px' }}>{brand.label} · {brand.note}</div>
-                {machines.length ? (
-                  <div className="machine-grid">
-                    {machines.map((m) => (
-                      <button key={m.name} type="button" className={`machine-card ${f.name === m.name && f.equipmentVariant === brand.label ? 'on' : ''}`}
-                        onClick={() => setF({ ...f, name: m.name, equipmentVariant: brand.label, loadBasis: m.loadBasis })}>
-                        <span className="t-cap">
-                          <MachineIcon name={m.name} />
-                          <b>{m.name}</b>
-                          <span>{m.loadBasis === 'per_side' ? '한쪽당 중량' : '총중량'}</span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                ) : <p className="muted" style={{ fontSize: 13, margin: 0 }}>이 부위 머신은 이미 다 등록했거나 목록에 없어요. 아래에 직접 입력하세요.</p>}
+                {loadingCatalog ? (
+                  <p className="muted" style={{ fontSize: 13, margin: '8px 0' }}>머신 목록을 불러오는 중...</p>
+                ) : groupMachines.length > 0 ? (
+                  <>
+                    <input
+                      className="machine-search"
+                      type="search"
+                      value={machineQuery}
+                      onChange={(e) => setMachineQuery(e.target.value)}
+                      placeholder="기구 · 영문 · 모델 · 시리즈 검색"
+                      aria-label="머신 검색"
+                    />
+                    {visibleCount > 0 ? (
+                      <div className="machine-series-list">
+                        {seriesGroups.map((sg) => (
+                          <div key={sg.series} className="machine-series-group">
+                            <div className="machine-series-head">
+                              <span>{sg.series}</span>
+                              {sg.discontinued && <span className="machine-disc-badge">단종·구형</span>}
+                            </div>
+                            <div className="machine-grid">
+                              {sg.items.map((m) => {
+                                const savedName = formatSavedMachineName(m, catalog);
+                                const isOn = selectedMachineId === m.id || (selectedMachineId === null && f.name === savedName && f.equipmentVariant === brand.label);
+                                return (
+                                  <button
+                                    key={m.id}
+                                    type="button"
+                                    className={`machine-card ${isOn ? 'on' : ''}`}
+                                    onClick={() => {
+                                      setSelectedMachineId(m.id);
+                                      setF({ ...f, name: savedName, equipmentVariant: brand.label, loadBasis: m.loadBasis });
+                                    }}
+                                  >
+                                    <span className="t-cap">
+                                      <MachineIcon name={m.name} />
+                                      <b>{m.name}</b>
+                                      <span>{[m.model, MODE_LABEL[m.mode], m.loadBasis === 'per_side' ? '한쪽당' : '총중량'].filter(Boolean).join(' · ')}</span>
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="muted" style={{ fontSize: 13, margin: '8px 0 0' }}>‘{machineQuery.trim()}’에 맞는 머신이 없어요. 다른 검색어로 찾거나 아래에 직접 입력하세요.</p>
+                    )}
+                  </>
+                ) : (
+                  <p className="muted" style={{ fontSize: 13, margin: 0 }}>이 부위 머신은 이미 다 등록했거나 목록에 없어요. 아래에 직접 입력하세요.</p>
+                )}
                 {f.equipmentVariant === brand.label && f.name && (
                   <a className="text-link" href={machinePhotoSearchUrl(brand, f.name)} target="_blank" rel="noopener noreferrer">‘{f.name}’ 실제 사진 찾아보기 ↗</a>
                 )}

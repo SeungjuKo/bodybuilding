@@ -10,21 +10,21 @@ export function machineKind(name: string): Kind {
   const has = (...k: string[]) => k.some((w) => name.includes(w));
   if (has('어덕터', '앱덕터')) return 'adductor';
   if (has('레터럴 레이즈')) return 'lateral';
-  if (has('플라이', '펙덱', '리어 델트')) return 'fly';
-  if (has('레그 프레스')) return 'legpress';
-  if (has('핵', '스쿼트')) return 'hack';
+  if (has('플라이', '펙덱', '리어 델트', '버터플라이', '크로스오버', '멀티 플라이트')) return 'fly';
+  if (has('레그 프레스', '글루트', '힙 쓰러스트', '브릿지', '멀티 힙', '파워 러너', '노르딕')) return 'legpress';
+  if (has('핵', '스쿼트', '런지', '스미스', '멀티파워', '카프', '티비아')) return 'hack';
   if (has('레그 익스텐션')) return 'legext';
   if (has('시티드 레그 컬')) return 'seatedcurl';
   if (has('레그 컬')) return 'legcurl';
-  if (has('풀다운', '랫 머신')) return 'pulldown';
+  if (has('풀다운', '랫 머신', '트랙션', '친/딥', '친/트라이셉스', '그래비트론', '하이 풀')) return 'pulldown';
   if (has('하이 로우')) return 'highrow';
-  if (has('로우')) return 'row';
-  if (has('숄더 프레스')) return 'shoulder';
+  if (has('로우', '로잉', '롱 풀', '백 익스텐션', '로워 백', '어퍼 백', '리버스 하이퍼', '데드리프트', '풀오버', '풀 리프트', '포스테리어')) return 'row';
+  if (has('숄더', '델토이드', '바이킹', '넥 프레스', '슈러그', '잼머', '토탈 델트')) return 'shoulder';
   if (has('인클라인')) return 'incline';
-  if (has('바이셉스', '컬')) return 'curl';
-  if (has('트라이셉스', '딥')) return 'triceps';
-  if (has('크런치')) return 'crunch';
-  if (has('체스트', '프레스')) return 'chest';
+  if (has('바이셉스', '암 컬', '전완근', '그리퍼', '이두 · 삼두')) return 'curl';
+  if (has('트라이셉스', '암 익스텐션', '딥')) return 'triceps';
+  if (has('크런치', '앱도미널', '토르소', '트위스터', '앱 스윙')) return 'crunch';
+  if (has('체스트', '벤치 프레스', '멀티 프레스', '프레스')) return 'chest';
   return 'generic';
 }
 
