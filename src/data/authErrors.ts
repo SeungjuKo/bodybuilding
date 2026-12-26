@@ -50,7 +50,7 @@ export function rpcErrorKo(e: unknown): string {
     detail_too_long: '상세 내용은 500자 이하로 입력해 주세요.',
     cannot_block_self: '자기 자신은 차단할 수 없습니다.',
     user_not_found: '사용자를 찾을 수 없습니다.',
-    blocked_user: '차단된 사용자와의 공유 초대 링크입니다.',
+    blocked_user: '사용할 수 없는 초대 링크입니다.',
   };
   for (const [k, v] of Object.entries(map)) if (msg.includes(k)) return v;
   if (msg.includes('goals_no_overlap') || msg.includes('conflicting key value violates exclusion constraint')) return map.goal_overlap;
