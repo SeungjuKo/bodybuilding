@@ -12,7 +12,7 @@ import {
   estimateMaintenance, fmtKcal, fmtKg, fmtProtein, MILEAGE_LABEL, musclesByDaily, PR_LABEL, recentRepeatFoods,
   recentPRs, recommendGroups, recoveryFor, weekStats, type Recovery,
 } from '../domain/calc';
-import { addDays, dRemaining, mondayOf, shortDate } from '../domain/dates';
+import { addDays, dRemaining, shortDate, weekStartOf } from '../domain/dates';
 import { groupLabel, STAT_GROUPS } from '../domain/muscles';
 import type { Goal, GoalType } from '../domain/types';
 import {
@@ -36,13 +36,13 @@ function onTrack(type: GoalType, diff: number) {
 }
 
 export function Home() {
-  const { snap, today, base, readOnly, ownerName, mode, ensureDay, patch } = useStore();
+  const { snap, today, base, readOnly, ownerName, mode, weekStart, ensureDay, patch } = useStore();
   const goal = useCurrentGoal();
   const v = useDailyView(today);
   const trend = useWeightTrend(30);
   const [padOpen, setPadOpen] = useState(false);
-  const monday = mondayOf(today);
-  const week = useMemo(() => weekStats(snap, monday, today), [snap, monday, today]);
+  const weekStartDate = weekStartOf(today, weekStart);
+  const week = useMemo(() => weekStats(snap, weekStartDate, today), [snap, weekStartDate, today]);
   const upcoming = goal && goal.linkStart > today;
   const prs = useMemo(() => recentPRs(snap, today).slice(0, 2), [snap, today]);
 
@@ -102,8 +102,8 @@ export function Home() {
             <TrendChart {...trend} compact />
           </section>
 
-          <Link to={`${base}/weekly/${monday}`} className="flat-panel flat-panel-link ord-8">
-            <h2>이번 주 <span className="muted">{shortDate(monday)}~{shortDate(addDays(monday, 6))}</span></h2>
+          <Link to={`${base}/weekly/${weekStartDate}`} className="flat-panel flat-panel-link ord-8">
+            <h2>이번 주 <span className="muted">{shortDate(weekStartDate)}~{shortDate(addDays(weekStartDate, 6))}</span></h2>
             <div className="week-row num">
               <div><b className="serif">{fmtKg(week.avgWeight)}</b><span>평균 체중 kg</span></div>
               <div><b className="serif">{fmtKcal(week.avgKcal)}</b><span>평균 kcal</span></div>

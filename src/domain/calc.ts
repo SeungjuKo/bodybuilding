@@ -1,5 +1,5 @@
 // 모든 유도값(제목·목표 체중·합계·마일리지·통계·회복·체중 추세·성장곡선)은 이 모듈에서만 계산한다.
-import { addDays, diffDays, dRemaining, minDate, mondayOf, rangeDates, shortDate } from './dates';
+import { addDays, diffDays, dRemaining, minDate, mondayOf, rangeDates, shortDate, weekStartOf, type WeekStart } from './dates';
 import { groupOf, STAT_GROUPS } from './muscles';
 import type { DailyLog, FavoriteFood, Food, Goal, GoalType, Snapshot, TopSet } from './types';
 
@@ -293,8 +293,23 @@ export function periodStats(
   };
 }
 
-export const weekStats = (snap: Snapshot, monday: string, today: string) =>
-  periodStats(snap, monday, addDays(monday, 6), today);
+export const weekStats = (snap: Snapshot, weekStartDate: string, today: string) =>
+  periodStats(snap, weekStartDate, addDays(weekStartDate, 6), today);
+
+/** 실제 일일 기록 날짜를 고른 주 시작 요일로 묶어 최신순 주 시작일 목록을 만든다. */
+export function listWeekStarts(
+  dailies: readonly Pick<DailyLog, 'localDate'>[],
+  today: string,
+  weekStart: WeekStart = 'monday',
+): string[] {
+  const thisStart = weekStartOf(today, weekStart);
+  const seen = new Set<string>();
+  for (const d of dailies) {
+    const start = weekStartOf(d.localDate, weekStart);
+    if (start <= thisStart) seen.add(start);
+  }
+  return [...seen].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+}
 
 export const goalStats = (snap: Snapshot, goal: Goal, today: string) =>
   periodStats(snap, goal.statsStart, goal.endDate, today, (d) => inLink(goal, d.localDate));

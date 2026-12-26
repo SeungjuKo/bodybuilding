@@ -21,6 +21,15 @@ function partsIn(timeZone: string, now: Date) {
 }
 
 export const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+export type WeekStart = 'monday' | 'sunday';
+
+export function normalizeWeekStart(v: unknown): WeekStart {
+  return v === 'sunday' ? 'sunday' : 'monday';
+}
+
+export function weekHeaderLabels(weekStart: WeekStart = 'monday'): string[] {
+  return weekStart === 'sunday' ? [...WEEKDAYS] : ['월', '화', '수', '목', '금', '토', '일'];
+}
 
 /** 주어진 시간대 달력의 오늘 (YYYY-MM-DD) */
 export function todayIn(timeZone = 'Asia/Seoul', now: Date = new Date()): string {
@@ -69,6 +78,13 @@ export const weekdayName = (key: string) => WEEKDAYS[weekdayIndex(key)];
 export function mondayOf(key: string): string {
   const w = weekdayIndex(key);
   return addDays(key, -((w + 6) % 7));
+}
+
+/** 설정된 주 시작 요일 기준 해당 날짜가 속한 주의 첫날 */
+export function weekStartOf(key: string, weekStart: WeekStart = 'monday'): string {
+  return normalizeWeekStart(weekStart) === 'sunday'
+    ? addDays(key, -weekdayIndex(key))
+    : mondayOf(key);
 }
 
 export function dRemaining(end: string, date: string): string {

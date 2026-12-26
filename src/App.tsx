@@ -127,7 +127,7 @@ function Shell() {
 /** 공유받은 사람의 기록 (읽기 전용) */
 function SharedArea() {
   const { ownerId = '' } = useParams();
-  const { userId } = useStore();
+  const { userId, weekStart } = useStore();
   const [peer, setPeer] = useState<Peer | null | undefined>(undefined);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -143,7 +143,7 @@ function SharedArea() {
     );
   if (peer === undefined) return <main className="app"><div className="center muted">불러오는 중…</div></main>;
   return (
-    <SharedStoreProvider key={ownerId} ownerId={ownerId} userId={userId!} canComment={peer.iCanComment} ownerName={peer.displayName}>
+    <SharedStoreProvider key={ownerId} ownerId={ownerId} userId={userId!} weekStart={weekStart} canComment={peer.iCanComment} ownerName={peer.displayName}>
       <main className="app">
         <p className="banner shared">읽기 전용 · <b>{peer.displayName}</b>님의 기록</p>
         <Loaded>
@@ -176,9 +176,10 @@ export function App() {
     }
   }
   const userId = session?.user.id ?? null;
+  const userMetadata = (session?.user.user_metadata as Record<string, unknown> | undefined) ?? null;
   return (
     <ErrorBoundary>
-      <OwnStoreProvider key={userId ?? 'local'} userId={userId}>
+      <OwnStoreProvider key={userId ?? 'local'} userId={userId} userMetadata={userMetadata}>
         <Shell />
       </OwnStoreProvider>
     </ErrorBoundary>
