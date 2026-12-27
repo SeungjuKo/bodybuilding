@@ -46,7 +46,7 @@ if (splash) {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const minimum = reduceMotion ? 300 : 900;
+        const minimum = reduceMotion ? 300 : 1100;
         const remaining = minimum - (performance.now() - window.__splashStart);
         setTimeout(() => {
           if (!splash.isConnected) return;
