@@ -112,7 +112,7 @@ function SoundSection() {
         <label className="switch-row">
           <input type="checkbox" className="switch-input" checked={on} onChange={(e) => { setPressSound(e.target.checked); setOn(e.target.checked); }} />
           <span className="switch-track" aria-hidden="true"><span className="switch-knob" /></span>
-          <span>버튼 소리</span>
+          <span>버튼과 구슬 소리</span>
         </label>
         <p className="muted" style={{ fontSize: 13, margin: 0 }}>이 기기에만 적용됩니다.</p>
       </section>
