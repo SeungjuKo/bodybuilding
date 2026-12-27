@@ -11,6 +11,7 @@ import { errMsg, useStore } from '../data/store';
 import { supabase } from '../data/supabaseRepo';
 import { clearWeekStartCache } from '../data/weekStart';
 import { isValidTimeZone, type WeekStart } from '../domain/dates';
+import { pressSoundOn, setPressSound } from '../pressSound';
 
 const ZONES = ['Asia/Seoul', 'Asia/Tokyo', 'Asia/Shanghai', 'Asia/Singapore', 'Asia/Bangkok', 'Asia/Kolkata', 'Asia/Dubai',
   'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Denver',
@@ -26,6 +27,7 @@ export function Settings() {
       {mode === 'supabase' && <AccountSection />}
       <TimeZoneSection />
       <WeekStartSection />
+      <SoundSection />
       {mode === 'supabase' && <ReminderSection />}
       <DataSection />
       {mode === 'supabase' && <PasswordSection />}
@@ -77,6 +79,23 @@ function TimeZoneSection() {
           </select>
         </label>
         <p className="muted" style={{ fontSize: 13, margin: 0 }}>해외에 머무는 동안 바꾸면 그 나라 자정에 날짜가 넘어갑니다. 이미 쓴 기록의 날짜는 바뀌지 않습니다.</p>
+      </section>
+    </>
+  );
+}
+
+function SoundSection() {
+  const [on, setOn] = useState(pressSoundOn);
+  return (
+    <>
+      <div className="section-title">소리</div>
+      <section className="card" style={{ display: 'grid', gap: 8 }}>
+        <label className="switch-row">
+          <input type="checkbox" className="switch-input" checked={on} onChange={(e) => { setPressSound(e.target.checked); setOn(e.target.checked); }} />
+          <span className="switch-track" aria-hidden="true"><span className="switch-knob" /></span>
+          <span>버튼 소리</span>
+        </label>
+        <p className="muted" style={{ fontSize: 13, margin: 0 }}>이 기기에만 적용됩니다.</p>
       </section>
     </>
   );

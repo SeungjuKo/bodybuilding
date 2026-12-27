@@ -25,8 +25,9 @@
   --bevel-hi: rgba(255, 253, 248, 0.88);
   --bevel-lo: rgba(92, 74, 56, 0.26);
   --slab-edge: rgba(108, 88, 68, 0.36);
-  --slab-1: #CFC5B6;
-  --slab-2: #BDB1A0;
+  --slab-1: #D3C9BB;
+  --slab-2: #C2B7A7;
+  --slab-3: #A99C8A;
   --text: #241B14;
   --muted: #3B2F24;
   --draft-text: #3B2F24;
@@ -71,14 +72,28 @@
     inset -1px -1.5px 2px rgba(255, 253, 248, 0.48);
   --elev-base: none;
   --elev-card:
-    1px 2px 3px rgba(52, 38, 24, 0.18),
-    0 1px 0 0 var(--slab-1),
-    0 2px 0.4px 0 var(--slab-2),
-    0 3px 0.8px 0 var(--slab-edge),
-    0 4.5px 3px rgba(48, 32, 18, 0.18),
-    6px 12px 24px rgba(58, 42, 28, 0.22),
-    inset 1.5px 1.5px 0 var(--bevel-hi),
-    inset -1.5px -2px 0 var(--bevel-lo);
+    inset 0 1px 1px rgba(255, 255, 253, 0.98),
+    inset 0 5px 6px -3px rgba(255, 254, 250, 0.90),
+    inset 4px 0 6px -3px rgba(255, 254, 250, 0.72),
+    inset -4px 0 6px -3px rgba(74, 56, 38, 0.24),
+    inset 0 -1px 1.2px rgba(74, 56, 38, 0.26),
+    inset 0 -6px 7px -3px rgba(74, 56, 38, 0.30),
+    0 1px 0.4px var(--slab-1),
+    0 2px 0.6px var(--slab-2),
+    0 2.8px 0.8px var(--slab-3),
+    0 0 1px 0.3px rgba(48, 32, 18, 0.34),
+    0 3.6px 2px rgba(36, 24, 12, 0.34),
+    0 5px 5px rgba(48, 32, 18, 0.18),
+    0 9px 14px rgba(52, 36, 22, 0.13),
+    0 16px 28px rgba(58, 42, 28, 0.11);
+  --elev-inlay:
+    inset 0 0.8px 0.8px rgba(255, 255, 253, 0.95),
+    inset 0 3px 4px -2px rgba(255, 254, 250, 0.80),
+    inset 0 -4px 5px -2.5px rgba(74, 56, 38, 0.22),
+    0 0 0.8px 0.3px rgba(48, 32, 18, 0.30),
+    0 1px 0.5px var(--slab-2),
+    0 1.8px 1.4px rgba(36, 24, 12, 0.28),
+    0 4px 7px rgba(52, 36, 22, 0.12);
   --elev-btn-high: 3.5px;
   --elev-btn-mid: 3px;
   --elev-btn-low: 2px;
@@ -187,8 +202,8 @@
 
   --nav: #F4EFE6;
   --shadow: 0 8px 24px rgba(68, 52, 36, 0.22);
-  --radius: 16px;
-  --radius-card: 20px;
+  --radius: 18px;
+  --radius-card: 22px;
   --radius-pill: 999px;
   --radius-btn: 16px;
 
@@ -225,7 +240,8 @@
     --bevel-lo: rgba(0, 0, 0, 0.62);
     --slab-edge: rgba(0, 0, 0, 0.76);
     --slab-1: #3A3028;
-    --slab-2: #251D17;
+    --slab-2: #2B231C;
+    --slab-3: #1A140F;
     --text: #F3EAE0;
     --muted: #C6B9A9;
     --draft-text: #C6B9A9;
@@ -266,14 +282,27 @@
       inset 2.5px 4px 7px rgba(0, 0, 0, 0.90),
       inset -1px -1.5px 2px rgba(255, 224, 192, 0.06);
     --elev-card:
-      1px 2px 3px rgba(0, 0, 0, 0.66),
-      0 1px 0 0 var(--slab-1),
-      0 2px 0.4px 0 var(--slab-2),
-      0 3px 0.8px 0 var(--slab-edge),
-      0 4.5px 3px rgba(0, 0, 0, 0.4),
-      6px 14px 28px rgba(0, 0, 0, 0.62),
-      inset 1.5px 1.5px 0 var(--bevel-hi),
-      inset -1.5px -2px 0 var(--bevel-lo);
+      inset 0 1px 1px rgba(255, 232, 206, 0.30),
+      inset 0 5px 6px -3px rgba(255, 234, 212, 0.13),
+      inset 4px 0 6px -3px rgba(255, 234, 212, 0.08),
+      inset -4px 0 6px -3px rgba(0, 0, 0, 0.50),
+      inset 0 -1px 1.2px rgba(0, 0, 0, 0.46),
+      inset 0 -6px 7px -3px rgba(0, 0, 0, 0.56),
+      0 1px 0.4px var(--slab-1),
+      0 2px 0.6px var(--slab-2),
+      0 2.8px 0.8px var(--slab-3),
+      0 0 1px 0.4px rgba(0, 0, 0, 0.75),
+      0 3.6px 2.4px rgba(0, 0, 0, 0.62),
+      0 6px 7px rgba(0, 0, 0, 0.40),
+      0 12px 20px rgba(0, 0, 0, 0.36);
+    --elev-inlay:
+      inset 0 0.8px 0.8px rgba(255, 232, 206, 0.24),
+      inset 0 3px 4px -2px rgba(255, 234, 212, 0.10),
+      inset 0 -4px 5px -2.5px rgba(0, 0, 0, 0.50),
+      0 0 0.8px 0.4px rgba(0, 0, 0, 0.72),
+      0 1px 0.5px var(--slab-2),
+      0 1.8px 1.6px rgba(0, 0, 0, 0.55),
+      0 5px 9px rgba(0, 0, 0, 0.32);
     --elev-sheet:
       0 -1px 0 rgba(255, 228, 200, 0.18),
       2px 4px 10px rgba(0, 0, 0, 0.68),
@@ -811,10 +840,10 @@ select.btn,
   background-image: var(--card-sheen), var(--stone-bg-img);
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, 300px 300px;
-  border: 1px solid var(--bevel-border);
+  border: 0;
   box-shadow: var(--elev-card);
-  border-radius: var(--radius);
-  padding: 16px;
+  border-radius: var(--radius-card);
+  padding: 17px;
   margin-bottom: 14px;
   display: block;
 }
@@ -914,7 +943,8 @@ a.card:active { background-color: var(--surface-2); transform: translateY(1.5px)
 .table-wrap {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  border: 1px solid var(--bevel-border);
+  border: 0;
+  box-shadow: var(--elev-inlay);
   border-radius: var(--radius);
   background-color: var(--surface-flat);
   background-image: var(--quiet-stone-bg);
@@ -946,9 +976,10 @@ tr.today td:first-child { color: var(--accent); }
 .food-list {
   list-style: none;
   margin: 0 0 12px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  padding: 1px 11px;
+  border: 0;
+  box-shadow: var(--elev-inlay);
+  border-radius: 14px;
   background-color: var(--surface-flat);
   background-image: var(--quiet-stone-bg);
   background-repeat: no-repeat, repeat;
@@ -967,9 +998,10 @@ tr.today td:first-child { color: var(--accent); }
   background-image: var(--quiet-stone-bg);
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, var(--stone-tile-size);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 12px;
+  border: 0;
+  box-shadow: var(--elev-inlay);
+  border-radius: 14px;
+  padding: 13px;
 }
 .food-form .row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .food-form .row3 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: start; }
@@ -1511,8 +1543,9 @@ p.muted > .link { display: inline-flex; align-items: center; min-height: 44px; p
   background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, var(--stone-tile-size);
-  border: 1px solid var(--bevel-border);
-  border-radius: 12px;
+  border: 0;
+  box-shadow: var(--elev-inlay);
+  border-radius: 14px;
   padding: 8px 6px 8px 12px;
   margin-bottom: 12px;
 }
@@ -1530,14 +1563,14 @@ p.muted > .link { display: inline-flex; align-items: center; min-height: 44px; p
   gap: 12px;
   min-height: 44px;
   margin: 0 0 18px;
-  padding: 12px 18px 10px;
+  padding: 13px 19px 11px;
   background-color: var(--sheet-surface-color);
   background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, var(--stone-tile-size);
   background-position: 0 0, 13px 7px;
-  border: 1px solid var(--bevel-border);
-  border-radius: 18px;
+  border: 0;
+  border-radius: var(--radius-card);
   box-shadow: var(--elev-card);
 }
 /* 화면 맨 위(상태 표시줄 바로 아래)에서 12px 띄운 온전한 돌판 */
@@ -1587,10 +1620,10 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   background-image: var(--card-sheen), var(--stone-bg-img);
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, 300px 300px;
-  border: 1px solid var(--bevel-border);
+  border: 0;
   box-shadow: var(--elev-card);
   border-radius: var(--radius-card);
-  padding: 16px;
+  padding: 17px;
 }
 .flat-panel-link {
   background-color: var(--sheet-surface-color);
@@ -1788,14 +1821,14 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .pr-strip {
   display: grid;
   gap: 4px;
-  padding: 12px 14px;
-  border-radius: 14px;
+  padding: 13px 15px;
+  border-radius: 18px;
   background-color: var(--sheet-surface-color);
   background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, var(--stone-tile-size);
   background-position: 0 0, 17px 61px;
-  border: 1px solid var(--bevel-border);
+  border: 0;
   box-shadow: var(--elev-card);
   font-size: 14px;
 }
@@ -2077,8 +2110,9 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .day-list {
   list-style: none;
   margin: 0 0 12px;
-  padding: 4px 10px;
-  border: 1px solid var(--bevel-border);
+  padding: 5px 11px;
+  border: 0;
+  box-shadow: var(--elev-inlay);
   border-radius: var(--radius);
   background-color: var(--surface-flat);
   background-image: var(--quiet-stone-bg);
