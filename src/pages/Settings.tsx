@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { PageHead } from '../components/ui';
 import { authErrorKo, rpcErrorKo } from '../data/authErrors';
 import { cloud, type BlockedUser } from '../data/cloud';
+import { readBodyFigure, writeBodyFigure, type BodyFigure } from '../data/bodyFigure';
 import { appVersion } from '../data/errorLog';
 import { exportCsv, exportJson } from '../data/exportData';
 import { importLocal } from '../data/localRepo';
@@ -27,6 +28,7 @@ export function Settings() {
       {mode === 'supabase' && <AccountSection />}
       <TimeZoneSection />
       <WeekStartSection />
+      <BodyFigureSection />
       <SoundSection />
       {mode === 'supabase' && <ReminderSection />}
       <DataSection />
@@ -79,6 +81,23 @@ function TimeZoneSection() {
           </select>
         </label>
         <p className="muted" style={{ fontSize: 13, margin: 0 }}>해외에 머무는 동안 바꾸면 그 나라 자정에 날짜가 넘어갑니다. 이미 쓴 기록의 날짜는 바뀌지 않습니다.</p>
+      </section>
+    </>
+  );
+}
+
+function BodyFigureSection() {
+  const [value, setValue] = useState(readBodyFigure);
+  const pick = (next: BodyFigure) => { writeBodyFigure(next); setValue(next); };
+  return (
+    <>
+      <div className="section-title">아미노풀 그림</div>
+      <section className="card" style={{ display: 'grid', gap: 8 }}>
+        <div className="seg wide" role="group" aria-label="아미노풀 그림">
+          <button type="button" className={value === 'male' ? 'on' : ''} aria-pressed={value === 'male'} onClick={() => pick('male')}><span className="t-cap">남자</span></button>
+          <button type="button" className={value === 'female' ? 'on' : ''} aria-pressed={value === 'female'} onClick={() => pick('female')}><span className="t-cap">여자</span></button>
+        </div>
+        <p className="muted" style={{ fontSize: 13, margin: 0 }}>그림만 바뀌고 계산은 같습니다. 이 기기에만 적용됩니다.</p>
       </section>
     </>
   );

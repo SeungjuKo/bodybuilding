@@ -2531,7 +2531,8 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .amino-info { min-width: 0; flex: 1; }
 .amino-info h2 { margin-bottom: 4px; }
 .amino-status { margin: 7px 0 0; color: var(--muted); font-size: 14px; word-break: keep-all; }
-.amino-figure { display: block; width: 58px; height: 98px; flex: none; }
+.amino-figure { display: block; width: 71px; height: 132px; flex: none; }
+.amino-muscle { stroke: var(--groove-rim-lo); opacity: 0.5; }
 .amino-low .amino-status { color: var(--red); font-weight: 700; }
 @media (prefers-reduced-motion: no-preference) {
   .amino-low .amino-figure { animation: amino-pulse 2.4s ease-in-out infinite alternate; }
@@ -2771,6 +2772,8 @@ button:not(.kakao), input, select, textarea { text-shadow: inherit; }
     text-shadow: var(--type-floor);
     filter: var(--type-edge);
   }
+  /* 글자 색을 상자 배경으로 칠하므로 g의 꼬리까지 상자를 넓힌다(자리는 그대로) */
+  .serif:not(.over, .tg-d, input) { padding-block: 0.12em 0.26em; margin-block: -0.12em -0.26em; }
   /* 획이 가는 한글 제목은 바닥을 더 어둡게 두어 또렷하게 */
   .page-head h1, .card h2, .flat-panel h2, .dial-section h2, .sheet h2 { text-shadow: var(--type-floor-title); }
   :is(.page-head h1, .card h2, .flat-panel h2, .dial-section h2, .sheet h2, .serif:not(.over, .tg-d, input), .big) > * {
