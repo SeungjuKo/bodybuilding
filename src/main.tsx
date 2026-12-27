@@ -6,6 +6,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import './components/InstallBanner';
 import { installGlobalErrorLogging } from './data/errorLog';
 import { registerServiceWorker } from './data/push';
+import { findDial, turnIntoDial } from './splashTurn';
 import { installTactile } from './tactile';
 import '@fontsource/fraunces/latin-600.css';
 import './styles.css';
@@ -46,7 +47,8 @@ if (splash) {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const minimum = reduceMotion ? 300 : 1100;
+        // 원판이 다 꽂힌 뒤, 홈이면 덤벨이 돌아 체중 다이얼이 되고 다른 화면이면 옅어지며 사라진다
+        const minimum = reduceMotion ? 300 : findDial() ? 1290 : 1400;
         const remaining = minimum - (performance.now() - window.__splashStart);
         setTimeout(() => {
           if (!splash.isConnected) return;
@@ -54,11 +56,17 @@ if (splash) {
             splash.remove();
             return;
           }
-          splash.addEventListener('transitionend', (event) => {
-            if (event.target === splash && event.propertyName === 'opacity') splash.remove();
-          });
-          splash.classList.add('splash-hidden');
-          setTimeout(() => splash.remove(), 300);
+          const fade = () => {
+            splash.addEventListener('transitionend', (event) => {
+              if (event.target === splash && event.propertyName === 'opacity') splash.remove();
+            });
+            splash.classList.add('splash-hidden');
+            setTimeout(() => splash.remove(), 300);
+          };
+          const dial = findDial();
+          if (!dial) return fade();
+          splash.dataset.turning = '1';
+          turnIntoDial(splash, dial).catch(fade);
         }, Math.max(0, remaining));
       });
     });
