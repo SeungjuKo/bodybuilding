@@ -1,3 +1,5 @@
+import { playPress, wakePressSound } from './pressSound';
+
 const TACTILE_SELECTOR = [
   '.btn:not(input):not(select)',
   '.raised-btn',
@@ -157,6 +159,7 @@ export function installTactile(doc: Document = document): () => void {
   function showDown(el: Element) {
     clearTimers(el);
     el.setAttribute('data-press', 'down');
+    playPress('down');
   }
 
   function finishRelease(el: Element) {
@@ -166,6 +169,7 @@ export function installTactile(doc: Document = document): () => void {
       return;
     }
     el.setAttribute('data-press', 'spring');
+    playPress('up');
     const st = setTimeout(() => {
       springTimers.delete(el);
       if (el.getAttribute('data-press') === 'spring') {
@@ -312,6 +316,7 @@ export function installTactile(doc: Document = document): () => void {
 
   function onPointerUp(e: Event) {
     const pe = e as PointerEvent;
+    wakePressSound();
     if (!active || active.source !== 'pointer') return;
     if (pe.pointerId != null && active.pointerId !== pe.pointerId) return;
 
