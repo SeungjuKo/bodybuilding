@@ -51,7 +51,7 @@ Vite는 명령에 따라 다른 파일을 읽습니다. 운영 데이터를 개�
 - `src/data/` — 저장소 인터페이스(`repo.ts`), 로컬/Supabase 구현, 스토어(저장 상태·버전 충돌·삭제 취소·저장 중 새로고침 경합 방지),
   공유·그룹 API(`cloud.ts`), 내보내기, 푸시, 오류 기록, 한국어 오류 문구.
 - `src/pages/` — 홈, DAILY, WEEKLY, 탑세트, 목표, 체중 추세, 더보기, 설정, 공유, 그룹, 로그인·비밀번호 재설정, 개인정보 처리방침.
-- `public/` — PWA 매니페스트·아이콘(`scripts/make-icons.mjs`로 생성)·알림용 서비스 워커.
+- `public/` — PWA 매니페스트·아이콘(`scripts/make-icons.py`로 생성)·알림용 서비스 워커.
 - `scripts/send-reminders.mjs` — 기록 알림 발송 (GitHub Actions에서 매시간).
 - `.github/workflows/` — CI(테스트·빌드), DB 백업(암호화), 알림.
 - `supabase/email-templates/` — 한국어 인증 메일 템플릿.

@@ -57,7 +57,7 @@ export function Login() {
     <div className="app">
       <div className="center" style={{ minHeight: '80dvh' }}>
         <div style={{ textAlign: 'center' }}>
-          <img src="/icon.svg" alt="" width={56} height={56} style={{ borderRadius: 14 }} />
+          <img src="/icon-192.png?v=5" alt="" width={56} height={56} className="login-icon" />
           <h1 style={{ margin: '8px 0 0' }}>보디빌딩</h1>
           <p className="muted" style={{ margin: '4px 0 0', fontSize: 14 }}>체중 · 식단 · 운동 기록</p>
         </div>
