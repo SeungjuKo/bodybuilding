@@ -79,9 +79,9 @@
     6px 12px 24px rgba(58, 42, 28, 0.22),
     inset 1.5px 1.5px 0 var(--bevel-hi),
     inset -1.5px -2px 0 var(--bevel-lo);
-  --elev-btn-high: 4px;
-  --elev-btn-mid: 3.5px;
-  --elev-btn-low: 2.5px;
+  --elev-btn-high: 3.5px;
+  --elev-btn-mid: 3px;
+  --elev-btn-low: 2px;
   --elev-sheet:
     0 -1px 0 rgba(255, 253, 248, 0.80),
     2px 4px 10px rgba(52, 38, 24, 0.20),
