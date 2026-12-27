@@ -82,6 +82,18 @@ export function MachineIcon({ name, size = 40 }: { name: string; size?: number }
   );
 }
 
+let logosWarmed = false;
+/** 회사 고르는 창을 열기 전에 로고를 미리 받아 둔다 (지금 화면 모드의 것만) */
+export function warmBrandLogos(brands: MachineBrand[]) {
+  if (logosWarmed) return;
+  logosWarmed = true;
+  const dark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  for (const b of brands) {
+    const url = (dark && b.logoDarkSrc) || brandLogoUrl(b);
+    if (url) new Image().src = url;
+  }
+}
+
 /** 회사 로고 (못 불러오면 이니셜 배지) */
 export function BrandBadge({ brand }: { brand: MachineBrand }) {
   const [failed, setFailed] = useState(false);
@@ -97,7 +109,6 @@ export function BrandBadge({ brand }: { brand: MachineBrand }) {
           className={cls}
           src={url}
           alt=""
-          loading="lazy"
           onError={() => setFailed(true)}
         />
       </picture>

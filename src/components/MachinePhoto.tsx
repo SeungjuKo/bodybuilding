@@ -291,6 +291,20 @@ function MachinePhotoDialog({
   );
 }
 
+/** 등록해 둔 머신들의 작은 사진을 미리 받아, 종목을 누르자마자 보이게 한다 */
+export async function warmMachinePhotos(exercises: Exercise[], userId: string | null, access: MachinePhotoAccess) {
+  const paths = await Promise.all(
+    exercises.map(async (ex) => {
+      const brand = brandByLabel(ex.equipmentVariant);
+      if (!brand || !isBrandPhotoEnabled(access, brand.id) || load(ex.id)) return null;
+      const entry = resolveCatalogEntry(brand.id, ex.name, await loadBrandCatalog(brand.id));
+      return entry ? `${brand.id}/${entry.id}.thumb.webp` : null;
+    }),
+  );
+  const urls = await requestMachinePhotoUrls(paths.filter((p) => p !== null), userId, access);
+  for (const url of Object.values(urls)) new Image().src = url;
+}
+
 export function MachinePhoto({
   ex,
   readOnly,
@@ -307,10 +321,8 @@ export function MachinePhoto({
   const [err, setErr] = useState<string | null>(null);
   const [officialUrl, setOfficialUrl] = useState<string | null>(null);
   const [officialFailed, setOfficialFailed] = useState(false);
-  const [frameVisible, setFrameVisible] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const frameRef = useRef<HTMLDivElement>(null);
 
   if (shownFor !== ex.id) {
     setShownFor(ex.id);
@@ -325,51 +337,31 @@ export function MachinePhoto({
   const effectiveAccess = access ?? emptyMachinePhotoAccess();
   const brandAllowed = Boolean(brand && isBrandPhotoEnabled(effectiveAccess, brand.id));
 
-  // 내 사진이 없고 권한이 있는 브랜드 머신일 때만 뷰포트 진입 감지
+  // 작은 사진을 먼저 띄우고, 고화질을 다 받으면 바꿔 끼운다 (주소는 한 번에 받는다)
   useEffect(() => {
-    if (photo || !brandAllowed) {
-      setFrameVisible(false);
-      return;
-    }
-    const el = frameRef.current;
-    if (!el) return;
-    if (typeof IntersectionObserver === 'undefined') {
-      setFrameVisible(true);
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setFrameVisible(true);
-          io.disconnect();
-        }
-      },
-      { rootMargin: '120px' },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [ex.id, photo, brandAllowed]);
-
-  // 화면에 보이고 내 사진이 없으며 권한이 있을 때만 카탈로그 매칭 & 1600px 공식 사진 URL 요청
-  useEffect(() => {
-    if (photo || !brand || !brandAllowed || !frameVisible) {
+    if (photo || !brand || !brandAllowed) {
       setOfficialUrl(null);
       return;
     }
     let cancelled = false;
     setOfficialFailed(false);
     loadBrandCatalog(brand.id)
-      .then((catalog) => {
-        if (cancelled) return;
+      .then(async (catalog) => {
         const entry = resolveCatalogEntry(brand.id, ex.name, catalog);
-        if (!entry) {
-          setOfficialUrl(null);
-          return;
-        }
-        const path = `${brand.id}/${entry.id}.webp`;
-        return requestMachinePhotoUrls([path], userId, effectiveAccess).then((urls) => {
-          if (!cancelled) setOfficialUrl(urls[path] ?? null);
-        });
+        if (cancelled || !entry) return;
+        const small = `${brand.id}/${entry.id}.thumb.webp`;
+        const large = `${brand.id}/${entry.id}.webp`;
+        const urls = await requestMachinePhotoUrls([small, large], userId, effectiveAccess);
+        if (cancelled) return;
+        setOfficialUrl(urls[small] ?? urls[large] ?? null);
+        if (!urls[small] || !urls[large]) return;
+        const img = new Image();
+        img.onload = () => {
+          if (cancelled) return;
+          setOfficialFailed(false);
+          setOfficialUrl(urls[large]);
+        };
+        img.src = urls[large];
       })
       .catch(() => {
         if (!cancelled) setOfficialUrl(null);
@@ -378,7 +370,7 @@ export function MachinePhoto({
     return () => {
       cancelled = true;
     };
-  }, [ex.id, ex.name, photo, brand, brandAllowed, frameVisible, userId, effectiveAccess]);
+  }, [ex.id, ex.name, photo, brand, brandAllowed, userId, effectiveAccess]);
 
   async function pick(f: File | undefined) {
     if (!f) return;
@@ -408,7 +400,7 @@ export function MachinePhoto({
   return (
     <div className="machine-photo">
       {showFrame && (
-        <div ref={frameRef} className={`mp-frame${activeSrc ? ' has-photo' : ''}`}>
+        <div className={`mp-frame${activeSrc ? ' has-photo' : ''}`}>
           {activeSrc ? (
             <button
               type="button"
@@ -419,7 +411,6 @@ export function MachinePhoto({
               <img
                 src={activeSrc}
                 alt={photo ? `${ex.name} 사진` : `${ex.name} 머신`}
-                loading={photo ? undefined : 'lazy'}
                 onError={() => {
                   if (!photo) setOfficialFailed(true);
                 }}

@@ -40,8 +40,13 @@ export function DailyList() {
   return (
     <>
       <PageHead title="기록" right={
-        <input type="date" aria-label="날짜로 이동" className="btn small" style={{ maxWidth: 150 }}
+        <label className="btn small date-jump">
+          <span className="t-cap" aria-hidden="true">날짜 찾기</span>
+          {/* 아이폰은 빈 날짜 칸에 글자를 안 보여 줘서, 버튼 위에 투명하게 겹친다 */}
+          <input type="date" aria-label="날짜로 이동"
+            onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* 기본 동작으로 열린다 */ } }}
           onChange={(e) => { if (isDateKey(e.target.value)) { remember(); nav(`${base}/daily/${e.target.value}`); } }} />
+        </label>
       } />
       <div className="seg wide" role="tablist" style={{ marginBottom: 14 }}>
         <button role="tab" aria-selected={tab === 'month'} className={tab === 'month' ? 'on' : ''} onClick={() => setTab('month')}><span className="t-cap">달력</span></button>

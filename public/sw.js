@@ -184,6 +184,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // 회사 로고: 저장본을 바로 보여 주고, 새 그림은 뒤에서 받아 다음번에 쓴다
+  if (url.pathname.startsWith('/brands/')) {
+    const fresh = fetch(req).then(async (res) => {
+      if (res.ok) await putInCache(req, res.clone());
+      return res;
+    });
+    event.waitUntil(fresh.catch(() => {}));
+    event.respondWith(caches.match(req).then((hit) => hit || fresh).catch(() => Response.error()));
+    return;
+  }
+
   // 돌 그림·아이콘·매니페스트 등: 네트워크 먼저, 응답 돌려주기 전에 복사 후 실패 시 저장본
   event.respondWith(
     fetch(req)
