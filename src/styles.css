@@ -74,9 +74,9 @@
     6px 12px 24px rgba(58, 42, 28, 0.22),
     inset 1.5px 1.5px 0 var(--bevel-hi),
     inset -1.5px -2px 0 var(--bevel-lo);
-  --elev-btn-high: 7px;
-  --elev-btn-mid: 5.5px;
-  --elev-btn-low: 3.5px;
+  --elev-btn-high: 3.5px;
+  --elev-btn-mid: 3px;
+  --elev-btn-low: 2px;
   --elev-sheet:
     0 -1px 0 rgba(255, 253, 248, 0.80),
     2px 4px 10px rgba(52, 38, 24, 0.20),
@@ -113,8 +113,8 @@
   --cap-bottom-lo: rgba(74, 56, 38, 0.34);
   --cap-rim-soft: rgba(74, 56, 38, 0.18);
   --cap-ambient:
-    0 9px 14px rgba(48, 34, 20, 0.26),
-    0 4px 5px rgba(36, 24, 12, 0.30);
+    0 5px 9px rgba(48, 34, 20, 0.22),
+    0 2px 3px rgba(36, 24, 12, 0.24);
   --cap-press-overlay: rgba(42, 28, 14, 0.09);
   --disabled-text: #3B2F24;
   --disabled-bg-veil: rgba(84, 68, 50, 0.09);
@@ -294,8 +294,8 @@
     --cap-bottom-lo: rgba(0, 0, 0, 0.72);
     --cap-rim-soft: rgba(0, 0, 0, 0.45);
     --cap-ambient:
-      3px 7px 14px rgba(0, 0, 0, 0.88),
-      1px 3px 5px rgba(0, 0, 0, 0.72);
+      0 5px 10px rgba(0, 0, 0, 0.8),
+      0 2px 4px rgba(0, 0, 0, 0.66);
     --cap-press-overlay: rgba(0, 0, 0, 0.20);
     --disabled-text: #B8AA9A;
     --disabled-bg-veil: rgba(0, 0, 0, 0.28);
