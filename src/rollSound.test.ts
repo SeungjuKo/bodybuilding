@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bedWave, grainWave, knockWave, rollLevel } from './rollSound';
+import { singWave, grainWave, knockWave, rollLevel } from './rollSound';
 
 const RATE = 48000;
 const peakOf = (w: Float32Array) => w.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
@@ -12,8 +12,8 @@ describe('구슬 구르는 소리', () => {
     expect(rollLevel(600)).toBeGreaterThan(rollLevel(200));
     expect(rollLevel(99999)).toBe(1);
   });
-  it('바닥 울림은 이어 붙인 자리가 튀지 않는다', () => {
-    const w = bedWave(RATE);
+  it('지속음은 이어 붙인 자리가 튀지 않는다', () => {
+    const w = singWave(RATE);
     let step = 0;
     for (let i = 1; i < w.length; i++) step = Math.max(step, Math.abs(w[i] - w[i - 1]));
     expect(Math.abs(w[0] - w[w.length - 1])).toBeLessThanOrEqual(step);
