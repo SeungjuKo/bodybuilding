@@ -158,25 +158,6 @@
         addEventListener('resize', place);
       })();
     </script>
-    <!-- 어두운 화면의 음각 글씨: 글자 안쪽 위 벽에만 그늘을 넣는다 (styles.css의 --engrave-edge) -->
-    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
-      <defs>
-        <filter id="engrave-deep" x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
-          <feOffset in="SourceAlpha" dy="3" /><feGaussianBlur stdDeviation="1.1" result="floor" />
-          <feComposite in="SourceAlpha" in2="floor" operator="out" result="wall" />
-          <feFlood flood-color="#0A0604" flood-opacity="0.95" /><feComposite in2="wall" operator="in" result="shade" />
-          <feOffset in="SourceAlpha" dy="1.2" result="low" /><feFlood flood-color="#FFE2C2" flood-opacity="0.3" /><feComposite in2="low" operator="in" result="lip" />
-          <feMerge><feMergeNode in="lip" /><feMergeNode in="SourceGraphic" /><feMergeNode in="shade" /></feMerge>
-        </filter>
-        <filter id="engrave-title" x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
-          <feOffset in="SourceAlpha" dy="0.9" /><feGaussianBlur stdDeviation="0.3" result="floor" />
-          <feComposite in="SourceAlpha" in2="floor" operator="out" result="wall" />
-          <feFlood flood-color="#0A0604" flood-opacity="0.62" /><feComposite in2="wall" operator="in" result="shade" />
-          <feOffset in="SourceAlpha" dy="0.9" result="low" /><feFlood flood-color="#FFE2C2" flood-opacity="0.26" /><feComposite in2="low" operator="in" result="lip" />
-          <feMerge><feMergeNode in="lip" /><feMergeNode in="SourceGraphic" /><feMergeNode in="shade" /></feMerge>
-        </filter>
-      </defs>
-    </svg>
     <div id="root"></div>
     <p id="launch-error" role="alert" hidden>앱을 열지 못했습니다. 페이지를 다시 불러와 주세요.</p>
     <script>
