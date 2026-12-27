@@ -16,11 +16,14 @@ import { addDays, dRemaining, shortDate, weekStartOf } from '../domain/dates';
 import { groupLabel, STAT_GROUPS } from '../domain/muscles';
 import type { Goal, GoalType } from '../domain/types';
 import {
+  DIAL_ARC_LENGTH,
   computeWeightDial, DIAL_R, DIAL_SETTLE_DURATION_MS, DIAL_START_DEG, DIAL_SWEEP_DEG,
   interpolateDialProgress, polarOnDial, progressToAngleDeg, progressToTenths,
   snappedProgressForTenths, startDialDrag, stepDialDrag, type DialDragState,
 } from '../domain/weightDial';
 import { createRollingBall } from '../rollingBall';
+import { wakePressSound } from '../pressSound';
+import { playRoll } from '../rollSound';
 import { useWeightTrend } from './WeightPage';
 import { NumInput, touchPad } from '../components/NumPad';
 
@@ -272,8 +275,12 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
     settleStartTimeRef.current = null;
   }
 
-  function applyDialVisual(progress: number) {
+  function applyDialVisual(progress: number, rolling = false) {
     const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
+    if (rolling) {
+      const moved = Math.abs(clamped - visualProgressRef.current);
+      playRoll(moved * DIAL_ARC_LENGTH, moved > 0 && (clamped === 0 || clamped === 1));
+    }
     visualProgressRef.current = clamped;
 
     if (knobRef.current) {
@@ -325,7 +332,7 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
         elapsed,
         DIAL_SETTLE_DURATION_MS,
       );
-      applyDialVisual(progress);
+      applyDialVisual(progress, true);
       if (done) {
         settleRafRef.current = null;
         settleStartTimeRef.current = null;
@@ -338,7 +345,7 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
   }
 
   function commitDragProgress(progress: number) {
-    applyDialVisual(progress);
+    applyDialVisual(progress, true);
     const range = dialRangeRef.current;
     if (!range) return;
     const nextTenths = progressToTenths(range.startKg, range.targetKg, progress);
@@ -519,6 +526,7 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
     }
     dragRef.current = null;
     isDraggingRef.current = false;
+    wakePressSound(); // 앱을 켜고 구슬부터 굴린 경우, 손을 뗄 때 소리 장치를 연다
     svgCenterRef.current = null;
     setDragging(false);
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {

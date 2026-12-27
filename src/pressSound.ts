@@ -27,7 +27,7 @@ const DEEP: Burst = [260, 1.4, 0.009, 0.5];
 const CUT_HZ = 2600;
 const SOFT = 0.0004;
 
-function seeded(seed: number): () => number {
+export function seeded(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
     s = (s + 0x6d2b79f5) >>> 0;
@@ -37,7 +37,7 @@ function seeded(seed: number): () => number {
   };
 }
 
-function addBurst(out: Float32Array, rate: number, rnd: () => number, at: number, [hz, q, decay, amp]: Burst) {
+export function addBurst(out: Float32Array, rate: number, rnd: () => number, at: number, [hz, q, decay, amp]: Burst) {
   const w = (2 * Math.PI * hz) / rate, a = Math.sin(w) / (2 * q), c = Math.cos(w);
   const start = Math.round(at * rate), wave: number[] = [];
   let x1 = 0, x2 = 0, y1 = 0, y2 = 0, peak = 1e-9;
@@ -116,6 +116,14 @@ export function wakePressSound(): void {
     const audio = open();
     if (audio.state !== 'running') void audio.resume().catch(() => undefined);
   } catch { /* 소리를 낼 수 없는 환경 */ }
+}
+
+/** 소리를 바로 낼 수 있을 때만 소리 장치를 준다 */
+export function runningSound(): AudioContext | null {
+  if (typeof AudioContext === 'undefined' || !pressSoundOn()) return null;
+  const audio = open();
+  if (audio.state !== 'running') void audio.resume().catch(() => undefined);
+  return audio.state === 'running' ? audio : null;
 }
 
 /** 실패해도 단추 동작에는 영향을 주지 않는다 */
