@@ -651,7 +651,7 @@ function TopSetForm({ ex: given, initial, isDraft = false, onClose, onSaved }: {
           </div>
         )}
         <label className="field"><span>날짜</span><input type="date" value={f.localDate} onChange={(e) => setF({ ...f, localDate: e.target.value })} /></label>
-        <div className="food-form row2" style={{ padding: 0, background: 'none' }}>
+        <div className="set-row">
           <label className="field"><span>중량 · {basisLabel(ex.loadBasis)}</span>
             <span className="input-unit"><input inputMode="decimal" className="num" value={f.loadKg} onChange={(e) => setF({ ...f, loadKg: e.target.value })} autoFocus /><em>kg</em></span>
           </label>
