@@ -2646,3 +2646,50 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
     transform: none !important;
   }
 }
+
+/* ── 돌에 새긴 글씨(음각) ──
+   빛은 위에서 온다. 깊은 글씨는 벽 색(--engrave-wall)으로 채운 글자 위에 바닥 색 그림자를 아래로 밀어 덮는다.
+   덮이지 않은 위쪽 가장자리만 그늘로 남아, 글자 모양을 따라 파인 벽이 된다. 작은 글씨는 읽기 쉽게 얕게 새긴다. */
+:root {
+  --engrave: 0 1px 0 rgba(255, 253, 247, 0.95), 0 -0.7px 0.5px rgba(46, 30, 16, 0.42);
+  --engrave-wall: #140B05;
+  --engrave-floor: 0 0.062em 0.035em rgba(255, 247, 234, 0.36);
+  --engrave-edge: drop-shadow(0 1.3px 0 rgba(255, 254, 250, 1)) drop-shadow(0 -0.8px 0.4px rgba(52, 34, 18, 0.55));
+  --engrave-on-clay: 0 1px 0 rgba(255, 196, 160, 0.34), 0 -1px 1px rgba(40, 8, 0, 0.75);
+}
+body { text-shadow: var(--engrave); }
+.page-head h1,
+.card h2,
+.flat-panel h2,
+.dial-section h2,
+.sheet h2,
+.serif:not(.over, input),
+.big {
+  background: var(--engrave-wall);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: var(--engrave-floor);
+  filter: var(--engrave-edge);
+}
+/* 획이 가는 한글 제목은 바닥을 더 어둡게 두어 또렷하게 */
+.page-head h1, .card h2, .flat-panel h2, .dial-section h2, .sheet h2 { --engrave-floor: 0 0.07em 0.02em rgba(255, 247, 234, 0.2); }
+:is(.page-head h1, .card h2, .flat-panel h2, .dial-section h2, .sheet h2, .serif:not(.over, input), .big) > * {
+  -webkit-text-fill-color: currentColor;
+  text-shadow: none;
+}
+.btn.primary { text-shadow: var(--engrave-on-clay); }
+input, select, textarea { text-shadow: none; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --engrave: 0 -1px 0.5px #000, 0 1px 0 rgba(255, 226, 194, 0.1);
+    --engrave-wall: #DDD1C1;
+    --engrave-floor: none;
+    --engrave-edge: url(#engrave-deep);
+  }
+  .page-head h1, .card h2, .flat-panel h2, .dial-section h2, .sheet h2 {
+    --engrave-wall: #EFE5D8;
+    --engrave-floor: none;
+    --engrave-edge: url(#engrave-title);
+  }
+}
