@@ -356,10 +356,11 @@ body {
   line-height: 1.45;
   position: relative;
   background-color: var(--bg);
-  background-image: var(--stone-bg-img);
-  background-repeat: repeat;
-  background-size: 300px 300px;
-  background-position: 0 var(--stone-y, 0px); /* 시작 화면과 무늬가 이어지게 index.html이 정한다 */
+  /* 상태 표시줄은 아이폰이 단색으로 칠한다. 맨 위 무늬를 그 색에서 서서히 드러내 경계가 보이지 않게 한다 */
+  background-image: linear-gradient(var(--bg), transparent), var(--stone-bg-img);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 40px, 300px 300px;
+  background-position: 0 0, 0 var(--stone-y, 0px); /* 시작 화면과 무늬가 이어지게 index.html이 정한다 */
 }
 
 a { color: inherit; text-decoration: none; }
@@ -1481,32 +1482,20 @@ p.muted > .link { display: inline-flex; align-items: center; min-height: 44px; p
   justify-content: space-between;
   gap: 12px;
   min-height: 44px;
-  margin: 0 -16px 18px;
-  padding: 12px 18px 14px;
+  margin: 0 0 18px;
+  padding: 12px 18px 10px;
   background-color: var(--sheet-surface-color);
   background-image: var(--sheet-surface-bg);
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, var(--stone-tile-size);
   background-position: 0 0, 13px 7px;
-  border-bottom: 1px solid var(--bevel-border);
-  border-radius: 0 0 22px 22px;
+  border: 1px solid var(--bevel-border);
+  border-radius: 18px;
   box-shadow: var(--elev-card);
 }
+/* 화면 맨 위(상태 표시줄 바로 아래)에서 12px 띄운 온전한 돌판 */
 .home:first-child .home-head {
-  margin-top: calc(-1 * (max(env(safe-area-inset-top), 20px) + 20px));
-  padding-top: calc(max(env(safe-area-inset-top), 20px) + 12px);
-}
-.home:not(:first-child) .home-head {
-  border-radius: 18px;
-  border: 1px solid var(--bevel-border);
-}
-@media (min-width: 960px) {
-  .home-head {
-    margin-left: -28px;
-    margin-right: -28px;
-    padding-left: 28px;
-    padding-right: 28px;
-  }
+  margin-top: calc(env(safe-area-inset-top) + 12px - max(env(safe-area-inset-top), 20px) - 20px);
 }
 .head-meta { display: flex; flex-direction: column; min-width: 0; }
 .home-date { font-size: 15px; font-weight: 700; line-height: 1.3; }
