@@ -359,6 +359,7 @@ body {
   background-image: var(--stone-bg-img);
   background-repeat: repeat;
   background-size: 300px 300px;
+  background-position: 0 var(--stone-y, 0px); /* 시작 화면과 무늬가 이어지게 index.html이 정한다 */
 }
 
 a { color: inherit; text-decoration: none; }
