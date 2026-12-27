@@ -4,6 +4,7 @@ import { useStore } from '../data/store';
 import { GOAL_TYPE_LABEL, overlappingGoal } from '../domain/calc';
 import { addDays, diffDays, isDateKey, shortDate } from '../domain/dates';
 import type { Goal, GoalType, PathMode } from '../domain/types';
+import { NumInput } from './NumPad';
 
 interface FormState {
   name: string;
@@ -124,10 +125,10 @@ export function GoalForm({ goal, onSaved, onCancel, submitLabel }: {
       </div>
       <div className="row2">
         <label className="field"><span>{goal ? '기준 체중' : '현재 체중'}</span>
-          <span className="input-unit"><input className="num" inputMode="decimal" value={f.baseKg} onChange={(e) => set('baseKg', e.target.value)} placeholder="0.0" /><em>kg</em></span>
+          <span className="input-unit"><NumInput className="num" decimal value={f.baseKg} onChange={(e) => set('baseKg', e.target.value)} placeholder="0.0" /><em>kg</em></span>
         </label>
         <label className="field"><span>목표 체중</span>
-          <span className="input-unit"><input className="num" inputMode="decimal" value={f.targetKg} onChange={(e) => set('targetKg', e.target.value)} placeholder="0.0" /><em>kg</em></span>
+          <span className="input-unit"><NumInput className="num" decimal value={f.targetKg} onChange={(e) => set('targetKg', e.target.value)} placeholder="0.0" /><em>kg</em></span>
         </label>
         <label className="field"><span>시작일</span><input type="date" value={f.start} onChange={(e) => set('start', e.target.value)} /></label>
         <label className="field"><span>마감일</span><input type="date" value={f.endDate} onChange={(e) => set('endDate', e.target.value)} /></label>
@@ -139,7 +140,7 @@ export function GoalForm({ goal, onSaved, onCancel, submitLabel }: {
         </p>
       )}
       <label className="field"><span>목표 칼로리 (하루)</span>
-        <span className="input-unit"><input className="num" inputMode="numeric" value={f.kcal} onChange={(e) => set('kcal', e.target.value)} placeholder="2000" /><em>kcal</em></span>
+        <span className="input-unit"><NumInput className="num" value={f.kcal} onChange={(e) => set('kcal', e.target.value)} placeholder="2000" /><em>kcal</em></span>
         <span className="hint">{KCAL_HINT[f.goalType]}</span>
       </label>
       <label className="field"><span>목표 이름 (선택)</span>
@@ -165,7 +166,7 @@ export function GoalForm({ goal, onSaved, onCancel, submitLabel }: {
           </div>
           {f.pathMode === 'daily_delta' && (
             <label className="field"><span>하루 변화량 (감량은 음수)</span>
-              <span className="input-unit"><input className="num" inputMode="decimal" value={f.delta} onChange={(e) => set('delta', e.target.value)} /><em>kg/일</em></span>
+              <span className="input-unit"><NumInput className="num" decimal signed value={f.delta} onChange={(e) => set('delta', e.target.value)} /><em>kg/일</em></span>
             </label>
           )}
         </div>

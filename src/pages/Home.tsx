@@ -22,6 +22,7 @@ import {
 } from '../domain/weightDial';
 import { createRollingBall } from '../rollingBall';
 import { useWeightTrend } from './WeightPage';
+import { NumInput, touchPad } from '../components/NumPad';
 
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
 function longDate(key: string) {
@@ -713,13 +714,13 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
             <div className="dial-caption">오늘 체중</div>
             {typing != null ? (
               <div className="weight-input-wrap">
-                <input
+                <NumInput
                   className="weight-input serif num"
-                  inputMode="decimal"
+                  decimal
                   aria-label="오늘 체중 직접 입력"
                   autoFocus
                   value={typing}
-                  onFocus={(e) => e.target.select()}
+                  onFocus={(e) => { if (!touchPad) e.target.select(); }}
                   onChange={(e) => setTyping(e.target.value)}
                   onBlur={commitTyping}
                   onKeyDown={(e) => {

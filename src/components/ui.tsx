@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { muscleByCode, MUSCLES } from '../domain/muscles';
 import { fmtSigned } from '../domain/calc';
+import { NumInput, touchPad } from './NumPad';
 
 export function PageHead({ title, back, right }: { title: ReactNode; back?: string | boolean; right?: ReactNode }) {
   const nav = useNavigate();
@@ -106,13 +107,13 @@ export function InlineNumber({
   }
   return (
     <span style={{ display: 'grid', justifyItems: 'end', gap: 2 }}>
-      <input
+      <NumInput
         className={`inline-input num ${err ? 'invalid' : ''}`}
-        inputMode={decimal ? 'decimal' : 'numeric'}
+        decimal={decimal}
         aria-label={ariaLabel}
         value={text}
         placeholder="—"
-        onFocus={(e) => { setFocused(true); e.target.select(); }}
+        onFocus={(e) => { setFocused(true); if (!touchPad) e.target.select(); }}
         onChange={(e) => setText(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
