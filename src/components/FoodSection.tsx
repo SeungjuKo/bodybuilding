@@ -3,6 +3,7 @@ import { useStore } from '../data/store';
 import { fmtKcal, fmtProtein, foodLibrary, normalizeFoodName, previousFoodDay, quickFoods, searchFoods, type FoodSuggestion } from '../domain/calc';
 import { shortDate } from '../domain/dates';
 import type { DailyLog, Food } from '../domain/types';
+import { NumInput } from './NumPad';
 
 interface Draft {
   requestId: string; // 재시도 시 같은 UUID → 서버에 1건만
@@ -125,7 +126,7 @@ function FoodForm({ initial, onSubmit, onCancel, submitLabel, library }: {
         <label className="field">
           <span>칼로리</span>
           <span className="input-unit">
-            <input ref={kcalRef} className={`num ${errors.kcal ? 'invalid' : ''}`} inputMode="decimal" value={d.kcal}
+            <NumInput ref={kcalRef} className={`num ${errors.kcal ? 'invalid' : ''}`} decimal value={d.kcal}
               onChange={(e) => setD({ ...d, kcal: e.target.value })} placeholder="0" />
             <em>kcal</em>
           </span>
@@ -134,7 +135,7 @@ function FoodForm({ initial, onSubmit, onCancel, submitLabel, library }: {
         <label className="field">
           <span>단백질</span>
           <span className="input-unit">
-            <input className={`num ${errors.protein ? 'invalid' : ''}`} inputMode="decimal" value={d.protein}
+            <NumInput className={`num ${errors.protein ? 'invalid' : ''}`} decimal value={d.protein}
               onChange={(e) => setD({ ...d, protein: e.target.value })} placeholder="0" />
             <em>g</em>
           </span>

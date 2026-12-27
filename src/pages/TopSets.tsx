@@ -30,6 +30,7 @@ import {
 } from '../domain/machines';
 import { MachinePhoto, warmMachinePhotos } from '../components/MachinePhoto';
 import { BrandBadge, MachineIcon, warmBrandLogos } from '../components/MachineIcon';
+import { NumInput } from '../components/NumPad';
 
 const basisLabel = (b: LoadBasis) => (b === 'per_side' ? '한쪽당 중량' : '총중량');
 /** 입력칸 글자를 숫자로 바꾸고, 잘못됐으면 안내 글을 돌려준다 */
@@ -227,10 +228,10 @@ function QuickSet({ ex, last }: { ex: Exercise; last: TopSet | null }) {
   return (
     <form className="quick-set" onSubmit={(e) => { e.preventDefault(); if (!busy) save(); }}>
       <label className="field"><span>오늘 중량</span>
-        <span className="input-unit"><input inputMode="decimal" className="num" value={kg} placeholder={last ? String(last.loadKg) : ''} onChange={(e) => setKg(e.target.value)} /><em>kg</em></span>
+        <span className="input-unit"><NumInput decimal className="num" value={kg} placeholder={last ? String(last.loadKg) : ''} onChange={(e) => setKg(e.target.value)} /><em>kg</em></span>
       </label>
       <label className="field"><span>성공 횟수</span>
-        <span className="input-unit"><input inputMode="numeric" className="num" value={reps} placeholder={last ? String(last.reps) : ''} onChange={(e) => setReps(e.target.value)} /><em>회</em></span>
+        <span className="input-unit"><NumInput className="num" value={reps} placeholder={last ? String(last.reps) : ''} onChange={(e) => setReps(e.target.value)} /><em>회</em></span>
       </label>
       <button className="btn primary" disabled={busy}><span className="t-cap">저장</span></button>
       {err && <span className="err">{err}</span>}
@@ -653,10 +654,10 @@ function TopSetForm({ ex: given, initial, isDraft = false, onClose, onSaved }: {
         <label className="field"><span>날짜</span><input type="date" value={f.localDate} onChange={(e) => setF({ ...f, localDate: e.target.value })} /></label>
         <div className="set-row">
           <label className="field"><span>중량 · {basisLabel(ex.loadBasis)}</span>
-            <span className="input-unit"><input inputMode="decimal" className="num" value={f.loadKg} onChange={(e) => setF({ ...f, loadKg: e.target.value })} autoFocus /><em>kg</em></span>
+            <span className="input-unit"><NumInput decimal className="num" value={f.loadKg} onChange={(e) => setF({ ...f, loadKg: e.target.value })} autoFocus /><em>kg</em></span>
           </label>
           <label className="field"><span>성공 횟수</span>
-            <span className="input-unit"><input inputMode="numeric" className="num" value={f.reps} onChange={(e) => setF({ ...f, reps: e.target.value })} /><em>회</em></span>
+            <span className="input-unit"><NumInput className="num" value={f.reps} onChange={(e) => setF({ ...f, reps: e.target.value })} /><em>회</em></span>
           </label>
         </div>
         <label className="field"><span>중량 표기 (선택)</span><input value={f.loadNote} onChange={(e) => setF({ ...f, loadNote: e.target.value })} placeholder="예: 40kg × 양쪽" /></label>

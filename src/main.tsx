@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
+import { NumPadHost } from './components/NumPad';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './components/InstallBanner';
 import { installGlobalErrorLogging } from './data/errorLog';
@@ -27,6 +28,7 @@ createRoot(root).render(
     <ErrorBoundary>
       <BrowserRouter>
         <App />
+        <NumPadHost />
       </BrowserRouter>
     </ErrorBoundary>
   </StrictMode>,
