@@ -20,6 +20,7 @@ import {
   interpolateDialProgress, polarOnDial, progressToAngleDeg, progressToTenths,
   snappedProgressForTenths, startDialDrag, stepDialDrag, type DialDragState,
 } from '../domain/weightDial';
+import { createRollingBall } from '../rollingBall';
 import { useWeightTrend } from './WeightPage';
 
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
@@ -245,6 +246,9 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
     ? { startKg: dial.startKg, targetKg: dial.targetKg }
     : null;
 
+  const ballCanvasRef = useRef<HTMLCanvasElement>(null);
+  const ballRef = useRef<ReturnType<typeof createRollingBall> | null>(null);
+  const [ballReady, setBallReady] = useState(false);
   const visualProgressRef = useRef(dial.hasArc ? dial.progress : 0);
   const settleTargetRef = useRef(dial.hasArc ? dial.progress : 0);
   const didMountRef = useRef(false);
@@ -272,8 +276,10 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
     visualProgressRef.current = clamped;
 
     if (knobRef.current) {
-      const pos = polarOnDial(progressToAngleDeg(clamped));
+      const deg = progressToAngleDeg(clamped);
+      const pos = polarOnDial(deg);
       knobRef.current.style.transform = `translate3d(${pos.x.toFixed(3)}px, ${pos.y.toFixed(3)}px, 0)`;
+      ballRef.current?.place(pos.x, pos.y, deg);
     }
 
     const showFill = clamped > 0.0005;
@@ -404,6 +410,20 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
     return () => {
       el.removeEventListener('touchstart', preventTouch);
       el.removeEventListener('touchmove', preventTouch);
+    };
+  }, [dial.hasArc, readOnly]);
+
+  // 돌 이미지가 준비되면 납작한 SVG 구슬 대신 굴러가는 구슬을 보인다
+  useEffect(() => {
+    const canvas = ballCanvasRef.current;
+    if (!canvas || readOnly || !dial.hasArc) return;
+    const ball = createRollingBall(canvas, DIAL_R, () => setBallReady(true));
+    ballRef.current = ball;
+    applyDialVisual(visualProgressRef.current);
+    return () => {
+      ball.destroy();
+      ballRef.current = null;
+      setBallReady(false);
     };
   }, [dial.hasArc, readOnly]);
 
@@ -677,7 +697,8 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
                     {/* 최소 44x44px 이상 터치 영역 */}
                     <circle cx="0" cy="0" r="24" fill="transparent" />
                     <circle cx="2.5" cy="5.5" r="22.5" fill={`url(#${knobShadowGradId})`} pointerEvents="none" />
-                    <g className="dial-knob-ball">
+                    <circle cx="1.6" cy="3" r="17.5" fill={`url(#${knobShadowGradId})`} pointerEvents="none" />
+                    <g className="dial-knob-ball" style={ballReady ? { display: 'none' } : undefined}>
                       <circle cx="0" cy="0" r="15.5" fill={`url(#${knobStoneId})`} />
                       <circle cx="0" cy="0" r="15.5" fill={`url(#${knobGradId})`} />
                     </g>
@@ -686,6 +707,7 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
               </>
             )}
           </svg>
+          {!readOnly && dial.hasArc && <canvas ref={ballCanvasRef} className="dial-ball" aria-hidden="true" />}
 
           <div className="dial-dish">
             <div className="dial-caption">오늘 체중</div>
