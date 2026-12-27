@@ -74,9 +74,9 @@
     6px 12px 24px rgba(58, 42, 28, 0.22),
     inset 1.5px 1.5px 0 var(--bevel-hi),
     inset -1.5px -2px 0 var(--bevel-lo);
-  --elev-btn-high: 5px;
-  --elev-btn-mid: 4px;
-  --elev-btn-low: 2px;
+  --elev-btn-high: 7px;
+  --elev-btn-mid: 5.5px;
+  --elev-btn-low: 3.5px;
   --elev-sheet:
     0 -1px 0 rgba(255, 253, 248, 0.80),
     2px 4px 10px rgba(52, 38, 24, 0.20),
@@ -87,16 +87,21 @@
   --stone-honed-img: url('/textures/stone-honed-light.webp');
   --stone-clay-img: url('/textures/stone-clay-light.webp');
   --stone-tile-size: 300px 300px;
-  --well-gap: 2.5px;
+  --well-gap: 2px;
   --well-bg: rgba(84, 68, 50, 0.17);
   --well-border: rgba(68, 52, 36, 0.22);
   --cap-chamfer: 4px;
+  --socket-bg: linear-gradient(180deg, rgba(58, 42, 28, 0.5) 0%, rgba(44, 30, 18, 0.66) 100%);
+  --socket-shadow: 0 1px 0 rgba(255, 253, 247, 0.85), inset 0 0 1.5px rgba(30, 18, 8, 0.55);
+  --cap-rim: rgba(255, 255, 253, 1);
+  --cap-primary-rim: rgba(255, 206, 176, 0.62);
+  --cap-kakao-rim: rgba(255, 255, 226, 0.95);
   --cap-bg:
     linear-gradient(150deg, rgba(255, 254, 250, 0.14) 0%, rgba(255, 252, 246, 0.03) 44%, rgba(62, 46, 30, 0.08) 100%),
     var(--stone-honed-img);
   --cap-side: #C4B9A7;
   --cap-side-bg:
-    linear-gradient(180deg, rgba(62, 46, 30, 0.14) 0%, rgba(46, 32, 20, 0.28) 65%, rgba(28, 18, 10, 0.44) 100%),
+    linear-gradient(180deg, rgba(62, 46, 30, 0.2) 0%, rgba(58, 42, 26, 0.34) 78%, rgba(32, 21, 12, 0.6) 100%),
     var(--stone-honed-img);
   --cap-side-shadow:
     inset 1.5px 0 3px rgba(255, 253, 248, 0.30),
@@ -108,8 +113,8 @@
   --cap-bottom-lo: rgba(74, 56, 38, 0.34);
   --cap-rim-soft: rgba(74, 56, 38, 0.18);
   --cap-ambient:
-    2px 5px 10px rgba(48, 34, 20, 0.28),
-    1px 2px 3px rgba(36, 24, 12, 0.20);
+    0 9px 14px rgba(48, 34, 20, 0.26),
+    0 4px 5px rgba(36, 24, 12, 0.30);
   --cap-press-overlay: rgba(42, 28, 14, 0.09);
   --disabled-text: #3B2F24;
   --disabled-bg-veil: rgba(84, 68, 50, 0.09);
@@ -271,9 +276,13 @@
     --cap-bg:
       linear-gradient(150deg, rgba(255, 236, 214, 0.08) 0%, rgba(255, 236, 214, 0.02) 48%, rgba(0, 0, 0, 0.14) 100%),
       var(--stone-honed-img);
-    --cap-side: #18130F;
+    --socket-bg: #050302;
+    --socket-shadow: 0 1px 0 rgba(255, 226, 194, 0.13), 0 0 0 0.5px rgba(0, 0, 0, 0.8);
+    --cap-rim: rgba(255, 232, 206, 0.42);
+    --cap-primary-rim: rgba(255, 206, 176, 0.5);
+    --cap-side: #2A2019;
     --cap-side-bg:
-      linear-gradient(180deg, rgba(0, 0, 0, 0.36) 0%, rgba(0, 0, 0, 0.60) 65%, rgba(0, 0, 0, 0.86) 100%),
+      linear-gradient(180deg, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0.42) 78%, rgba(0, 0, 0, 0.75) 100%),
       var(--stone-honed-img);
     --cap-side-shadow:
       inset 1.5px 0 3px rgba(255, 232, 206, 0.12),
@@ -415,8 +424,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   --t-radius: 12px;
   position: relative;
   padding: var(--well-gap);
-  background: var(--well-bg);
-  box-shadow: var(--elev-recessed);
+  background: var(--socket-bg);
+  box-shadow: var(--socket-shadow);
   border: 0;
   border-radius: var(--t-radius);
   display: inline-flex;
@@ -457,6 +466,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   box-shadow: var(--cap-side-shadow);
   z-index: 1;
   pointer-events: none;
+}
+
+/* 눌려 들어가 있거나 못 쓰는 단추는 틈 없이 돌에 파인 자리로 둔다 */
+.tab.active, .chip-btn.on, .sp-chip.on, .pad-key.on, .pk-expand.on, .cal-day.today, .cond-btn.on, .brand-btn.on, .machine-card.on,
+.bottom-nav a.active, .raised-btn.done, .btn:disabled, .raised-btn:disabled, .pill-btn:disabled, .icon-btn:disabled, .tab:disabled,
+.chip-btn:disabled, .sp-chip:disabled, .pad-key:disabled, .pk-expand:disabled, .cond-btn:disabled, .brand-btn:disabled, .machine-card:disabled {
+  --socket-bg: var(--well-bg);
+  --socket-shadow: var(--elev-recessed);
 }
 
 /* 나란한 단추가 똑같은 돌 무늬로 보이지 않게 가로결이 선명한 구간으로 시작 위치 분산 */
@@ -512,9 +529,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   background-position: 0 0, var(--stone-pos, 0px 0px);
   border: 0;
   box-shadow:
-    inset var(--cap-chamfer) var(--cap-chamfer) calc(var(--cap-chamfer) * 1.8) var(--cap-top-hi),
-    inset calc(var(--cap-chamfer) * -0.85) calc(var(--cap-chamfer) * -1.05) calc(var(--cap-chamfer) * 1.65) var(--cap-bottom-lo),
-    0 1px 1.5px var(--cap-rim-soft);
+    inset 0 1px 0 var(--cap-rim),
+    inset 0 -1px 0 var(--cap-bottom-lo),
+    inset 0 var(--cap-chamfer) calc(var(--cap-chamfer) * 0.8) calc(var(--cap-chamfer) * -0.45) var(--cap-top-hi),
+    inset 0 calc(var(--cap-chamfer) * -1.1) calc(var(--cap-chamfer) * 1.1) calc(var(--cap-chamfer) * -0.4) var(--cap-bottom-lo),
+    0 1px 1px var(--cap-rim-soft);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -663,9 +682,11 @@ select.btn,
   color: var(--on-clay);
   font-weight: 700;
   box-shadow:
-    inset var(--cap-chamfer) var(--cap-chamfer) calc(var(--cap-chamfer) * 1.15) var(--cap-primary-hi),
-    inset calc(var(--cap-chamfer) * -0.75) calc(var(--cap-chamfer) * -0.95) calc(var(--cap-chamfer) * 1.1) var(--cap-primary-lo),
-    0 1px 1.5px var(--cap-primary-rim-soft);
+    inset 0 1px 0 var(--cap-primary-rim),
+    inset 0 -1px 0 var(--cap-primary-lo),
+    inset 0 var(--cap-chamfer) calc(var(--cap-chamfer) * 0.8) calc(var(--cap-chamfer) * -0.45) var(--cap-primary-hi),
+    inset 0 calc(var(--cap-chamfer) * -1.1) calc(var(--cap-chamfer) * 1.1) calc(var(--cap-chamfer) * -0.4) var(--cap-primary-lo),
+    0 1px 1px var(--cap-primary-rim-soft);
 }
 
 /* 보조(ghost) — 부드러운 대리석 캡으로 4px 위계 유지 */
@@ -699,9 +720,11 @@ select.btn,
   color: #191919;
   font-weight: 700;
   box-shadow:
-    inset var(--cap-chamfer) var(--cap-chamfer) calc(var(--cap-chamfer) * 1.15) var(--cap-kakao-hi),
-    inset calc(var(--cap-chamfer) * -0.75) calc(var(--cap-chamfer) * -0.95) calc(var(--cap-chamfer) * 1.1) var(--cap-kakao-lo),
-    0 1px 1.5px var(--cap-kakao-rim-soft);
+    inset 0 1px 0 var(--cap-kakao-rim),
+    inset 0 -1px 0 var(--cap-kakao-lo),
+    inset 0 var(--cap-chamfer) calc(var(--cap-chamfer) * 0.8) calc(var(--cap-chamfer) * -0.45) var(--cap-kakao-hi),
+    inset 0 calc(var(--cap-chamfer) * -1.1) calc(var(--cap-chamfer) * 1.1) calc(var(--cap-chamfer) * -0.4) var(--cap-kakao-lo),
+    0 1px 1px var(--cap-kakao-rim-soft);
 }
 
 /* 홈 입체 단추 (.raised-btn: 높음 5px) & 알약 단추 (.pill-btn: 중간 4px) — 윗면과 같은 돌·같은 색 그늘 옆면 */
@@ -731,9 +754,11 @@ select.btn,
   background-position: 0 0, var(--stone-pos, 0px 0px);
   color: var(--on-clay);
   box-shadow:
-    inset var(--cap-chamfer) var(--cap-chamfer) calc(var(--cap-chamfer) * 1.15) var(--cap-primary-hi),
-    inset calc(var(--cap-chamfer) * -0.75) calc(var(--cap-chamfer) * -0.95) calc(var(--cap-chamfer) * 1.1) var(--cap-primary-lo),
-    0 1px 1.5px var(--cap-primary-rim-soft);
+    inset 0 1px 0 var(--cap-primary-rim),
+    inset 0 -1px 0 var(--cap-primary-lo),
+    inset 0 var(--cap-chamfer) calc(var(--cap-chamfer) * 0.8) calc(var(--cap-chamfer) * -0.45) var(--cap-primary-hi),
+    inset 0 calc(var(--cap-chamfer) * -1.1) calc(var(--cap-chamfer) * 1.1) calc(var(--cap-chamfer) * -0.4) var(--cap-primary-lo),
+    0 1px 1px var(--cap-primary-rim-soft);
 }
 .raised-btn.done .t-cap {
   background-color: var(--recessed-surface);
