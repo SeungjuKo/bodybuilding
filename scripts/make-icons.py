@@ -146,7 +146,7 @@ page = ROOT / 'index.html'
 html = page.read_text()
 tags = ('splash-tile', 'splash-pencil', 'splash-left-big', 'splash-left-small', 'splash-right-big', 'splash-right-small')
 for tag, art in zip(tags, layers):
-    uri = data_uri(image(art, 336), 80)
+    uri = data_uri(image(art, 600 if tag == 'splash-tile' else 336), 50 if tag == 'splash-tile' else 80)  # 돌판은 크게 시작한다
     html, count = re.subn(rf'(<img id="{tag}"[^>]* src=")[^"]*"', lambda m: m.group(1) + uri + '"', html)
     assert count == 1, tag
 page.write_text(html)

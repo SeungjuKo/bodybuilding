@@ -15,13 +15,13 @@ const rootUrl = new URL('../', import.meta.url);
 const output = new URL('public/splash/', rootUrl);
 mkdirSync(output, { recursive: true });
 
-// 스플래시의 첫 장면(원판을 꽂기 전)만 남긴다: 앱 코드와 움직임을 빼고, 무늬 파일은 문서 안에 넣는다.
+// 스플래시의 첫 장면(돌판이 크고 원판을 꽂기 전)만 남긴다: 앱 코드와 움직임을 빼고, 무늬 파일은 문서 안에 넣는다.
 const html = readFileSync(new URL('index.html', rootUrl), 'utf8')
   .replace(/<script[\s\S]*?<\/script>/g, '')
   .replace(/<link [^>]*>/g, '')
   .replace(/url\('(\/textures\/[^']+)'\)/g, (_, path) =>
     `url('data:image/webp;base64,${readFileSync(new URL(`public${path}`, rootUrl)).toString('base64')}')`)
-  .replace('</style>', '* { animation: none !important; transition: none !important; } .splash-plate { visibility: hidden; }</style>');
+  .replace('</style>', '* { animation: none !important; transition: none !important; } .splash-plate { visibility: hidden; } #splash-slab { transform: none; }</style>');
 
 const chrome = spawn(chromePath, [
   '--headless', '--remote-debugging-port=0', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'splash-'))}`, 'about:blank',
