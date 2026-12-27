@@ -60,7 +60,8 @@ export interface Store {
   addFavorite(f: Pick<FavoriteFood, 'name' | 'kcal' | 'proteinG'>): Promise<void>;
   removeFavorite(id: string): Promise<void>;
   saveExercise(ex: Exercise): Promise<void>;
-  saveTopSet(set: TopSet, isNew: boolean): Promise<void>;
+  /** 방금 만든 종목이면 ex를 함께 넘긴다 (스냅샷에 아직 없을 수 있다) */
+  saveTopSet(set: TopSet, isNew: boolean, ex?: Exercise): Promise<void>;
   deleteTopSet(set: TopSet): Promise<void>;
   saveGoal(goal: Goal, isNew: boolean): Promise<void>;
   deleteGoal(goal: Goal): Promise<void>;
@@ -324,8 +325,8 @@ export function StoreProvider({
   );
 
   const markMuscleForTopSet = useCallback(
-    async (set: TopSet) => {
-      const ex = snap.exercises.find((e) => e.id === set.exerciseId);
+    async (set: TopSet, known?: Exercise) => {
+      const ex = known ?? snap.exercises.find((e) => e.id === set.exerciseId);
       if (!ex || readOnly) return;
       let daily: DailyLog | undefined = snap.dailies.find((d) => d.localDate === set.localDate);
       if (!daily) {
@@ -467,11 +468,11 @@ export function StoreProvider({
         removeLocal('favorite_foods', id);
       },
       saveExercise: (ex) => insert('exercises', asRow(ex)),
-      async saveTopSet(set, isNew) {
+      async saveTopSet(set, isNew, ex) {
         if (isNew) {
           await insert('top_sets', asRow(set));
           // 탑세트를 기록한 날에는 그 부위도 운동한 것으로 표시 (실패해도 탑세트 저장은 유지)
-          await markMuscleForTopSet(set).catch(() => {});
+          await markMuscleForTopSet(set, ex).catch(() => {});
           return;
         }
         const prev = snap.topSets.find((s) => s.id === set.id)!;

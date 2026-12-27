@@ -327,6 +327,15 @@ describe('public/sw.js 오프라인 새 판·캐시·푸시 검증', () => {
     expect(await shell.match('/machine-photos/hammer/hammer.plate-loaded.chest-press.thumb.webp')).toBeUndefined();
   });
 
+  it('회사 로고는 저장본을 바로 주고, 바뀐 그림은 다음번에 보인다', async () => {
+    const files = { '/brands/cybex.png': 'logo-v1' };
+    const h = createSwHarness(files);
+    expect((await h.dispatchFetch('/brands/cybex.png')).text).toBe('logo-v1');
+    h.files['/brands/cybex.png'] = 'logo-v2';
+    expect((await h.dispatchFetch('/brands/cybex.png')).text).toBe('logo-v1');
+    expect((await h.dispatchFetch('/brands/cybex.png')).text).toBe('logo-v2');
+  });
+
   it('push 수신과 notificationclick 동작을 유지한다', async () => {
     const h = createSwHarness({
       ...ALL_TEXTURES,

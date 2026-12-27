@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { LineChart } from '../components/LineChart';
 import { PageHead, Sheet } from '../components/ui';
@@ -27,10 +28,17 @@ import {
   MODE_LABEL,
   type MachineCatalogEntry,
 } from '../domain/machines';
-import { MachinePhoto } from '../components/MachinePhoto';
-import { BrandBadge, MachineIcon } from '../components/MachineIcon';
+import { MachinePhoto, warmMachinePhotos } from '../components/MachinePhoto';
+import { BrandBadge, MachineIcon, warmBrandLogos } from '../components/MachineIcon';
 
 const basisLabel = (b: LoadBasis) => (b === 'per_side' ? '한쪽당 중량' : '총중량');
+/** 입력칸 글자를 숫자로 바꾸고, 잘못됐으면 안내 글을 돌려준다 */
+function parseSet(kgText: string, repsText: string): { kg: number; reps: number } | string {
+  const kg = Number(kgText.replace(',', '.')), reps = Number(repsText);
+  if (kgText.trim() === '' || !Number.isFinite(kg) || kg < 0) return '중량은 0 이상의 숫자';
+  if (!Number.isInteger(reps) || reps <= 0) return '성공 횟수는 1 이상의 정수';
+  return { kg, reps };
+}
 const exTitle = (e: Exercise) => [e.name, e.equipmentVariant, e.subpart].filter(Boolean).join(' · ');
 
 export function TopSets() {
@@ -40,6 +48,7 @@ export function TopSets() {
   const exId = params.get('ex');
   const [addEx, setAddEx] = useState(false);
   const [setForm, setSetForm] = useState<TopSet | 'new' | null>(null);
+  const [draft, setDraft] = useState<Exercise | null>(null);
   const [mode, setMode] = useState<'weight' | 'reps' | 'e1rm'>('weight');
   const [load, setLoad] = useState<number | null>(null);
   const [photoAccess, setPhotoAccess] = useState<MachinePhotoAccess>(emptyMachinePhotoAccess);
@@ -56,6 +65,27 @@ export function TopSets() {
 
   const exercises = snap.exercises.filter((e) => e.muscleGroup === group && !e.archived);
   const ex = snap.exercises.find((e) => e.id === exId && e.muscleGroup === group) ?? null;
+  const cardRef = useRef<HTMLElement>(null);
+  const jumpRef = useRef(false);
+  const jumpToInput = () => {
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    cardRef.current?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+  };
+  useEffect(() => {
+    if (!jumpRef.current) return;
+    jumpRef.current = false;
+    jumpToInput();
+  }, [ex?.id]);
+
+  useEffect(() => {
+    if (!readOnly) warmBrandLogos(MACHINE_BRANDS);
+  }, [readOnly]);
+  // 이 부위에 등록한 머신 사진을 미리 받아 둔다
+  const warmKey = exercises.map((e) => e.id).join();
+  useEffect(() => {
+    warmMachinePhotos(exercises, userId, photoAccess).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [warmKey, userId, photoAccess]);
   const sets = useMemo(() => snap.topSets.filter((s) => s.exerciseId === ex?.id), [snap.topSets, ex]);
   const loads = distinctLoads(sets);
   const activeLoad = load != null && loads.includes(load) ? load : loads[0] ?? null;
@@ -79,7 +109,11 @@ export function TopSets() {
 
       <div className="tabs">
         {exercises.map((e) => (
-          <button key={e.id} className={`tab ${e.id === ex?.id ? 'active' : ''}`} onClick={() => select(group, e.id)}><span className="t-cap">{exTitle(e)}</span></button>
+          <button key={e.id} className={`tab ${e.id === ex?.id ? 'active' : ''}`} onClick={() => {
+            if (e.id === ex?.id) return jumpToInput();
+            jumpRef.current = true;
+            select(group, e.id);
+          }}><span className="t-cap">{exTitle(e)}</span></button>
         ))}
         {!readOnly && <button className="tab" onClick={() => setAddEx(true)}><span className="t-cap">+ 종목 추가</span></button>}
       </div>
@@ -88,20 +122,18 @@ export function TopSets() {
         <div className="card empty">{exercises.length ? '운동 종류를 선택하세요.' : readOnly ? '이 부위에 등록된 종목이 없습니다.' : '이 부위에 등록된 종목이 없습니다. 종목을 추가하세요.'}</div>
       ) : (
         <>
-          <section className="card">
+          <section className="card topset-card" ref={cardRef}>
             <div className="card-title">
               <span className="ex-title">
                 {brandByLabel(ex.equipmentVariant) && <MachineIcon name={ex.name} size={36} />}
                 <span>{exTitle(ex)} <span className="badge gray">{basisLabel(ex.loadBasis)}</span></span>
               </span>
-              {!readOnly && <button className="btn small primary" onClick={() => setSetForm('new')}><span className="t-cap">기록 추가</span></button>}
+              {!readOnly && <button className="btn small ghost" onClick={() => flushSync(() => setSetForm('new'))}><span className="t-cap">날짜·메모</span></button>}
             </div>
+            {!readOnly && <QuickSet key={ex.id} ex={ex} last={table[0] ?? null} />}
             <MachinePhoto ex={ex} readOnly={readOnly} access={photoAccess} userId={userId} />
             {sets.length === 0 ? (
-              <div className="empty">
-                <p>아직 기록이 없습니다.</p>
-                {!readOnly && <button className="btn primary" onClick={() => setSetForm('new')}><span className="t-cap">첫 기록 추가</span></button>}
-              </div>
+              <div className="empty">아직 기록이 없습니다.</div>
             ) : (
               <>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8, alignItems: 'center' }}>
@@ -164,9 +196,45 @@ export function TopSets() {
         </>
       )}
 
-      {addEx && <ExerciseForm group={group} access={photoAccess} userId={userId} onClose={() => setAddEx(false)} onSaved={(id) => { setAddEx(false); select(group, id); }} />}
+      {addEx && <ExerciseForm group={group} access={photoAccess} userId={userId} onPick={(e) => flushSync(() => setDraft(e))} onClose={() => { if (!draft) setAddEx(false); }} onSaved={(id) => { setAddEx(false); select(group, id); }} />}
+      {draft && <TopSetForm key={draft.id} ex={draft} initial={null} isDraft onClose={() => setDraft(null)} onSaved={(id) => { setDraft(null); setAddEx(false); select(group, id); }} />}
       {setForm && ex && <TopSetForm ex={ex} initial={setForm === 'new' ? null : setForm} onClose={() => setSetForm(null)} />}
     </>
+  );
+}
+
+/** 종목을 고르면 바로 적는 칸 (오늘 날짜로 저장) */
+function QuickSet({ ex, last }: { ex: Exercise; last: TopSet | null }) {
+  const { today, saveTopSet } = useStore();
+  const [kg, setKg] = useState('');
+  const [reps, setReps] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const idRef = useRef(crypto.randomUUID());
+  async function save() {
+    const v = parseSet(kg, reps);
+    if (typeof v === 'string') return setErr(v);
+    setErr(null);
+    setBusy(true);
+    const set: TopSet = { id: idRef.current, exerciseId: ex.id, localDate: today, loadKg: v.kg, reps: v.reps, loadNote: null, memo: null, version: 1 };
+    await saveTopSet(set, true).then(() => {
+      idRef.current = crypto.randomUUID();
+      setKg('');
+      setReps('');
+    }, () => {});
+    setBusy(false);
+  }
+  return (
+    <form className="quick-set" onSubmit={(e) => { e.preventDefault(); if (!busy) save(); }}>
+      <label className="field"><span>오늘 중량</span>
+        <span className="input-unit"><input inputMode="decimal" className="num" value={kg} placeholder={last ? String(last.loadKg) : ''} onChange={(e) => setKg(e.target.value)} /><em>kg</em></span>
+      </label>
+      <label className="field"><span>성공 횟수</span>
+        <span className="input-unit"><input inputMode="numeric" className="num" value={reps} placeholder={last ? String(last.reps) : ''} onChange={(e) => setReps(e.target.value)} /><em>회</em></span>
+      </label>
+      <button className="btn primary" disabled={busy}><span className="t-cap">저장</span></button>
+      {err && <span className="err">{err}</span>}
+    </form>
   );
 }
 
@@ -203,7 +271,7 @@ function MachineCardVisual({
   return (
     <span ref={setRef} className="machine-thumb-box" data-machine-id={machine.id}>
       {showPhoto ? (
-        <img src={thumbUrl} alt="" loading="lazy" onError={() => setFailed(true)} />
+        <img src={thumbUrl} alt="" decoding="async" onError={() => setFailed(true)} />
       ) : (
         <MachineIcon name={machine.name} />
       )}
@@ -215,12 +283,15 @@ function ExerciseForm({
   group,
   access,
   userId,
+  onPick,
   onClose,
   onSaved,
 }: {
   group: string;
   access: MachinePhotoAccess;
   userId: string | null;
+  /** 목록에서 고르면 저장하지 않고 바로 기록 입력으로 넘긴다 */
+  onPick: (ex: Exercise) => void;
   onClose: () => void;
   onSaved: (id: string) => void;
 }) {
@@ -245,6 +316,8 @@ function ExerciseForm({
   const requestedPathsRef = useRef(new Set<string>());
   const pendingPathsRef = useRef(new Set<string>());
   const flushTimerRef = useRef<number | undefined>(undefined);
+  const groupPathsRef = useRef<string[]>([]);
+  const formRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setThumbUrls({});
@@ -259,13 +332,18 @@ function ExerciseForm({
     }
 
     let cancelled = false;
+    let queue: Promise<unknown> = Promise.resolve();
     const flushBatch = () => {
       const batch = [...pendingPathsRef.current];
       pendingPathsRef.current.clear();
       if (batch.length === 0) return;
-      requestMachinePhotoUrls(batch, userId, access).then((urls) => {
-        if (cancelled || Object.keys(urls).length === 0) return;
-        setThumbUrls((prev) => ({ ...prev, ...urls }));
+      // 첫 요청 때 이 부위 머신의 주소를 모두 받아 두어, 내릴 때마다 서버를 다시 거치지 않게 한다
+      queue = queue.then(async () => {
+        if (cancelled) return;
+        const urls = await requestMachinePhotoUrls([...batch, ...groupPathsRef.current], userId, access);
+        if (cancelled) return;
+        const ready = batch.filter((p) => urls[p]).map((p) => [p, urls[p]]);
+        if (ready.length) setThumbUrls((prev) => ({ ...prev, ...Object.fromEntries(ready) }));
       });
     };
 
@@ -288,7 +366,8 @@ function ExerciseForm({
           flushTimerRef.current = window.setTimeout(flushBatch, 16);
         }
       },
-      { rootMargin: '120px' },
+      // 목록은 창 안에서 스크롤되므로 창을 기준으로 잡아야 미리 받는 범위가 먹힌다
+      { root: formRef.current?.closest('.sheet') ?? null, rootMargin: '800px 0px' },
     );
     observerRef.current = io;
     for (const el of observedElsRef.current.values()) {
@@ -350,6 +429,8 @@ function ExerciseForm({
     [brand, catalog, group, existing],
   );
 
+  groupPathsRef.current = groupMachines.map((m) => `${brandId}/${m.id}.thumb.webp`);
+
   const seriesGroups = useMemo(() => {
     const filtered = machineQuery.trim()
       ? groupMachines.filter((m) => machineMatchesQuery(m, machineQuery))
@@ -371,22 +452,27 @@ function ExerciseForm({
   }, [groupMachines, machineQuery]);
 
   const visibleCount = seriesGroups.reduce((sum, g) => sum + g.items.length, 0);
+  const build = (v: typeof f): Exercise => ({
+    id: crypto.randomUUID(),
+    name: v.name.trim(),
+    muscleGroup: group,
+    subpart: v.subpart.trim() || null,
+    equipmentVariant: v.equipmentVariant.trim() || null,
+    loadBasis: v.loadBasis,
+    archived: false,
+  });
+  function pick(next: typeof f) {
+    setF(next);
+    onPick(build(next));
+  }
   async function save() {
     if (!f.name.trim()) return setErr('운동 이름을 입력하세요');
-    const ex: Exercise = {
-      id: crypto.randomUUID(),
-      name: f.name.trim(),
-      muscleGroup: group,
-      subpart: f.subpart.trim() || null,
-      equipmentVariant: f.equipmentVariant.trim() || null,
-      loadBasis: f.loadBasis,
-      archived: false,
-    };
+    const ex = build(f);
     await saveExercise(ex).then(() => onSaved(ex.id), () => {});
   }
   return (
     <Sheet title="종목 추가" onClose={onClose}>
-      <div style={{ display: 'grid', gap: 10 }}>
+      <div ref={formRef} style={{ display: 'grid', gap: 10 }}>
         <div className="seg wide" role="tablist">
           <button type="button" role="tab" aria-selected={source === 'preset'} className={source === 'preset' ? 'on' : ''} onClick={() => setSource('preset')}><span className="t-cap">자주 쓰는 종목</span></button>
           <button type="button" role="tab" aria-selected={source === 'machine'} className={source === 'machine' ? 'on' : ''} onClick={() => setSource('machine')}><span className="t-cap">머신 회사</span></button>
@@ -442,7 +528,7 @@ function ExerciseForm({
                                     className={`machine-card ${isOn ? 'on' : ''}`}
                                     onClick={() => {
                                       setSelectedMachineId(m.id);
-                                      setF({ ...f, name: savedName, equipmentVariant: brand.label, loadBasis: m.loadBasis });
+                                      pick({ ...f, name: savedName, equipmentVariant: brand.label, loadBasis: m.loadBasis });
                                     }}
                                   >
                                     <span className="t-cap">
@@ -482,7 +568,7 @@ function ExerciseForm({
             <div className="chips" style={{ justifyContent: 'flex-start' }}>
               {presets.map((p) => (
                 <button key={p.name + (p.equipment ?? '')} type="button" className={`chip-btn ${f.name === p.name ? 'on' : ''}`}
-                  onClick={() => setF({ ...f, name: p.name, equipmentVariant: p.equipment ?? '', loadBasis: p.loadBasis })}>
+                  onClick={() => pick({ ...f, name: p.name, equipmentVariant: p.equipment ?? '', loadBasis: p.loadBasis })}>
                   <span className="t-cap">{p.name}{p.equipment && <span className="muted"> · {p.equipment}</span>}</span>
                 </button>
               ))}
@@ -506,8 +592,31 @@ function ExerciseForm({
   );
 }
 
-function TopSetForm({ ex, initial, onClose }: { ex: Exercise; initial: TopSet | null; onClose: () => void }) {
-  const { today, saveTopSet, deleteTopSet } = useStore();
+function TopSetForm({ ex: given, initial, isDraft = false, onClose, onSaved }: {
+  ex: Exercise;
+  initial: TopSet | null;
+  /** 아직 저장하지 않은 종목: 기록을 저장할 때 종목도 함께 만든다 */
+  isDraft?: boolean;
+  onClose: () => void;
+  onSaved?: (exerciseId: string) => void;
+}) {
+  const { today, saveExercise, saveTopSet, deleteTopSet } = useStore();
+  const [basis, setBasis] = useState(given.loadBasis);
+  const ex = { ...given, loadBasis: basis };
+  const exSaved = useRef(!isDraft);
+  const [busy, setBusy] = useState(false);
+  const done = () => (onSaved ? onSaved(ex.id) : onClose());
+  // 종목은 저장됐는데 기록만 실패했을 때, 다시 눌러도 종목이 두 번 생기지 않게 한다
+  async function ensureExercise() {
+    if (exSaved.current) return;
+    await saveExercise(ex);
+    exSaved.current = true;
+  }
+  async function attempt(task: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    await task().then(done, () => setBusy(false));
+  }
   const [f, setF] = useState({
     id: initial?.id ?? crypto.randomUUID(),
     localDate: initial?.localDate ?? today,
@@ -518,20 +627,29 @@ function TopSetForm({ ex, initial, onClose }: { ex: Exercise; initial: TopSet | 
   });
   const [err, setErr] = useState<string | null>(null);
   async function save() {
-    const kg = Number(f.loadKg.replace(',', '.')), reps = Number(f.reps);
     if (!isDateKey(f.localDate)) return setErr('날짜를 확인하세요');
-    if (f.loadKg.trim() === '' || !Number.isFinite(kg) || kg < 0) return setErr('중량은 0 이상의 숫자');
-    if (!Number.isInteger(reps) || reps <= 0) return setErr('성공 횟수는 1 이상의 정수');
+    const v = parseSet(f.loadKg, f.reps);
+    if (typeof v === 'string') return setErr(v);
     setErr(null);
     const set: TopSet = {
-      id: f.id, exerciseId: ex.id, localDate: f.localDate, loadKg: kg, reps,
+      id: f.id, exerciseId: ex.id, localDate: f.localDate, loadKg: v.kg, reps: v.reps,
       loadNote: f.loadNote.trim() || null, memo: f.memo.trim() || null, version: initial?.version ?? 1,
     };
-    await saveTopSet(set, !initial).then(onClose, () => {});
+    await attempt(async () => {
+      await ensureExercise();
+      await saveTopSet(set, !initial, ex);
+    });
   }
   return (
     <Sheet title={`${initial ? '기록 수정' : '기록 추가'} · ${exTitle(ex)}`} onClose={onClose}>
       <div style={{ display: 'grid', gap: 10 }}>
+        {isDraft && (
+          <div className="seg wide" role="group" aria-label="중량 기준">
+            {(['total', 'per_side'] as const).map((b) => (
+              <button key={b} type="button" aria-pressed={basis === b} className={basis === b ? 'on' : ''} disabled={exSaved.current} onClick={() => setBasis(b)}><span className="t-cap">{basisLabel(b)}</span></button>
+            ))}
+          </div>
+        )}
         <label className="field"><span>날짜</span><input type="date" value={f.localDate} onChange={(e) => setF({ ...f, localDate: e.target.value })} /></label>
         <div className="food-form row2" style={{ padding: 0, background: 'none' }}>
           <label className="field"><span>중량 · {basisLabel(ex.loadBasis)}</span>
@@ -544,9 +662,10 @@ function TopSetForm({ ex, initial, onClose }: { ex: Exercise; initial: TopSet | 
         <label className="field"><span>중량 표기 (선택)</span><input value={f.loadNote} onChange={(e) => setF({ ...f, loadNote: e.target.value })} placeholder="예: 40kg × 양쪽" /></label>
         <label className="field"><span>메모 (선택)</span><input value={f.memo} onChange={(e) => setF({ ...f, memo: e.target.value })} /></label>
         {err && <span className="err">{err}</span>}
-        <div className="form-actions" style={{ justifyContent: initial ? 'space-between' : 'flex-end' }}>
+        <div className="form-actions" style={{ justifyContent: initial || isDraft ? 'space-between' : 'flex-end' }}>
           {initial && <button className="btn danger ghost" onClick={() => deleteTopSet(initial).then(onClose, () => {})}><span className="t-cap">삭제</span></button>}
-          <button className="btn primary" onClick={save}><span className="t-cap">저장</span></button>
+          {isDraft && <button className="btn ghost" disabled={busy} onClick={() => attempt(ensureExercise)}><span className="t-cap">종목만 저장</span></button>}
+          <button className="btn primary" disabled={busy} onClick={save}><span className="t-cap">저장</span></button>
         </div>
       </div>
     </Sheet>
