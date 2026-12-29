@@ -135,6 +135,13 @@ tr.clickable[data-press='down'] td,
 tr.clickable:active td { background: var(--surface-2); transform: translateY(1.5px); }
 tr.today td { font-weight: 700; }
 tr.today td:first-child { color: var(--accent); }
+.table-date-link {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin-block: min(0px, calc((1.45em - 44px) / 2));
+}
 
 /* 음식 (긴 목록·입력칸 — 겉면만 아주 옅은 대리석, 입력칸은 파인 홈) */
 .food-list {

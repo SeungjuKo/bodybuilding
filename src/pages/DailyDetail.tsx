@@ -19,7 +19,6 @@ export function DailyDetail() {
 }
 
 function DailyRecord({ date }: { date: string }) {
-  const [openedAt] = useState(() => new Date());
   const { today, ensureDay, patch, readOnly, base } = useStore();
   const nav = useNavigate();
   const v = useDailyView(date);
@@ -106,7 +105,7 @@ function DailyRecord({ date }: { date: string }) {
         </ul>
       </section>
 
-      <FoodSection openedAt={openedAt} daily={daily} foods={totals.foods} isFuture={isFuture} legacy={totals.source === 'legacy'} />
+      <FoodSection daily={daily} foods={totals.foods} isFuture={isFuture} legacy={totals.source === 'legacy'} />
       <AminoDayBar date={daily.localDate} />
       <DayNotes daily={daily} />
       <BodyMeasures daily={daily} />
