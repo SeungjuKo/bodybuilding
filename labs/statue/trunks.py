@@ -179,7 +179,11 @@ def build(body: dict, down: dict, up: dict, groups: list[str], normals_fn) -> di
     def cloth_delta(d_split):
         d = np.zeros((n, 3))
         d[vm] = d_split
-        return smooth(w @ d, 10)
+        db = w @ d
+        dc = smooth(db, 3)
+        # 부위마다 몸이 늘어난 만큼은 천도 반드시 늘어나, 어떤 값에서도 처음 간격을 지킨다
+        short = np.maximum(np.sum((db - dc) * ns, axis=1), 0.0)
+        return dc + ns * np.maximum(smooth(short, 4), short)[:, None]
 
     # 끝단 두께: 가장자리를 몸속까지 접어 넣는다
     k = len(rim)
@@ -203,11 +207,11 @@ def build(body: dict, down: dict, up: dict, groups: list[str], normals_fn) -> di
             dst[q][m + k:] = (w @ d)[rim]
 
     # 천에 덮여 보이지 않는 몸은 지워 어떤 값에서도 뚫고 나오지 않게 한다
-    hidden_v = is_pelvis & (f_all > 0.014)
+    hidden_v = is_pelvis & (f_all > 0.0055)
     hidden = hidden_v[vm][body["tris"]].all(axis=1)
     body["tris"] = body["tris"][~hidden]
 
-    band = np.where(is_pelvis[vm] & (f_all[vm] > 0.004) & (f_all[vm] < 0.014))[0]
+    band = np.where(is_pelvis[vm] & (f_all[vm] > 0.002) & (f_all[vm] < 0.0055))[0]
     uv = np.column_stack([(pos[:, 0] + 0.25) * 2.0, (pos[:, 1] - 0.7) * 2.0 + pos[:, 2]])
     nrm, tan = normals_fn(pos, uv, all_t, [])
     is_tuck = np.zeros(len(pos), dtype=np.uint8)

@@ -16,6 +16,7 @@ import pyfqmr
 import trimesh
 import xatlas
 
+import physique
 import trunks
 from PIL import Image, ImageDraw, ImageFilter
 from scipy.sparse import csr_matrix, lil_matrix
@@ -1113,124 +1114,40 @@ def build_weights_and_morphs(body: dict) -> tuple[dict[str, np.ndarray], dict[st
     d_detail_down = p - p_ultra        # 0.0으로 갈 때 복근선·세부 굴곡 완만하게 소거
     d_detail_macro = p_macro - p_ultra # 1.0으로 갈 때 스캔 잔굴곡(고주파)은 빼고 큰 근육 덩어리만 강조
 
-    # 4. 부위별 뼈 중심축 -> 바깥쪽 팽창 방향 (V_out)
-    torso_axis_x = np.full(n, 0.015)
-    torso_axis_z = np.full(n, 0.125)
-    v_torso_rad = np.column_stack([x - torso_axis_x, np.zeros(n), z - torso_axis_z])
-    v_torso_rad /= np.maximum(np.linalg.norm(v_torso_rad, axis=1, keepdims=True), 1e-6)
+    # 4. 모양: 뼈 축을 기준으로 줄이고 키운다(physique.py)
+    p_wide = taubin_smooth_positions(p, adj, np.ones(n), passes=110, lam=0.55, mu=-0.545)
+    nb = (geo_graph > 0).astype(np.float64)
+    nb = csr_matrix(nb.multiply(1.0 / np.maximum(np.asarray(nb.sum(axis=1)), 1.0)))
 
-    is_left_leg = x > 0.015
-    leg_ax_r_bot, leg_ax_r_top = np.array([-0.055, 0.15, 0.09]), np.array([-0.068, 0.85, 0.12])
-    leg_ax_l_bot, leg_ax_l_top = np.array([0.145, 0.15, -0.04]), np.array([0.095, 0.85, 0.14])
-    _, _, vec_leg_r = segment_dist_and_proj(p, leg_ax_r_bot, leg_ax_r_top)
-    _, _, vec_leg_l = segment_dist_and_proj(p, leg_ax_l_bot, leg_ax_l_top)
-    v_leg_rad = np.where(is_left_leg[:, None], vec_leg_l, vec_leg_r)
-    v_leg_rad /= np.maximum(np.linalg.norm(v_leg_rad, axis=1, keepdims=True), 1e-6)
+    def spread(v, k, lam):
+        for _ in range(k):
+            v = (1.0 - lam) * v + lam * (nb @ v)
+        return v
 
-    v_arm_rad = np.where((x < 0)[:, None], vec_r_uarm, vec_l_uarm)
-    v_arm_rad /= np.maximum(np.linalg.norm(v_arm_rad, axis=1, keepdims=True), 1e-6)
+    deltas_down_orig, deltas_up_orig = physique.shape(
+        p, vn,
+        lambda v, k: spread(v, k, 0.5),
+        lambda v, k: spread(v, k, 0.3),
+        is_r_arm_geo, is_l_arm_geo, r_hand_freeze, l_hand_freeze, trunk_fade,
+        p - taubin_smooth_positions(p, adj, np.ones(n), passes=45, lam=0.55, mu=-0.545), p_macro - p_wide,
+    )
 
-    def normalize_rows(arr):
-        return arr / np.maximum(np.linalg.norm(arr, axis=1, keepdims=True), 1e-6)
+    # 5. 손은 모양을 바꾸지 않고 팔을 따라 옮겨지기만 한다
+    hand_e = edges[hand_wrist_hard[edges].all(axis=1)]
+    for nm, d in (("0", sum(deltas_down_orig.values())), ("1", sum(deltas_up_orig.values()))):
+        q = p + d
+        L0 = np.linalg.norm(p[hand_e[:, 0]] - p[hand_e[:, 1]], axis=1)
+        L1 = np.linalg.norm(q[hand_e[:, 0]] - q[hand_e[:, 1]], axis=1)
+        print(f"  값 {nm}: 손 모서리 길이 변화 최대 {np.abs(L1 - L0).max() * 1e3:.2f}mm, 가장 큰 이동 {np.linalg.norm(d, axis=1).max() * 1e3:.0f}mm")
 
-    # 어깨·등은 측폭(±X)을 조금 더 살려 역삼각형 실루엣 형성
-    v_sh_out = 0.50 * vn + 0.50 * v_arm_rad
-    v_sh_out[:, 0] *= 1.30
-    v_back_out = 0.50 * vn + 0.50 * v_torso_rad
-    v_back_out[:, 0] *= 1.25
-
-    v_out_map = {
-        "chest": normalize_rows(0.60 * vn + 0.40 * v_torso_rad),
-        "back": normalize_rows(v_back_out),
-        "abs": normalize_rows(0.70 * vn + 0.30 * v_torso_rad),
-        "shoulder": normalize_rows(v_sh_out),
-        "biceps": normalize_rows(0.50 * vn + 0.50 * v_arm_rad),
-        "triceps": normalize_rows(0.50 * vn + 0.50 * v_arm_rad),
-        "legs": normalize_rows(0.45 * vn + 0.55 * v_leg_rad),
-    }
-
-    # 팔-옆구리 간섭 방지
-    for g in ("biceps", "triceps", "shoulder"):
-        r_inner = is_r_arm_geo & (v_out_map[g][:, 0] > 0.0)
-        v_out_map[g][r_inner, 0] *= 0.08
-        l_inner = is_l_arm_geo & (v_out_map[g][:, 0] < 0.0)
-        v_out_map[g][l_inner, 0] *= 0.14
-        v_out_map[g] = normalize_rows(v_out_map[g])
-
-    for g in ("back", "chest", "legs"):
-        near_r_arm = (x < -0.11) & (y > 0.78) & (y < 1.35) & (v_out_map[g][:, 0] < 0.0)
-        v_out_map[g][near_r_arm, 0] *= 0.40
-        v_out_map[g] = normalize_rows(v_out_map[g])
-
-    # 5. 둘레 목표(0.6=100% 기준: 0.0 위팔~82%·허벅지~87%·가슴~90% / 1.0 위팔~118%·허벅지~112%·가슴~110%·허리~100%) 맞춤 파라미터
-    params = {
-        # (shrink_m, inflate_m, macro_detail_boost, smooth_blend_down)
-        "chest":    (0.021, 0.019, 0.16, 0.90),
-        "back":     (0.019, 0.020, 0.15, 0.90),
-        "legs":     (0.0165, 0.0135, 0.00, 0.86),  # 하체는 잔굴곡 증폭 0.0 -> 매끈한 근육 덩어리만 성장
-        "shoulder": (0.015, 0.024, 0.14, 0.88),
-        "biceps":   (0.014, 0.011, 0.14, 0.88),
-        "triceps":  (0.014, 0.011, 0.14, 0.88),
-        "abs":      (0.007, 0.004, 0.16, 0.95),  # 0.0에서 복근선 거의 사라지고, 1.0에서 허리 둘레는 그대로
-    }
-
-    deltas_down_orig: dict[str, np.ndarray] = {}
-    deltas_up_orig: dict[str, np.ndarray] = {}
-
-    # 부위가 겹치는 겨드랑이에서 줄어드는 양이 더해져 꺼지지 않게 한다
-    overlap = np.maximum(sum(masks.values()), 1.0)[:, None]
-    for g in GROUPS:
-        sh, inf, db, s_down = params[g]
-        w = masks[g][:, None]
-        v_o = v_out_map[g]
-        d_down = w / overlap * (s_down * (-d_detail_down) - sh * v_o)
-        d_up = w * (db * d_detail_macro + inf * v_o)
-
-        # 하체는 매크로 부드러운 구면 전이 강화 (울퉁불퉁함 제거)
-        sm_passes = 14
-        soft = smoothstep(0.0, 0.03, masks[g])[:, None]
-        d_down = taubin_smooth_positions(d_down, adj, np.ones(n), passes=sm_passes, lam=0.42, mu=-0.24) * soft
-        d_up = taubin_smooth_positions(d_up, adj, np.ones(n), passes=sm_passes, lam=0.42, mu=-0.24) * soft
-
-        # 손·손목 이동량 정확히 0.000mm 강제 고정
-        d_down[hand_wrist_hard] = 0.0
-        d_up[hand_wrist_hard] = 0.0
-
-        deltas_down_orig[g] = d_down
-        deltas_up_orig[g] = d_up
-
-    # 손·손목 불변 검증 (0.000mm)
-    tot_down_hw = np.linalg.norm(sum(deltas_down_orig.values())[hand_wrist_hard], axis=1).max()
-    tot_up_hw = np.linalg.norm(sum(deltas_up_orig.values())[hand_wrist_hard], axis=1).max()
-    print(f"  Hand/wrist max delta: 0.0={tot_down_hw*1000:.6f}mm, 1.0={tot_up_hw*1000:.6f}mm")
-    assert tot_down_hw == 0.0 and tot_up_hw == 0.0, "Hands/wrists moved!"
-
-    # 6. 팔-몸통 최악 간섭 검사 (측지 분리된 오른팔 vs 몸통/허벅지)
-    p_max = p + sum(deltas_up_orig.values())
-    r_arm_idx = np.where(is_r_arm_geo & (y > 0.78) & (y < 1.28))[0]
-    torso_leg_idx = np.where((~is_r_arm_geo) & (x > -0.18) & (x < 0.05) & (y > 0.72) & (y < 1.32))[0]
-    if len(r_arm_idx) and len(torso_leg_idx):
-        tree = cKDTree(p_max[torso_leg_idx])
-        dists, _ = tree.query(p_max[r_arm_idx])
-        min_d = float(dists.min())
-        print(f"  Right-arm to torso/thigh min clearance at value=1.0: {min_d*1000:.1f} mm")
-        if min_d < 0.009:
-            for ii, d_val in enumerate(dists):
-                if d_val < 0.012:
-                    vi = r_arm_idx[ii]
-                    scale_f = max(0.08, (d_val / 0.012))
-                    for g in ("biceps", "triceps", "shoulder"):
-                        deltas_up_orig[g][vi, 0] *= scale_f
-            # 근접 몸통 쪽 외측(-X) 팽창도 함께 완화해 여유 확보
-            tree_a = cKDTree(p_max[r_arm_idx])
-            d_t, _ = tree_a.query(p_max[torso_leg_idx])
-            for ii, d_val in enumerate(d_t):
-                if d_val < 0.012:
-                    vi = torso_leg_idx[ii]
-                    scale_f = max(0.15, (d_val / 0.012))
-                    for g in ("chest", "back", "legs"):
-                        if deltas_up_orig[g][vi, 0] < 0:
-                            deltas_up_orig[g][vi, 0] *= scale_f
+    # 6. 최대일 때 팔이 몸통에 파고드는지
+    q = p + sum(deltas_up_orig.values())
+    qn = trimesh.Trimesh(vertices=q, faces=orig_tris, process=False).vertex_normals
+    a_i = np.where((d_geo_rh < 0.80) & (x < -0.155))[0]
+    b_i = np.where(~is_r_arm_geo & (y < 1.22))[0]
+    dd, ii = cKDTree(q[b_i]).query(q[a_i])
+    sd = np.sum((q[a_i] - q[b_i][ii]) * qn[b_i][ii], axis=1)
+    print(f"  최대일 때 오른팔과 몸통: 가장 가까운 곳 {dd.min() * 1e3:.1f}mm, 파고든 점 {(sd < 0).sum()}")
 
     # 7. 단면 둘레 측정 및 콘솔 출력
     measure_and_print_circumferences(p, orig_tris, deltas_down_orig, deltas_up_orig, is_r_arm_geo, is_l_arm_geo)
