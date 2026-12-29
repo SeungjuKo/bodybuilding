@@ -1,10 +1,10 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ComponentType } from 'react';
 import { Link } from 'react-router-dom';
-import { useStore } from '../data/store';
-import { AMINO_ALERT_G, AMINO_MAX, aminoPoolAt } from '../domain/aminoPool';
+import { figureTitle, readBodyFigure, type BodyFigure } from '../data/bodyFigure';
 import { useAminoIntakes } from '../data/selectors';
-import { readBodyFigure } from '../data/bodyFigure';
-import type { AminoState } from '../domain/aminoPool';
+import { useStore } from '../data/store';
+import { AMINO_ALERT_G, AMINO_MAX, aminoPoolAt, type AminoState } from '../domain/aminoPool';
+import type { AminoMiniStatueProps } from './AminoMiniStatue';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // 정면을 보고 선 몸. 머리는 따로 그려 목과 겹친다
@@ -78,9 +78,64 @@ export function useAminoClock() {
   return Date.now();
 }
 
-export function AminoPool({ className }: { className?: string }) {
+function FallbackSvg({
+  figureKey,
+  poolG,
+  low,
+  grams,
+}: {
+  figureKey: BodyFigure;
+  poolG: number;
+  low: boolean;
+  grams: number;
+}) {
   const id = useId();
-  const { base } = useStore();
+  const figure = FIGURES[figureKey];
+  const height = Math.min(1, poolG / AMINO_MAX) * FIG_H;
+  const surface = FIG_TOP + FIG_H - height;
+
+  return (
+    <svg className="amino-figure" viewBox="7 0 86 160" role="img" aria-label={`아미노풀 ${grams}g / ${AMINO_MAX}g`}>
+      <defs>
+        <g id={`${id}f`}><path d={figure.body} /><path d={figure.head} /></g>
+        <clipPath id={`${id}c`}><path d={figure.body} /><path d={figure.head} /></clipPath>
+        <filter id={`${id}b`} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.8" /></filter>
+        <linearGradient id={`${id}a`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="155" y2="2">
+          <stop offset="0" stopColor="#FAF2DC" />
+          <stop offset="0.36" stopColor="#F3B368" />
+          <stop offset="0.68" stopColor="#DB793A" />
+          <stop offset="1" stopColor="#A04220" />
+        </linearGradient>
+        <linearGradient id={`${id}g`} x1="0" x2="1">
+          <stop offset="0" stopColor="#000" stopOpacity="0.26" />
+          <stop offset="0.36" stopColor="#FFF" stopOpacity="0.16" />
+          <stop offset="0.62" stopColor="#FFF" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.2" />
+        </linearGradient>
+      </defs>
+      <use href={`#${id}f`} fill="var(--groove-rim-hi)" transform="translate(1.1 1.2)" />
+      <use href={`#${id}f`} fill="var(--groove-rim-lo)" transform="translate(-0.9 -0.9)" />
+      <g clipPath={`url(#${id}c)`}>
+        <rect x="0" y="0" width="100" height="160" fill="var(--groove-deep)" />
+        <use href={`#${id}f`} fill="var(--groove)" opacity="0.85" transform="translate(2.6 2.8)" filter={`url(#${id}b)`} />
+        {height > 0 && (
+          <g>
+            <rect x="0" y={surface} width="100" height="160" fill={low ? 'var(--red-bar)' : `url(#${id}a)`} />
+            <rect x="0" y={surface} width="100" height="160" fill={`url(#${id}g)`} />
+            <rect x="0" y={surface} width="100" height="1.6" fill="#FFF" opacity="0.42" />
+          </g>
+        )}
+        <g className="amino-muscle" fill="none" strokeLinecap="round" strokeWidth="1.1">
+          <path d={figure.muscle} />
+        </g>
+        <use href={`#${id}f`} fill="none" stroke="var(--groove-rim-lo)" strokeWidth="4.4" opacity="0.8" transform="translate(-0.6 -0.6)" filter={`url(#${id}b)`} />
+      </g>
+    </svg>
+  );
+}
+
+export function AminoPool({ className }: { className?: string }) {
+  const { base, readOnly, snap, today, userId } = useStore();
   const now = useAminoClock();
   const intakes = useAminoIntakes().filter(({ at }) => {
     const time = Date.parse(at);
@@ -88,10 +143,43 @@ export function AminoPool({ className }: { className?: string }) {
   });
   const state = aminoPoolAt(intakes, new Date(now));
   const grams = Math.round(state.poolG * 10) / 10;
-  const height = Math.min(1, state.poolG / AMINO_MAX) * FIG_H;
-  const surface = FIG_TOP + FIG_H - height;
   const low = state.poolG <= AMINO_ALERT_G;
-  const figure = FIGURES[readBodyFigure()];
+  const figureKey = readBodyFigure();
+
+  const [MiniView, setMiniView] = useState<ComponentType<AminoMiniStatueProps> | null>(null);
+  const [miniReady, setMiniReady] = useState(false);
+
+  // 첫 화면 묶음을 가볍게 유지하기 위해 홈이 그려진 뒤 작은 석상 모듈을 받는다
+  useEffect(() => {
+    if (readOnly) {
+      setMiniReady(false);
+      return;
+    }
+    let active = true;
+    void import('./AminoMiniStatue').then((mod) => {
+      if (active) setMiniView(() => mod.AminoMiniStatue);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [readOnly]);
+
+  const visualContent = (
+    <div className="amino-figure-slot">
+      {!miniReady && <FallbackSvg figureKey={figureKey} poolG={state.poolG} low={low} grams={grams} />}
+      {MiniView && !readOnly && (
+        <MiniView
+          key={`${userId ?? 'local'}:${figureKey}`}
+          figureKey={figureKey}
+          poolG={state.poolG}
+          maxG={AMINO_MAX}
+          low={low}
+          snap={snap}
+          today={today}
+          userId={userId}
+          onReadyChange={setMiniReady}
+        />
+      )}
+    </div>
+  );
 
   return (
     <section className={`flat-panel amino-pool${low ? ' amino-low' : ''}${className ? ` ${className}` : ''}`} aria-label="아미노풀">
@@ -103,46 +191,17 @@ export function AminoPool({ className }: { className?: string }) {
         <p className="amino-status">{statusText(state, now)}</p>
         <Link to={`${base}/amino-guide`} className="amino-guide-link" data-tactile="flat">계산 방법과 근거</Link>
       </div>
-      {/* 돌에 사람 모양 홈을 파고 그 안에 아미노산이 차오른다 */}
-      <svg className="amino-figure" viewBox="7 0 86 160" role="img" aria-label={`아미노풀 ${grams}g / ${AMINO_MAX}g`}>
-        <defs>
-          <g id={`${id}f`}><path d={figure.body} /><path d={figure.head} /></g>
-          <clipPath id={`${id}c`}><path d={figure.body} /><path d={figure.head} /></clipPath>
-          <filter id={`${id}b`} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.8" /></filter>
-          {/* 체중 다이얼과 같은 색 흐름: 발 크림 → 머리 테라코타 */}
-          <linearGradient id={`${id}a`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="155" y2="2">
-            <stop offset="0" stopColor="#FAF2DC" />
-            <stop offset="0.36" stopColor="#F3B368" />
-            <stop offset="0.68" stopColor="#DB793A" />
-            <stop offset="1" stopColor="#A04220" />
-          </linearGradient>
-          <linearGradient id={`${id}g`} x1="0" x2="1">
-            <stop offset="0" stopColor="#000" stopOpacity="0.26" />
-            <stop offset="0.36" stopColor="#FFF" stopOpacity="0.16" />
-            <stop offset="0.62" stopColor="#FFF" stopOpacity="0" />
-            <stop offset="1" stopColor="#000" stopOpacity="0.2" />
-          </linearGradient>
-        </defs>
-        <use href={`#${id}f`} fill="var(--groove-rim-hi)" transform="translate(1.1 1.2)" />
-        <use href={`#${id}f`} fill="var(--groove-rim-lo)" transform="translate(-0.9 -0.9)" />
-        <g clipPath={`url(#${id}c)`}>
-          <rect x="0" y="0" width="100" height="160" fill="var(--groove-deep)" />
-          <use href={`#${id}f`} fill="var(--groove)" opacity="0.85" transform="translate(2.6 2.8)" filter={`url(#${id}b)`} />
-          {height > 0 && (
-            <g>
-              <rect x="0" y={surface} width="100" height="160" fill={low ? 'var(--red-bar)' : `url(#${id}a)`} />
-              <rect x="0" y={surface} width="100" height="160" fill={`url(#${id}g)`} />
-              <rect x="0" y={surface} width="100" height="1.6" fill="#FFF" opacity="0.42" />
-            </g>
-          )}
-          {/* 가슴과 배의 옅은 새김 */}
-          <g className="amino-muscle" fill="none" strokeLinecap="round" strokeWidth="1.1">
-            <path d={figure.muscle} />
-          </g>
-          {/* 왼쪽 위 벽이 드리운 그늘 */}
-          <use href={`#${id}f`} fill="none" stroke="var(--groove-rim-lo)" strokeWidth="4.4" opacity="0.8" transform="translate(-0.6 -0.6)" filter={`url(#${id}b)`} />
-        </g>
-      </svg>
+      {readOnly ? (
+        visualContent
+      ) : (
+        <Link
+          to="/statue"
+          className="amino-statue-link"
+          aria-label={`아미노풀 ${grams}g / ${AMINO_MAX}g · ${figureTitle(figureKey)} 보기`}
+        >
+          {visualContent}
+        </Link>
+      )}
     </section>
   );
 }
