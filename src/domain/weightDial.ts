@@ -7,6 +7,8 @@ export const DIAL_START_DEG = 135;
 export const DIAL_SWEEP_DEG = 270;
 export const DIAL_ARC_LENGTH = (DIAL_SWEEP_DEG / 360) * 2 * Math.PI * DIAL_R;
 export const DIAL_SETTLE_DURATION_MS = 180;
+export const DIAL_ENDSTOP_DURATION_MS = 170;
+export const DIAL_ENDSTOP_BUMP_DEG = 2.0;
 
 export type DialGoalInput = Pick<Goal, 'baseWeightTenths' | 'targetKg'>;
 export type DialOutOfRange = 'before-start' | 'past-target' | null;
@@ -139,6 +141,36 @@ export function progressToTenths(startKg: number, targetKg: number, progress: nu
 export function snappedProgressForTenths(goal: DialGoalInput | null | undefined, tenths: number): number {
   if (!Number.isFinite(tenths)) return 0;
   return computeWeightDial(goal, tenths / 10).progress;
+}
+
+/**
+ * 0.1kg 눈금을 지날 때 아주 약한 걸림을 주는 시각 진행률 보정.
+ * 눈금 정위치(k / stepCount)와 양끝(0, 1)에서는 원래 값과 완전히 일치하며,
+ * 0.1kg 값 계산은 원본 progress를 그대로 쓰므로 값이 튀거나 늦어지지 않는다.
+ */
+export function applyDialDetent(progress: number, stepCount: number): number {
+  const p = clamp01(progress);
+  if (!Number.isFinite(stepCount) || stepCount < 2) return p;
+  const stepDeg = DIAL_SWEEP_DEG / stepCount;
+  const amp = Math.min(0.055, 0.9 / stepDeg);
+  if (amp <= 0) return p;
+  return clamp01(p - (amp * Math.sin(2 * Math.PI * p * stepCount)) / stepCount);
+}
+
+/**
+ * 홈의 양 끝(0 또는 1)에 닿았을 때 딱 멈추며 안쪽으로 작게 되튀는 각도(deg).
+ * side: 'start'는 시작 끝(135°), 'end'는 목표 끝(405°)에서 안쪽으로 1회 되틴다.
+ */
+export function evalDialEndstopBumpDeg(
+  side: 'start' | 'end',
+  elapsedMs: number,
+  durationMs = DIAL_ENDSTOP_DURATION_MS,
+): number {
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0 || elapsedMs >= durationMs) return 0;
+  const t = elapsedMs / durationMs;
+  const pulse = Math.sin(Math.PI * Math.pow(t, 0.7)) * (1 - t);
+  const mag = DIAL_ENDSTOP_BUMP_DEG * (pulse / 0.56);
+  return side === 'start' ? mag : -mag;
 }
 
 /** 튕김과 오버슈트 없는 ease-out cubic 곡선 */

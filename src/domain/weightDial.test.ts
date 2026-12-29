@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   angleDegToProgress,
+  applyDialDetent,
   computeWeightDial,
   DIAL_CX,
   DIAL_CY,
+  DIAL_ENDSTOP_DURATION_MS,
   DIAL_SETTLE_DURATION_MS,
   DIAL_START_DEG,
   DIAL_SWEEP_DEG,
   easeOutCubic,
+  evalDialEndstopBumpDeg,
   interpolateDialProgress,
   pointerToProgress,
   polarOnDial,
@@ -418,6 +421,59 @@ describe('체중 다이얼 계산', () => {
         prev = sample.progress;
       }
       expect(interpolateDialProgress(from, to, DIAL_SETTLE_DURATION_MS).progress).toBeCloseTo(to, 9);
+    });
+  });
+
+  describe('눈금 걸림(detent), 끝점 되튐, 손동작 0.1kg 값 불변', () => {
+    it('눈금 걸림은 0·1·각 눈금 정위치를 유지하고 단조 증가한다', () => {
+      const steps = 40;
+      expect(applyDialDetent(0, steps)).toBe(0);
+      expect(applyDialDetent(1, steps)).toBe(1);
+      for (let k = 0; k <= steps; k++) {
+        expect(applyDialDetent(k / steps, steps)).toBeCloseTo(k / steps, 9);
+      }
+      // 눈금 사이에서는 가장 가까운 눈금 쪽으로 살짝 당겨짐
+      const near = applyDialDetent(10.2 / steps, steps);
+      expect(near).toBeLessThan(10.2 / steps);
+      expect(near).toBeGreaterThan(10 / steps);
+
+      let prev = -1;
+      for (let i = 0; i <= 400; i++) {
+        const v = applyDialDetent(i / 400, steps);
+        expect(v).toBeGreaterThan(prev);
+        prev = v;
+      }
+    });
+
+    it('같은 손동작(dx, dy)에서 눈금 걸림이 있어도 0.1kg 단위의 값이 전과 같다', () => {
+      const startKg = 76;
+      const targetKg = 72;
+      let state = startDialDrag(vecAt(140).dx, vecAt(140).dy, 0.25);
+      const gestureDegs = [142, 151, 169.3, 198.7, 244.1, 310, 385, 405, 415, 290, 130];
+
+      for (const deg of gestureDegs) {
+        const { dx, dy } = vecAt(deg);
+        const step = stepDialDrag(state, dx, dy);
+        state = step.state;
+        // 실제 값 계산은 원본 progress를 쓰고, applyDialDetent는 시각 위치에만 쓴다
+        const rawTenths = progressToTenths(startKg, targetKg, step.progress);
+        const expectedTenths = Math.round((startKg + step.progress * (targetKg - startKg)) * 10);
+        expect(rawTenths).toBe(Math.max(1, Math.min(3999, expectedTenths)));
+        // 끝점에서도 0.1kg 값이 정확히 시작/목표와 일치
+        if (step.progress === 0) expect(rawTenths).toBe(760);
+        if (step.progress === 1) expect(rawTenths).toBe(720);
+      }
+    });
+
+    it('끝점에 닿으면 안쪽으로 작게 한 번 되튄 뒤 0도로 멈춘다', () => {
+      expect(evalDialEndstopBumpDeg('start', 0)).toBe(0);
+      expect(evalDialEndstopBumpDeg('start', 45)).toBeGreaterThan(0);
+      expect(evalDialEndstopBumpDeg('start', 45)).toBeLessThanOrEqual(2.5);
+      expect(evalDialEndstopBumpDeg('start', DIAL_ENDSTOP_DURATION_MS)).toBe(0);
+
+      expect(evalDialEndstopBumpDeg('end', 45)).toBeLessThan(0);
+      expect(evalDialEndstopBumpDeg('end', 45)).toBeGreaterThanOrEqual(-2.5);
+      expect(evalDialEndstopBumpDeg('end', DIAL_ENDSTOP_DURATION_MS)).toBe(0);
     });
   });
 });

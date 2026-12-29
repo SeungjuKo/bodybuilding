@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { MarbleSwitch } from '../components/MarbleSwitch';
+import { MorphIcon, useMorphConfirm } from '../components/MorphIcon';
 import { PageHead } from '../components/ui';
 import { rpcErrorKo } from '../data/authErrors';
 import { cloud, type Invite, type Peer } from '../data/cloud';
@@ -26,6 +28,9 @@ export function Sharing() {
   const [invites, setInvites] = useState<Invite[]>([]);
   const [canComment, setCanComment] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
+  const createMorph = useMorphConfirm();
+  const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  const inviteMorph = useMorphConfirm();
 
   const load = useCallback(async () => {
     try {
@@ -38,14 +43,16 @@ export function Sharing() {
   }, []);
   useEffect(() => void load(), [load]);
 
-  const act = async (fn: () => Promise<unknown>, done?: string) => {
+  const act = async (fn: () => Promise<unknown>, done?: string): Promise<boolean> => {
     setMsg(null);
     try {
       await fn();
       if (done) setMsg(done);
       await load();
+      return true;
     } catch (e) {
       setMsg(rpcErrorKo(e));
+      return false;
     }
   };
 
@@ -78,11 +85,15 @@ export function Sharing() {
           <div key={p.userId} className="list-row">
             <span style={{ flex: 1 }}>
               <div style={{ fontWeight: 600 }}>{p.displayName}</div>
-              <label className="switch-row" style={{ fontSize: 13 }}>
-                <input type="checkbox" className="switch-input" checked={p.canCommentOnMe} onChange={(e) => act(() => cloud.setViewerComment(p.userId, userId!, e.target.checked))} />
-                <span className="switch-track" aria-hidden="true"><span className="switch-knob" /></span>
-                <span>댓글 허용</span>
-              </label>
+              <MarbleSwitch
+                style={{ fontSize: 13 }}
+                checked={p.canCommentOnMe}
+                onCheckedChange={async (next) => {
+                  const ok = await act(() => cloud.setViewerComment(p.userId, userId!, next));
+                  if (!ok) throw new Error('save_failed');
+                }}
+                label="댓글 허용"
+              />
             </span>
             <button className="btn small danger ghost" onClick={() => confirm(`${p.displayName}님이 더 이상 내 기록을 보지 못하게 할까요?`) && act(() => cloud.revokeViewer(p.userId, userId!))}><span className="t-cap">공유 중단</span></button>
           </div>
@@ -93,26 +104,48 @@ export function Sharing() {
       <div className="section-title">초대 링크 만들기</div>
       <section className="card" style={{ display: 'grid', gap: 10 }}>
         <p className="muted" style={{ margin: 0, fontSize: 14 }}>링크를 받은 사람이 로그인하면 내 기록 전체(체중·식단·운동·목표 메모)를 <b>읽기 전용</b>으로 볼 수 있습니다. 링크는 7일 뒤 만료되고 한 번 쓰면 사라집니다.</p>
-        <label className="switch-row">
-          <input type="checkbox" className="switch-input" checked={canComment} onChange={(e) => setCanComment(e.target.checked)} />
-          <span className="switch-track" aria-hidden="true"><span className="switch-knob" /></span>
-          <span>댓글 허용 (코치 피드백용)</span>
-        </label>
+        <MarbleSwitch
+          checked={canComment}
+          onCheckedChange={setCanComment}
+          label="댓글 허용 (코치 피드백용)"
+        />
         <button className="btn primary block" onClick={() => act(async () => {
           const inv = await cloud.createInvite(canComment);
           setMsg(await shareLink(inviteUrl(inv.token), '내 운동 기록 공유'));
-        })}><span className="t-cap">링크 만들어 보내기</span></button>
-        {live.map((i) => (
+          createMorph.trigger();
+        })}>
+          <span className="t-cap">
+            <MorphIcon name={createMorph.confirmed ? 'check' : 'share'} size={15} />
+            <span>링크 만들어 보내기</span>
+          </span>
+          <span className="sr-only" aria-live="polite">{createMorph.confirmed ? '링크 준비 완료' : ''}</span>
+        </button>
+        {live.map((i) => {
+          const isSent = inviteMorph.confirmed && copiedToken === i.token;
+          return (
           <div key={i.token} className="list-row" style={{ padding: 0 }}>
             <span className="muted" style={{ fontSize: 13 }}>
               {i.canComment ? '댓글 허용' : '읽기 전용'} · {new Date(i.expiresAt).toLocaleDateString('ko-KR')}까지
             </span>
             <span style={{ display: 'flex', gap: 4 }}>
-              <button className="btn small" onClick={() => shareLink(inviteUrl(i.token), '내 운동 기록 공유').then(setMsg)}><span className="t-cap">보내기</span></button>
+              <button
+                className="btn small"
+                onClick={() => shareLink(inviteUrl(i.token), '내 운동 기록 공유').then(
+                  (res) => { setMsg(res); setCopiedToken(i.token); inviteMorph.trigger(); },
+                  () => setMsg('복사하지 못했습니다.'),
+                )}
+              >
+                <span className="t-cap">
+                  <MorphIcon name={isSent ? 'check' : 'share'} size={14} />
+                  <span>보내기</span>
+                </span>
+                <span className="sr-only" aria-live="polite">{isSent ? '링크 복사됨' : ''}</span>
+              </button>
               <button className="btn small ghost" onClick={() => act(() => cloud.deleteInvite(i.token))}><span className="t-cap">취소</span></button>
             </span>
           </div>
-        ))}
+          );
+        })}
         {msg && <span className="muted" role="status">{msg}</span>}
       </section>
     </>
