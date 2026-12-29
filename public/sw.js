@@ -21,9 +21,22 @@ function extractHtmlAssets(html) {
   return [...new Set(html.match(/\/assets\/[^"' )>]+/g) ?? [])];
 }
 
-function extractTextAssets(text) {
-  const matches = text.match(/\/?assets\/[A-Za-z0-9_.-]+\.(?:js|css|woff2?|webp|png|svg)/g) ?? [];
-  return [...new Set(matches.map((p) => (p.startsWith('/') ? p : `/${p}`)))];
+function extractTextAssets(text, ownerPath = '/assets/index.js') {
+  const out = new Set();
+  const absMatches = text.match(/\/?assets\/[A-Za-z0-9_.-]+\.(?:js|css|woff2?|webp|png|svg)/g) ?? [];
+  for (const p of absMatches) {
+    out.add(p.startsWith('/') ? p : `/${p}`);
+  }
+  const relMatches = text.match(/\.\.?\/[A-Za-z0-9_.-]+\.(?:js|css|woff2?|webp|png|svg)/g) ?? [];
+  for (const p of relMatches) {
+    try {
+      const resolved = new URL(p, `https://sw.invalid${ownerPath}`).pathname;
+      if (resolved.startsWith('/assets/')) out.add(resolved);
+    } catch {
+      /* 잘못된 상대 경로 무시 */
+    }
+  }
+  return [...out];
 }
 
 async function fetchOk(url, init) {
@@ -41,17 +54,36 @@ async function cacheAssetIfNeeded(cache, path) {
   return res;
 }
 
-async function collectBuildAssetSet(cache, htmlAssets) {
+async function collectAndCacheBuildAssets(cache, htmlAssets) {
   const keep = new Set(htmlAssets);
-  for (const path of htmlAssets) {
-    if (!path.endsWith('.js') && !path.endsWith('.css')) continue;
-    try {
-      const cached = await cache.match(path);
-      if (!cached) continue;
-      const text = await cached.clone().text();
-      for (const dep of extractTextAssets(text)) keep.add(dep);
-    } catch {
-      /* 에셋 파싱 실패 시 HTML 목록만 유지 */
+  const visited = new Set();
+  const queue = [...htmlAssets];
+
+  while (queue.length > 0) {
+    const batch = queue.splice(0, queue.length);
+    const nextDeps = [];
+    for (const path of batch) {
+      if (visited.has(path)) continue;
+      visited.add(path);
+      if (!path.endsWith('.js') && !path.endsWith('.css')) continue;
+      try {
+        const cached = await cache.match(path);
+        if (!cached) continue;
+        const text = await cached.clone().text();
+        for (const dep of extractTextAssets(text, path)) {
+          keep.add(dep);
+          if (!visited.has(dep) && !queue.includes(dep) && !nextDeps.includes(dep)) {
+            nextDeps.push(dep);
+          }
+        }
+      } catch {
+        /* 에셋 파싱 실패 시 지금까지 모은 목록만 유지 */
+      }
+    }
+    if (nextDeps.length > 0) {
+      // 지연 청크(TopSets·머신 목록 등)와 폰트는 하나가 실패해도 설치를 막지 않는다
+      await Promise.all(nextDeps.map((dep) => cacheAssetIfNeeded(cache, dep).catch(() => null)));
+      queue.push(...nextDeps);
     }
   }
   return keep;
@@ -85,12 +117,10 @@ async function deleteOldCaches() {
 async function cacheBuildBundle(cache, indexCopy, html) {
   const htmlAssets = extractHtmlAssets(html);
   await Promise.all(htmlAssets.map((path) => cacheAssetIfNeeded(cache, path)));
-  const keepAssets = await collectBuildAssetSet(cache, htmlAssets);
-  const extraDeps = [...keepAssets].filter((path) => !htmlAssets.includes(path));
-  // 지연 청크(TopSets·Settings 등)와 CSS 내 폰트(.woff2/.woff)까지 함께 저장
-  await Promise.all([
-    ...extraDeps.map((path) => cacheAssetIfNeeded(cache, path).catch(() => null)),
-    ...STATIC_ASSETS.map((path) => cacheAssetIfNeeded(cache, path)),
+  // 1단계(TopSets·Settings 등)와 2단계(머신 브랜드별 카탈로그 등) 지연 청크·폰트를 재귀적으로 저장
+  const [keepAssets] = await Promise.all([
+    collectAndCacheBuildAssets(cache, htmlAssets),
+    Promise.all(STATIC_ASSETS.map((path) => cacheAssetIfNeeded(cache, path))),
   ]);
   // index.html은 짝이 맞는 /assets/와 돌 그림이 모두 저장된 뒤 마지막에 기록한다
   await cache.put('/index.html', indexCopy);
@@ -160,7 +190,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match('/index.html').then((r) => r || Response.error())),
+        .catch(() => caches.match('/index.html', { ignoreVary: true }).then((r) => r || Response.error())),
     );
     return;
   }
@@ -168,7 +198,7 @@ self.addEventListener('fetch', (event) => {
   // 해시가 붙은 빌드 파일: 저장본 먼저 (내용이 바뀌면 이름이 바뀐다)
   if (url.pathname.startsWith('/assets/')) {
     event.respondWith(
-      caches.match(req).then((hit) => {
+      caches.match(req, { ignoreVary: true }).then((hit) => {
         if (hit) return hit;
         return fetch(req)
           .then((res) => {
@@ -191,7 +221,7 @@ self.addEventListener('fetch', (event) => {
       return res;
     });
     event.waitUntil(fresh.catch(() => {}));
-    event.respondWith(caches.match(req).then((hit) => hit || fresh).catch(() => Response.error()));
+    event.respondWith(caches.match(req, { ignoreVary: true }).then((hit) => hit || fresh).catch(() => Response.error()));
     return;
   }
 
@@ -205,7 +235,7 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((r) => r || Response.error())),
+      .catch(() => caches.match(req, { ignoreVary: true }).then((r) => r || Response.error())),
   );
 });
 
