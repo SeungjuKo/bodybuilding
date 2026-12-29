@@ -366,6 +366,23 @@ export function mount(canvas: HTMLCanvasElement, options: Options) {
       morphDirty = true;
       requestRender();
     },
+    capture(): string | null {
+      if (!ready || !renderer || !assets || abort.signal.aborted) return null;
+      if (morphDirty || !introDone) {
+        introDone = true;
+        applyMorphs(assets.bodyGeo, assets.bodyBasePos, assets.bodyBaseNorm, assets.bodyMorphsDown, assets.bodyMorphsUp, levels, weldMap);
+        applyMorphs(assets.clothGeo, assets.clothBasePos, assets.clothBaseNorm, assets.clothMorphsDown, assets.clothMorphsUp, levels, null);
+        morphDirty = false;
+      }
+      if (uniforms) {
+        const environment = environments[theme] ??= own(buildStudioEnvMap(renderer, theme === 'dark'));
+        scene.environment = environment.texture;
+        uniforms.uMusclesA.value.set(levels.chest, levels.back, levels.legs, levels.shoulder).divideScalar(100);
+        uniforms.uMusclesB.value.set(levels.biceps, levels.triceps, levels.abs, 0).divideScalar(100);
+      }
+      renderer.render(scene, camera);
+      return canvas.toDataURL('image/png');
+    },
     setTheme,
     face,
     dispose,

@@ -125,11 +125,25 @@ export interface DailySatisfaction {
   updatedAt: string;
 }
 
+export interface StatueStart {
+  userId?: string;
+  startDate: string;
+  chest: number;
+  back: number;
+  legs: number;
+  shoulders: number;
+  biceps: number;
+  triceps: number;
+  abs: number;
+  createdAt?: string;
+}
+
 export interface Snapshot {
   goals: Goal[];
   weeks: Week[];
   dailies: DailyLog[];
   dailySatisfaction: DailySatisfaction[];
+  statueStarts: StatueStart[];
   foods: Food[];
   dailyMuscles: DailyMuscle[];
   exercises: Exercise[];
@@ -144,6 +158,7 @@ export const emptySnapshot = (): Snapshot => ({
   weeks: [],
   dailies: [],
   dailySatisfaction: [],
+  statueStarts: [],
   foods: [],
   dailyMuscles: [],
   exercises: [],

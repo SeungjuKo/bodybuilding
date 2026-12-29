@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { emptySnapshot, type Profile } from '../domain/types';
-import { ConflictError, TABLE_KEY, TABLES, type Changes, type Cursors, type Repo, type Row, type Table } from './repo';
+import { emptySnapshot, type Profile, type StatueStart } from '../domain/types';
+import { ConflictError, rowKey, TABLE_KEY, TABLES, type Changes, type Cursors, type Repo, type Row, type Table } from './repo';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -52,8 +52,8 @@ async function fetchAll(t: Table, ownerId: string, since?: string, cols = '*'): 
   for (let from = 0; ; from += 1000) {
     let q = db().from(t).select(cols).eq(ownerCol(t), ownerId);
     if (since) q = q.gte('updated_at', since);
-    // profiles는 id 열이 없고 user_id가 기본 키다
-    const { data, error } = await q.order(t === 'profiles' ? 'user_id' : 'id').range(from, from + 999);
+    // profiles·statue_starts는 id 열이 없고 user_id가 기본 키다
+    const { data, error } = await q.order(t === 'profiles' || t === 'statue_starts' ? 'user_id' : 'id').range(from, from + 999);
     if (error) throw error;
     all.push(...(data as unknown as Record<string, unknown>[]));
     if (data.length < 1000) break;
@@ -62,9 +62,9 @@ async function fetchAll(t: Table, ownerId: string, since?: string, cols = '*'): 
 }
 
 // 표가 아직 배포되지 않았거나 읽기 권한이 없으면 다른 기록은 계속 불러온다.
-async function fetchSatisfaction(ownerId: string) {
+async function fetchOptional(t: 'daily_satisfaction' | 'statue_starts', ownerId: string) {
   try {
-    return await fetchAll('daily_satisfaction', ownerId);
+    return await fetchAll(t, ownerId);
   } catch {
     return null;
   }
@@ -91,12 +91,19 @@ export function makeSupabaseRepo(ownerId: string, tables: Table[] = TABLES): Rep
       const snap = emptySnapshot();
       const cursors: Cursors = {};
       let satisfactionAvailable = false;
+      let statueStartAvailable = false;
       await Promise.all(
         tables.map(async (t) => {
           if (t === 'daily_satisfaction') {
-            const rows = await fetchSatisfaction(ownerId);
+            const rows = await fetchOptional('daily_satisfaction', ownerId);
             satisfactionAvailable = rows !== null;
             snap.dailySatisfaction = (rows ?? []).map((row) => inn(row)) as unknown as typeof snap.dailySatisfaction;
+            return;
+          }
+          if (t === 'statue_starts') {
+            const rows = await fetchOptional('statue_starts', ownerId);
+            statueStartAvailable = rows !== null;
+            snap.statueStarts = (rows ?? []).map((row) => inn(row, true)) as unknown as typeof snap.statueStarts;
             return;
           }
           const rows = await fetchAll(t, ownerId);
@@ -104,7 +111,7 @@ export function makeSupabaseRepo(ownerId: string, tables: Table[] = TABLES): Rep
           (snap[TABLE_KEY[t]] as unknown as Row[]) = rows.map((r) => inn(r, t === 'profiles'));
         }),
       );
-      return { snap, cursors, satisfactionAvailable };
+      return { snap, cursors, satisfactionAvailable, statueStartAvailable };
     },
     async refresh(cursors) {
       const changes: Changes = { rows: {}, ids: {} };
@@ -113,10 +120,17 @@ export function makeSupabaseRepo(ownerId: string, tables: Table[] = TABLES): Rep
         tables.map(async (t) => {
           if (t === 'daily_satisfaction') {
             // 행과 id를 한 번에 받아 삭제와 재연결을 같은 응답으로 반영한다.
-            const rows = await fetchSatisfaction(ownerId);
+            const rows = await fetchOptional('daily_satisfaction', ownerId);
             changes.satisfactionAvailable = rows !== null;
             changes.rows[t] = (rows ?? []).map((row) => inn(row));
             changes.ids[t] = changes.rows[t].map((row) => row.id);
+            return;
+          }
+          if (t === 'statue_starts') {
+            const rows = await fetchOptional('statue_starts', ownerId);
+            changes.statueStartAvailable = rows !== null;
+            changes.rows[t] = (rows ?? []).map((row) => inn(row, true));
+            changes.ids[t] = changes.rows[t].map((row) => rowKey(t, row));
             return;
           }
           const rows = await fetchAll(t, ownerId, cursors[t] ? back(cursors[t]!) : undefined);
@@ -175,6 +189,21 @@ export function makeSupabaseRepo(ownerId: string, tables: Table[] = TABLES): Rep
         .single();
       if (error) throw error;
       return inn(data, true) as unknown as Profile;
+    },
+    async saveStatueStart(start: StatueStart) {
+      const payload = out('statue_starts', start as unknown as Record<string, unknown>);
+      const { data, error } = await db().from('statue_starts').insert(payload).select().single();
+      if (!error) return { row: inn(data, true) as unknown as StatueStart, conflict: false };
+      if (error.code === '23505') {
+        const { data: existing, error: readErr } = await db()
+          .from('statue_starts')
+          .select('*')
+          .eq('user_id', ownerId)
+          .maybeSingle();
+        if (readErr) throw readErr;
+        if (existing) return { row: inn(existing, true) as unknown as StatueStart, conflict: true };
+      }
+      throw error;
     },
   };
 }
