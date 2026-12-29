@@ -1,10 +1,14 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { useStore } from '../data/store';
-import { AMINO_ALERT_G, AMINO_MAX, aminoPoolAt } from '../domain/aminoPool';
+import { readBodyFigure, type BodyFigure } from '../data/bodyFigure';
 import { useAminoIntakes } from '../data/selectors';
-import { readBodyFigure } from '../data/bodyFigure';
-import type { AminoState } from '../domain/aminoPool';
+import { useStore } from '../data/store';
+import { AMINO_ALERT_G, AMINO_MAX, aminoPoolAt, type AminoState } from '../domain/aminoPool';
+import { muscleGrowth } from '../domain/muscleGrowth';
+import { FIGURE_CATALOG } from '../statue/figureCatalog';
+import { MUSCLE_GROUPS, statueLevels } from '../statue/history';
+import { loadMiniStatue } from '../statue/miniCache';
+import { computeAminoFillLayout, pickMiniStep, shouldUseCustomMini } from '../statue/miniRules';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // 정면을 보고 선 몸. 머리는 따로 그려 목과 겹친다
@@ -55,6 +59,15 @@ const FIGURES = {
 const FIG_TOP = 2;
 const FIG_H = 153.4;
 
+interface ResolvedMiniVisual {
+  key: string;
+  imageUrl: string;
+  maskUrl: string;
+  footRatio: number;
+  headRatio: number;
+  isCustom: boolean;
+}
+
 function statusText({ poolG, emptyAt, alertAt }: AminoState, now: number) {
   if (poolG <= 0) return '비었어요 — AMPK 활성 상태';
   if (poolG <= AMINO_ALERT_G && emptyAt) {
@@ -78,9 +91,91 @@ export function useAminoClock() {
   return Date.now();
 }
 
-export function AminoPool({ className }: { className?: string }) {
+function preloadObjectUrl(url: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img.naturalWidth > 0);
+    img.onerror = () => resolve(false);
+    img.src = url;
+  });
+}
+
+async function fetchBlobUrl(url: string, signal: AbortSignal): Promise<string | null> {
+  try {
+    const res = await fetch(url, { signal });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (signal.aborted || blob.size === 0) return null;
+    const objUrl = URL.createObjectURL(blob);
+    const decoded = await preloadObjectUrl(objUrl);
+    if (!decoded || signal.aborted) {
+      URL.revokeObjectURL(objUrl);
+      return null;
+    }
+    return objUrl;
+  } catch {
+    return null;
+  }
+}
+
+function FallbackSvg({
+  figureKey,
+  poolG,
+  low,
+  grams,
+}: {
+  figureKey: BodyFigure;
+  poolG: number;
+  low: boolean;
+  grams: number;
+}) {
   const id = useId();
-  const { base } = useStore();
+  const figure = FIGURES[figureKey];
+  const height = Math.min(1, poolG / AMINO_MAX) * FIG_H;
+  const surface = FIG_TOP + FIG_H - height;
+
+  return (
+    <svg className="amino-figure" viewBox="7 0 86 160" role="img" aria-label={`아미노풀 ${grams}g / ${AMINO_MAX}g`}>
+      <defs>
+        <g id={`${id}f`}><path d={figure.body} /><path d={figure.head} /></g>
+        <clipPath id={`${id}c`}><path d={figure.body} /><path d={figure.head} /></clipPath>
+        <filter id={`${id}b`} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.8" /></filter>
+        <linearGradient id={`${id}a`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="155" y2="2">
+          <stop offset="0" stopColor="#FAF2DC" />
+          <stop offset="0.36" stopColor="#F3B368" />
+          <stop offset="0.68" stopColor="#DB793A" />
+          <stop offset="1" stopColor="#A04220" />
+        </linearGradient>
+        <linearGradient id={`${id}g`} x1="0" x2="1">
+          <stop offset="0" stopColor="#000" stopOpacity="0.26" />
+          <stop offset="0.36" stopColor="#FFF" stopOpacity="0.16" />
+          <stop offset="0.62" stopColor="#FFF" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.2" />
+        </linearGradient>
+      </defs>
+      <use href={`#${id}f`} fill="var(--groove-rim-hi)" transform="translate(1.1 1.2)" />
+      <use href={`#${id}f`} fill="var(--groove-rim-lo)" transform="translate(-0.9 -0.9)" />
+      <g clipPath={`url(#${id}c)`}>
+        <rect x="0" y="0" width="100" height="160" fill="var(--groove-deep)" />
+        <use href={`#${id}f`} fill="var(--groove)" opacity="0.85" transform="translate(2.6 2.8)" filter={`url(#${id}b)`} />
+        {height > 0 && (
+          <g>
+            <rect x="0" y={surface} width="100" height="160" fill={low ? 'var(--red-bar)' : `url(#${id}a)`} />
+            <rect x="0" y={surface} width="100" height="160" fill={`url(#${id}g)`} />
+            <rect x="0" y={surface} width="100" height="1.6" fill="#FFF" opacity="0.42" />
+          </g>
+        )}
+        <g className="amino-muscle" fill="none" strokeLinecap="round" strokeWidth="1.1">
+          <path d={figure.muscle} />
+        </g>
+        <use href={`#${id}f`} fill="none" stroke="var(--groove-rim-lo)" strokeWidth="4.4" opacity="0.8" transform="translate(-0.6 -0.6)" filter={`url(#${id}b)`} />
+      </g>
+    </svg>
+  );
+}
+
+export function AminoPool({ className }: { className?: string }) {
+  const { base, readOnly, snap, today, userId } = useStore();
   const now = useAminoClock();
   const intakes = useAminoIntakes().filter(({ at }) => {
     const time = Date.parse(at);
@@ -88,10 +183,140 @@ export function AminoPool({ className }: { className?: string }) {
   });
   const state = aminoPoolAt(intakes, new Date(now));
   const grams = Math.round(state.poolG * 10) / 10;
-  const height = Math.min(1, state.poolG / AMINO_MAX) * FIG_H;
-  const surface = FIG_TOP + FIG_H - height;
   const low = state.poolG <= AMINO_ALERT_G;
-  const figure = FIGURES[readBodyFigure()];
+  const figureKey = readBodyFigure();
+  const catalogEntry = readOnly ? { kind: 'svg' as const } : FIGURE_CATALOG[figureKey];
+
+  const currentLevels = useMemo(() => {
+    if (catalogEntry.kind !== 'mini') return null;
+    return statueLevels(muscleGrowth(snap, today));
+  }, [catalogEntry.kind, snap, today]);
+
+  const levelsKey = currentLevels
+    ? MUSCLE_GROUPS.map((group) => currentLevels[group].toFixed(2)).join(',')
+    : '';
+  const latestLevels = useMemo(() => currentLevels, [levelsKey]);
+
+  const [mini, setMini] = useState<ResolvedMiniVisual | null>(null);
+
+  useEffect(() => {
+    if (catalogEntry.kind !== 'mini' || !latestLevels) {
+      setMini(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const objectUrls: string[] = [];
+    const fallbackStep = pickMiniStep(latestLevels);
+    const fallbackAsset = catalogEntry.steps[fallbackStep];
+
+    const resolveVisual = async () => {
+      const saved = await loadMiniStatue(userId, figureKey);
+      if (controller.signal.aborted) return;
+
+      if (saved && shouldUseCustomMini(saved.levels, latestLevels)) {
+        const customImageUrl = URL.createObjectURL(saved.image);
+        const customMaskUrl = URL.createObjectURL(saved.mask);
+        objectUrls.push(customImageUrl, customMaskUrl);
+        const [okImg, okMask] = await Promise.all([
+          preloadObjectUrl(customImageUrl),
+          preloadObjectUrl(customMaskUrl),
+        ]);
+        if (controller.signal.aborted) return;
+        if (okImg && okMask) {
+          setMini({
+            key: `custom:${saved.accountKey}:${saved.savedAt}`,
+            imageUrl: customImageUrl,
+            maskUrl: customMaskUrl,
+            footRatio: saved.footRatio,
+            headRatio: saved.headRatio,
+            isCustom: true,
+          });
+          return;
+        }
+      }
+
+      const [imgUrl, maskUrl] = await Promise.all([
+        fetchBlobUrl(fallbackAsset.image, controller.signal),
+        fetchBlobUrl(fallbackAsset.mask, controller.signal),
+      ]);
+      if (imgUrl) objectUrls.push(imgUrl);
+      if (maskUrl) objectUrls.push(maskUrl);
+      if (controller.signal.aborted) return;
+
+      if (imgUrl && maskUrl) {
+        setMini({
+          key: `preset:${figureKey}:${fallbackStep}`,
+          imageUrl: imgUrl,
+          maskUrl,
+          footRatio: fallbackAsset.footRatio,
+          headRatio: fallbackAsset.headRatio,
+          isCustom: false,
+        });
+      } else {
+        setMini(null);
+      }
+    };
+
+    void resolveVisual();
+
+    return () => {
+      controller.abort();
+      for (const url of objectUrls) URL.revokeObjectURL(url);
+    };
+  }, [catalogEntry, figureKey, latestLevels, userId]);
+
+  const fillLayout = mini
+    ? computeAminoFillLayout(state.poolG, AMINO_MAX, mini.headRatio, mini.footRatio)
+    : null;
+
+  const maskStyle = mini
+    ? ({
+        WebkitMaskImage: `url(${mini.maskUrl})`,
+        maskImage: `url(${mini.maskUrl})`,
+      } as CSSProperties)
+    : undefined;
+
+  const wallShadowStyle = mini
+    ? ({
+        WebkitMaskImage: `url(${mini.imageUrl})`,
+        maskImage: `url(${mini.imageUrl})`,
+      } as CSSProperties)
+    : undefined;
+
+  const bodyFillStyle = fillLayout
+    ? ({
+        top: `${fillLayout.headTopPct.toFixed(3)}%`,
+        height: `${fillLayout.bodyHeightPct.toFixed(3)}%`,
+        '--amino-clip-top': `${fillLayout.clipTopInBodyPct.toFixed(3)}%`,
+        '--amino-surface-top': `${fillLayout.clipTopInBodyPct.toFixed(3)}%`,
+      } as CSSProperties)
+    : undefined;
+
+  const emptyClass = state.poolG <= 0 ? ' is-empty' : '';
+
+  const visualContent = mini && fillLayout ? (
+    <div className="amino-niche" data-mini-source={mini.isCustom ? 'custom' : 'preset'} data-mini-key={mini.key}>
+      <div className="amino-statue-frame">
+        <div className="amino-wall-shadow" style={wallShadowStyle} aria-hidden="true" />
+        <div className="amino-foot-shadow" aria-hidden="true" />
+        <div className="amino-statue-isolate">
+          <img className="amino-statue-img" src={mini.imageUrl} alt="" aria-hidden="true" decoding="async" />
+          <div className="amino-mask-layer" style={maskStyle} aria-hidden="true">
+            <div className="amino-body-bounds" style={bodyFillStyle}>
+              <div className={`amino-fill-tint${emptyClass}`} />
+              <div className={`amino-fill-glow${emptyClass}`} />
+              <div className={`amino-surface-line${emptyClass}`} />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  ) : (
+    <div className="amino-figure-slot">
+      <FallbackSvg figureKey={figureKey} poolG={state.poolG} low={low} grams={grams} />
+    </div>
+  );
 
   return (
     <section className={`flat-panel amino-pool${low ? ' amino-low' : ''}${className ? ` ${className}` : ''}`} aria-label="아미노풀">
@@ -103,46 +328,17 @@ export function AminoPool({ className }: { className?: string }) {
         <p className="amino-status">{statusText(state, now)}</p>
         <Link to={`${base}/amino-guide`} className="amino-guide-link" data-tactile="flat">계산 방법과 근거</Link>
       </div>
-      {/* 돌에 사람 모양 홈을 파고 그 안에 아미노산이 차오른다 */}
-      <svg className="amino-figure" viewBox="7 0 86 160" role="img" aria-label={`아미노풀 ${grams}g / ${AMINO_MAX}g`}>
-        <defs>
-          <g id={`${id}f`}><path d={figure.body} /><path d={figure.head} /></g>
-          <clipPath id={`${id}c`}><path d={figure.body} /><path d={figure.head} /></clipPath>
-          <filter id={`${id}b`} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.8" /></filter>
-          {/* 체중 다이얼과 같은 색 흐름: 발 크림 → 머리 테라코타 */}
-          <linearGradient id={`${id}a`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="155" y2="2">
-            <stop offset="0" stopColor="#FAF2DC" />
-            <stop offset="0.36" stopColor="#F3B368" />
-            <stop offset="0.68" stopColor="#DB793A" />
-            <stop offset="1" stopColor="#A04220" />
-          </linearGradient>
-          <linearGradient id={`${id}g`} x1="0" x2="1">
-            <stop offset="0" stopColor="#000" stopOpacity="0.26" />
-            <stop offset="0.36" stopColor="#FFF" stopOpacity="0.16" />
-            <stop offset="0.62" stopColor="#FFF" stopOpacity="0" />
-            <stop offset="1" stopColor="#000" stopOpacity="0.2" />
-          </linearGradient>
-        </defs>
-        <use href={`#${id}f`} fill="var(--groove-rim-hi)" transform="translate(1.1 1.2)" />
-        <use href={`#${id}f`} fill="var(--groove-rim-lo)" transform="translate(-0.9 -0.9)" />
-        <g clipPath={`url(#${id}c)`}>
-          <rect x="0" y="0" width="100" height="160" fill="var(--groove-deep)" />
-          <use href={`#${id}f`} fill="var(--groove)" opacity="0.85" transform="translate(2.6 2.8)" filter={`url(#${id}b)`} />
-          {height > 0 && (
-            <g>
-              <rect x="0" y={surface} width="100" height="160" fill={low ? 'var(--red-bar)' : `url(#${id}a)`} />
-              <rect x="0" y={surface} width="100" height="160" fill={`url(#${id}g)`} />
-              <rect x="0" y={surface} width="100" height="1.6" fill="#FFF" opacity="0.42" />
-            </g>
-          )}
-          {/* 가슴과 배의 옅은 새김 */}
-          <g className="amino-muscle" fill="none" strokeLinecap="round" strokeWidth="1.1">
-            <path d={figure.muscle} />
-          </g>
-          {/* 왼쪽 위 벽이 드리운 그늘 */}
-          <use href={`#${id}f`} fill="none" stroke="var(--groove-rim-lo)" strokeWidth="4.4" opacity="0.8" transform="translate(-0.6 -0.6)" filter={`url(#${id}b)`} />
-        </g>
-      </svg>
+      {readOnly ? (
+        visualContent
+      ) : (
+        <Link
+          to="/statue"
+          className="amino-statue-link"
+          aria-label={`아미노풀 ${grams}g / ${AMINO_MAX}g · 내 석상 보기`}
+        >
+          {visualContent}
+        </Link>
+      )}
     </section>
   );
 }

@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PageHead } from '../components/ui';
+import { readBodyFigure } from '../data/bodyFigure';
 import { useStore } from '../data/store';
 import { STAT_GROUPS } from '../domain/muscles';
 import { muscleGrowth, trainedDates } from '../domain/muscleGrowth';
+import { FIGURE_CATALOG } from '../statue/figureCatalog';
 import { growthStatus, historyDate, historyRange, statueLevels } from '../statue/history';
+import { saveMiniStatue } from '../statue/miniCache';
 import type { mount } from '../statue/mountStatue';
 import './StatuePage.css';
 
 const angles: Record<string, number> = { back: Math.PI, triceps: Math.PI, shoulders: Math.PI / 5 };
 
 export function StatuePage() {
-  const { snap, today } = useStore();
+  const { snap, today, userId } = useStore();
   const range = useMemo(() => historyRange(trainedDates(snap, today), today), [snap, today]);
   const [offset, setOffset] = useState<number | null>(null);
   const [replayFrom, setReplayFrom] = useState<number | null>(null);
@@ -26,6 +29,9 @@ export function StatuePage() {
   const hasRecords = Object.values(current).some(({ state }) => state !== 'none');
   const levels = useMemo(() => statueLevels(growth), [growth]);
   const latestLevels = useRef(levels);
+  const currentLevels = useMemo(() => statueLevels(current), [current]);
+  const latestCurrentLevels = useRef(currentLevels);
+  latestCurrentLevels.current = currentLevels;
 
   useEffect(() => {
     const previous = document.title;
@@ -48,12 +54,32 @@ export function StatuePage() {
     dark.addEventListener('change', changeTheme);
     void import('../statue/mountStatue').then(({ mount }) => {
       if (!active) return;
-      statue.current = mount(target, {
+      const instance = mount(target, {
         levels: latestLevels.current,
         theme: theme(),
-        onReady: () => { if (active) setStatus('ready'); },
+        onReady: () => {
+          if (!active) return;
+          setStatus('ready');
+          const figure = readBodyFigure();
+          if (FIGURE_CATALOG[figure].kind !== 'mini') return;
+          const captured = latestCurrentLevels.current;
+          requestAnimationFrame(() => {
+            if (!active) return;
+            void instance.snapshot().then((shot) => {
+              if (!active) return;
+              return saveMiniStatue(userId, figure, {
+                levels: captured,
+                footRatio: shot.footRatio,
+                headRatio: shot.headRatio,
+                image: shot.image,
+                mask: shot.mask,
+              });
+            }).catch(() => {});
+          });
+        },
         onError: () => { if (active) setStatus('error'); },
       });
+      statue.current = instance;
     }).catch(() => {
       if (active) {
         reloadOnRetry.current = true;
@@ -66,7 +92,7 @@ export function StatuePage() {
       statue.current?.dispose();
       statue.current = null;
     };
-  }, [attempt]);
+  }, [attempt, userId]);
 
   useEffect(() => {
     if (replayFrom === null || !range) return;

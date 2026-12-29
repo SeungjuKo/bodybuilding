@@ -12,8 +12,59 @@ interface Options {
   onError: () => void;
 }
 
+export interface SnapshotOptions {
+  width?: number;
+  height?: number;
+  quality?: number;
+  maskQuality?: number;
+  theme?: Theme;
+}
+
+export interface StatueSnapshot {
+  image: Blob;
+  mask: Blob;
+  footRatio: number;
+  headRatio: number;
+  width: number;
+  height: number;
+}
+
+const DEFAULT_ANGLE = 0.14;
 const asset = (file: string) => `/statue/${file}`;
 const easeOut = (fraction: number) => 1 - (1 - fraction) ** 3;
+
+function buildTrunkMaskAttribute(pos: Float32Array, weightsA: Float32Array): THREE.BufferAttribute {
+  const count = pos.length / 3;
+  const mask = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    const x = pos[i * 3];
+    const y = pos[i * 3 + 1];
+    const z = pos[i * 3 + 2];
+    const legWeight = weightsA[i * 4 + 2] ?? 0;
+    const isTrunk =
+      (y < 0.72 && x < -0.055 && z < 0.005) ||
+      (y < 0.66 && x < -0.11 && z < 0.042) ||
+      (y < 0.62 && x < -0.075 && z < 0.038) ||
+      (y >= 0.45 && y < 0.66 && x < -0.10 && z < 0.06 && legWeight < 0.15);
+    mask[i] = isTrunk ? 1 : 0;
+  }
+  return new THREE.BufferAttribute(mask, 1);
+}
+
+function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob && blob.size > 0) {
+        resolve(blob);
+        return;
+      }
+      canvas.toBlob((fallback) => {
+        if (fallback && fallback.size > 0) resolve(fallback);
+        else reject(new Error('석상 그림을 만들지 못했습니다.'));
+      }, 'image/png');
+    }, 'image/webp', quality);
+  });
+}
 
 function buildStudioEnvMap(renderer: THREE.WebGLRenderer, isDark: boolean): THREE.WebGLRenderTarget {
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -117,7 +168,7 @@ export function mount(canvas: HTMLCanvasElement, options: Options) {
   camera.lookAt(0, 0.815, 0);
 
   const turntable = new THREE.Group();
-  turntable.rotation.y = 0.14;
+  turntable.rotation.y = DEFAULT_ANGLE;
   scene.add(turntable);
   const { keyLight, skyFill, rimLight, hemiLight } = addLights(scene);
   own(keyLight.shadow);
@@ -130,6 +181,11 @@ export function mount(canvas: HTMLCanvasElement, options: Options) {
   const environments: Partial<Record<Theme, THREE.WebGLRenderTarget>> = {};
   let preview: THREE.MeshStandardMaterial | undefined;
   let floor: THREE.ShadowMaterial | undefined;
+  let groundMesh: THREE.Mesh | undefined;
+  let contactMesh: THREE.Mesh | undefined;
+  let meshes: THREE.Mesh[] = [];
+  let maskBodyMat: THREE.ShaderMaterial | undefined;
+  let maskOccludeMat: THREE.MeshBasicMaterial | undefined;
   let frame = 0;
   let introStart: number | undefined;
   let introDone = false;
@@ -139,6 +195,25 @@ export function mount(canvas: HTMLCanvasElement, options: Options) {
   let drag: { id: number; x: number } | undefined;
   let ready = false;
   let readyReported = false;
+  let resolveReady: (() => void) | undefined;
+  let rejectReady: ((reason?: unknown) => void) | undefined;
+  const readyPromise = new Promise<void>((resolve, reject) => {
+    resolveReady = resolve;
+    rejectReady = reject;
+  });
+  // 미처리 거부를 막아 호출자가 snapshot()을 부를 때만 오류를 받는다
+  readyPromise.catch(() => {});
+
+  function syncMorphs(factor: number) {
+    if (!assets) return;
+    const values = Object.fromEntries(MUSCLE_GROUPS.map((group) => [group, levels[group] * factor])) as StatueLevels;
+    applyMorphs(assets.bodyGeo, assets.bodyBasePos, assets.bodyBaseNorm, assets.bodyMorphsDown, assets.bodyMorphsUp, values, weldMap);
+    applyMorphs(assets.clothGeo, assets.clothBasePos, assets.clothBaseNorm, assets.clothMorphsDown, assets.clothMorphsUp, values, null);
+    if (uniforms) {
+      uniforms.uMusclesA.value.set(levels.chest, levels.back, levels.legs, levels.shoulder).multiplyScalar(factor / 100);
+      uniforms.uMusclesB.value.set(levels.biceps, levels.triceps, levels.abs, 0).multiplyScalar(factor / 100);
+    }
+  }
 
   function draw(now: number) {
     frame = 0;
@@ -158,17 +233,13 @@ export function mount(canvas: HTMLCanvasElement, options: Options) {
         introStart ??= now;
         const progress = reducedMotion.matches || introDone ? 1 : Math.min(1, (now - introStart) / 950);
         morphFactor = easeOut(progress);
-        const values = Object.fromEntries(MUSCLE_GROUPS.map((group) => [group, levels[group] * morphFactor])) as StatueLevels;
-        applyMorphs(assets.bodyGeo, assets.bodyBasePos, assets.bodyBaseNorm, assets.bodyMorphsDown, assets.bodyMorphsUp, values, weldMap);
-        applyMorphs(assets.clothGeo, assets.clothBasePos, assets.clothBaseNorm, assets.clothMorphsDown, assets.clothMorphsUp, values, null);
+        syncMorphs(morphFactor);
         introDone = progress === 1;
         morphDirty = false;
       }
       if (uniforms) {
         const environment = environments[theme] ??= own(buildStudioEnvMap(renderer, theme === 'dark'));
         scene.environment = environment.texture;
-        uniforms.uMusclesA.value.set(levels.chest, levels.back, levels.legs, levels.shoulder).multiplyScalar(morphFactor / 100);
-        uniforms.uMusclesB.value.set(levels.biceps, levels.triceps, levels.abs, 0).multiplyScalar(morphFactor / 100);
       }
 
       const turn = targetAngle - turntable.rotation.y;
@@ -197,7 +268,7 @@ export function mount(canvas: HTMLCanvasElement, options: Options) {
     } else requestRender();
   }
 
-  function setTheme(next: Theme) {
+  function applyTheme(next: Theme) {
     theme = next;
     const dark = theme === 'dark';
     if (uniforms) uniforms.uThemeDark.value = Number(dark);
@@ -209,6 +280,10 @@ export function mount(canvas: HTMLCanvasElement, options: Options) {
     skyFill.intensity = dark ? 0.68 : 0.42;
     rimLight.intensity = dark ? 1.35 : 0.92;
     hemiLight.intensity = dark ? 0.55 : 0.50;
+  }
+
+  function setTheme(next: Theme) {
+    applyTheme(next);
     requestRender();
   }
 
@@ -247,6 +322,7 @@ export function mount(canvas: HTMLCanvasElement, options: Options) {
   function dispose() {
     if (abort.signal.aborted) return;
     abort.abort();
+    rejectReady?.(new Error('석상이 닫혔습니다.'));
     events.abort();
     cancelAnimationFrame(frame);
     resize.disconnect();
@@ -313,46 +389,195 @@ export function mount(canvas: HTMLCanvasElement, options: Options) {
       }
       geometries.forEach(own);
       assets = loaded;
+      const weightsA = (loaded.bodyGeo.getAttribute('aWeightsA') as THREE.BufferAttribute).array as Float32Array;
+      loaded.bodyGeo.setAttribute('aIsTrunk', buildTrunkMaskAttribute(loaded.bodyBasePos, weightsA));
       weldMap = buildSeamWeldMap(loaded.bodyBasePos);
       preview = own(new THREE.MeshStandardMaterial({ roughness: 0.7 }));
-      const meshes = geometries.map((geometry) => {
+      meshes = geometries.map((geometry) => {
         const mesh = new THREE.Mesh(geometry, preview);
         mesh.castShadow = mesh.receiveShadow = true;
         turntable.add(mesh);
         return mesh;
       });
       floor = own(new THREE.ShadowMaterial());
-      const ground = new THREE.Mesh(own(new THREE.PlaneGeometry(3.2, 3.2)), floor);
-      ground.rotation.x = -Math.PI / 2;
-      ground.position.y = -0.085;
-      ground.receiveShadow = true;
-      scene.add(ground);
+      groundMesh = new THREE.Mesh(own(new THREE.PlaneGeometry(3.2, 3.2)), floor);
+      groundMesh.rotation.x = -Math.PI / 2;
+      groundMesh.position.y = -0.085;
+      groundMesh.receiveShadow = true;
+      scene.add(groundMesh);
       setTheme(theme);
       return { loaded, meshes };
     });
 
-    const [light, dark, normalBase, normalMuscle, ao, foot, { loaded, meshes }] = await Promise.all([...maps, model]);
+    const [light, dark, normalBase, normalMuscle, ao, foot, { loaded, meshes: builtMeshes }] = await Promise.all([...maps, model]);
     signal.throwIfAborted();
     const materialUniforms = createMarbleUniforms(light, dark, normalMuscle, ao);
     uniforms = materialUniforms;
     const kinds = ['body', 'cloth', 'plinth'] as const;
-    meshes.forEach((mesh, i) => {
+    builtMeshes.forEach((mesh, i) => {
       mesh.material = own(createMarbleMaterial(kinds[i], materialUniforms, i === 0 ? normalBase : null));
     });
+    maskBodyMat = own(new THREE.ShaderMaterial({
+      vertexShader: `
+        attribute float aIsTrunk;
+        varying float vIsTrunk;
+        void main() {
+          vIsTrunk = aIsTrunk;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying float vIsTrunk;
+        void main() {
+          float body = step(vIsTrunk, 0.5);
+          gl_FragColor = vec4(body, body, body, 1.0);
+        }
+      `,
+    }));
+    maskOccludeMat = own(new THREE.MeshBasicMaterial({ color: 0x000000 }));
     if (preview) {
       preview.dispose();
       resources.delete(preview);
       preview = undefined;
     }
-    const contact = new THREE.Mesh(
+    contactMesh = new THREE.Mesh(
       own(new THREE.PlaneGeometry(loaded.anchors.footShadowWidth, loaded.anchors.footShadowDepth)),
       own(new THREE.MeshBasicMaterial({ map: foot, transparent: true, depthWrite: false })),
     );
-    contact.rotation.x = -Math.PI / 2;
-    contact.position.y = 0.0012;
-    turntable.add(contact);
+    contactMesh.rotation.x = -Math.PI / 2;
+    contactMesh.position.y = 0.0012;
+    turntable.add(contactMesh);
     ready = true;
+    resolveReady?.();
     setTheme(theme);
+  }
+
+  async function snapshot(snapshotOptions: SnapshotOptions = {}): Promise<StatueSnapshot> {
+    await readyPromise;
+    if (abort.signal.aborted || !renderer || !assets || !uniforms || meshes.length < 3 || !maskBodyMat || !maskOccludeMat) {
+      throw new Error('석상이 아직 준비되지 않았습니다.');
+    }
+
+    const width = snapshotOptions.width ?? 400;
+    const height = snapshotOptions.height ?? 640;
+    const quality = snapshotOptions.quality ?? 0.86;
+    const maskQuality = snapshotOptions.maskQuality ?? 0.90;
+    const snapshotTheme = snapshotOptions.theme ?? 'light';
+
+    const colorCanvas = document.createElement('canvas');
+    colorCanvas.width = width;
+    colorCanvas.height = height;
+    const colorCtx = colorCanvas.getContext('2d');
+    const maskCanvas = document.createElement('canvas');
+    maskCanvas.width = width;
+    maskCanvas.height = height;
+    const maskCtx = maskCanvas.getContext('2d');
+    if (!colorCtx || !maskCtx) throw new Error('캔버스를 열지 못했습니다.');
+
+    const prevAspect = camera.aspect;
+    const prevFov = camera.fov;
+    const prevAngle = turntable.rotation.y;
+    const prevTarget = targetAngle;
+    const prevTheme = theme;
+    const prevMorphFactor = morphFactor;
+    const prevClearAlpha = renderer.getClearAlpha();
+    const prevEnv = scene.environment;
+    const prevTone = renderer.toneMapping;
+    const prevMaterials = meshes.map((mesh) => mesh.material);
+    const prevGroundVis = groundMesh?.visible ?? true;
+    const prevContactVis = contactMesh?.visible ?? true;
+    let headRatio = 0.05;
+    let footRatio = 0.91;
+
+    try {
+      turntable.rotation.y = DEFAULT_ANGLE;
+      targetAngle = DEFAULT_ANGLE;
+      syncMorphs(1);
+      applyTheme(snapshotTheme);
+      const env = environments[snapshotTheme] ??= own(buildStudioEnvMap(renderer, snapshotTheme === 'dark'));
+      scene.environment = env.texture;
+      renderer.setDrawingBufferSize(width, height, 1);
+      camera.fov = 32.5;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+
+      // 1. 투명 배경 위 대리석 석상 + 받침 (받침 바깥 긴 바닥 그림자는 벽감이 담당하므로 숨긴다)
+      if (groundMesh) groundMesh.visible = false;
+      renderer.setClearColor(0x000000, 0);
+      renderer.render(scene, camera);
+      colorCtx.clearRect(0, 0, width, height);
+      colorCtx.drawImage(canvas, 0, 0, width, height);
+
+      // 2. 사람 몸만 흰색(alpha=255), 나무 기둥·천·받침·배경은 투명(alpha=0)인 마스크
+      if (contactMesh) contactMesh.visible = false;
+      scene.environment = null;
+      renderer.toneMapping = THREE.NoToneMapping;
+      meshes[0].material = maskBodyMat;
+      meshes[1].material = maskOccludeMat;
+      meshes[2].material = maskOccludeMat;
+      renderer.setClearColor(0x000000, 1);
+      renderer.render(scene, camera);
+      maskCtx.clearRect(0, 0, width, height);
+      maskCtx.drawImage(canvas, 0, 0, width, height);
+
+      const imgData = maskCtx.getImageData(0, 0, width, height);
+      const data = imgData.data;
+      let minY = height;
+      let maxY = -1;
+      for (let y = 0; y < height; y++) {
+        const row = y * width;
+        for (let x = 0; x < width; x++) {
+          const i = (row + x) * 4;
+          const v = data[i];
+          if (v >= 128) {
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+          data[i] = 255;
+          data[i + 1] = 255;
+          data[i + 2] = 255;
+          data[i + 3] = v;
+        }
+      }
+      maskCtx.putImageData(imgData, 0, 0);
+      if (minY < height && maxY >= minY) {
+        headRatio = minY / height;
+        footRatio = (maxY + 1) / height;
+      }
+    } finally {
+      meshes.forEach((mesh, i) => {
+        mesh.material = prevMaterials[i];
+      });
+      if (groundMesh) groundMesh.visible = prevGroundVis;
+      if (contactMesh) contactMesh.visible = prevContactVis;
+      scene.environment = prevEnv;
+      renderer.toneMapping = prevTone;
+      renderer.setClearColor(0x000000, prevClearAlpha);
+      turntable.rotation.y = prevAngle;
+      targetAngle = prevTarget;
+      applyTheme(prevTheme);
+      syncMorphs(prevMorphFactor);
+      const dpr = Math.min(devicePixelRatio, 2);
+      const cssW = canvas.clientWidth;
+      const cssH = canvas.clientHeight;
+      if (cssW && cssH) {
+        renderer.setDrawingBufferSize(cssW, cssH, dpr);
+        camera.fov = prevFov;
+        camera.aspect = prevAspect;
+        camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+      } else {
+        camera.fov = prevFov;
+        camera.aspect = prevAspect;
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    const [image, mask] = await Promise.all([
+      canvasToBlob(colorCanvas, quality),
+      canvasToBlob(maskCanvas, maskQuality),
+    ]);
+    return { image, mask, footRatio, headRatio, width, height };
   }
 
   // 화면이 먼저 닫혀도 그리기와 파일 받기를 한곳에서 취소한다.
@@ -368,6 +593,7 @@ export function mount(canvas: HTMLCanvasElement, options: Options) {
     },
     setTheme,
     face,
+    snapshot,
     dispose,
   };
 }
