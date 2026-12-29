@@ -31,6 +31,7 @@ export function More() {
         <section className="card" style={{ padding: '4px 16px' }}>
           {row('/sharing', '기록 공유', '코치·친구에게 읽기 전용으로 보여 주기')}
           {row('/groups', '그룹 챌린지', '함께 기록하고 순위 보기')}
+          {row('/gyms', '헬스장', '기구 목록과 운동 방법 보기')}
         </section>
       )}
       <section className="card" style={{ padding: '4px 16px' }}>

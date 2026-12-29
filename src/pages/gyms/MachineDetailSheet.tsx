@@ -1,0 +1,276 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { MachineIcon } from '../../components/MachineIcon';
+import { Sheet } from '../../components/ui';
+import { rpcErrorKo } from '../../data/authErrors';
+import { cloud, type GymMachine } from '../../data/cloud';
+import { isBrandPhotoEnabled, requestMachinePhotoUrls, type MachinePhotoAccess } from '../../data/machinePhotos';
+import { useStore } from '../../data/store';
+import { TOPSET_GROUPS } from '../../domain/muscles';
+import { brandById, gymGroupLabel, resolveGymMachineNavigation } from './gymHelpers';
+
+export function MachineDetailSheet({
+  gymId,
+  machine,
+  isOwner,
+  access,
+  userId,
+  initialPhotoUrl,
+  onUpdated,
+  onDeleted,
+  onClose,
+}: {
+  gymId: string;
+  machine: GymMachine;
+  isOwner: boolean;
+  access: MachinePhotoAccess;
+  userId: string | null;
+  initialPhotoUrl?: string;
+  onUpdated: (next: GymMachine) => void;
+  onDeleted: (machineId: string) => void;
+  onClose: () => void;
+}) {
+  const nav = useNavigate();
+  const { snap } = useStore();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(machine.name);
+  const [muscleGroup, setMuscleGroup] = useState(machine.muscleGroup ?? TOPSET_GROUPS[0].code);
+  const [label, setLabel] = useState(machine.label);
+  const [guide, setGuide] = useState(machine.guide);
+  const [busy, setBusy] = useState(false);
+  const [navBusy, setNavBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(initialPhotoUrl ?? null);
+  const [photoFailed, setPhotoFailed] = useState(false);
+
+  const brand = brandById(machine.brandId);
+  const brandAllowed = Boolean(brand && machine.machineId && isBrandPhotoEnabled(access, brand.id));
+
+  useEffect(() => {
+    setName(machine.name);
+    setMuscleGroup(machine.muscleGroup ?? TOPSET_GROUPS[0].code);
+    setLabel(machine.label);
+    setGuide(machine.guide);
+    setEditing(false);
+    setErr(null);
+    setPhotoUrl(initialPhotoUrl ?? null);
+    setPhotoFailed(false);
+  }, [machine, initialPhotoUrl]);
+
+  useEffect(() => {
+    if (!brandAllowed || !machine.brandId || !machine.machineId) return;
+    let cancelled = false;
+    const small = `${machine.brandId}/${machine.machineId}.thumb.webp`;
+    const large = `${machine.brandId}/${machine.machineId}.webp`;
+    requestMachinePhotoUrls([small, large], userId, access)
+      .then((urls) => {
+        if (cancelled) return;
+        const first = urls[large] ?? urls[small] ?? initialPhotoUrl ?? null;
+        if (first) setPhotoUrl(first);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [brandAllowed, machine.brandId, machine.machineId, userId, access, initialPhotoUrl]);
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    const trimmedName = name.trim();
+    const trimmedLabel = label.trim();
+    if (!trimmedName) {
+      setErr('기구 이름을 입력해 주세요.');
+      return;
+    }
+    if (trimmedName.length > 60) {
+      setErr('기구 이름은 60자 이하로 입력해 주세요.');
+      return;
+    }
+    if (trimmedLabel.length > 20) {
+      setErr('번호나 자리는 20자 이하로 입력해 주세요.');
+      return;
+    }
+    if (guide.length > 2000) {
+      setErr('운동 방법은 2,000자 이하로 입력해 주세요.');
+      return;
+    }
+    setBusy(true);
+    setErr(null);
+    try {
+      await cloud.updateGymMachine(gymId, machine.id, {
+        name: trimmedName,
+        muscleGroup,
+        label: trimmedLabel,
+        guide,
+      });
+      onUpdated({
+        ...machine,
+        name: trimmedName,
+        muscleGroup,
+        label: trimmedLabel,
+        guide,
+      });
+      setEditing(false);
+    } catch (errVal) {
+      setErr(rpcErrorKo(errVal));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (busy) return;
+    if (!confirm(`‘${machine.name}’ 기구를 지울까요?`)) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await cloud.deleteGymMachine(gymId, machine.id);
+      onDeleted(machine.id);
+    } catch (errVal) {
+      setErr(rpcErrorKo(errVal));
+      setBusy(false);
+    }
+  }
+
+  async function handleRecord() {
+    if (navBusy) return;
+    setNavBusy(true);
+    try {
+      const target = await resolveGymMachineNavigation(machine, snap.exercises);
+      onClose();
+      if (target.kind === 'existing') {
+        nav(`/topsets?g=${encodeURIComponent(target.exercise.muscleGroup)}&ex=${encodeURIComponent(target.exercise.id)}`);
+      } else {
+        nav(`/topsets?g=${encodeURIComponent(target.prefill.muscleGroup)}`, {
+          state: { addExercisePrefill: target.prefill },
+        });
+      }
+    } finally {
+      setNavBusy(false);
+    }
+  }
+
+  const metaParts = [
+    machine.label || null,
+    brand?.label ?? null,
+    gymGroupLabel(machine.muscleGroup) || null,
+  ].filter(Boolean);
+
+  return (
+    <Sheet title={editing ? '기구 고치기' : machine.name} onClose={onClose}>
+      {editing ? (
+        <form onSubmit={handleSave} className="gym-sheet" style={{ display: 'grid', gap: 10 }}>
+          <label className="field">
+            <span>기구 이름 *</span>
+            <input
+              value={name}
+              maxLength={60}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>부위</span>
+            <select value={muscleGroup} onChange={(e) => setMuscleGroup(e.target.value)}>
+              {TOPSET_GROUPS.map((g) => (
+                <option key={g.code} value={g.code}>{g.label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>번호나 자리 (선택)</span>
+            <input
+              value={label}
+              maxLength={20}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder="예: 2번, 2층 창가"
+            />
+          </label>
+          <label className="field">
+            <span>운동 방법 ({guide.length}/2,000자)</span>
+            <textarea
+              value={guide}
+              maxLength={2000}
+              onChange={(e) => setGuide(e.target.value)}
+              placeholder="세팅, 동작, 주의할 점을 적어 주세요"
+            />
+          </label>
+          {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
+          <div className="form-actions">
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={busy}
+              onClick={() => {
+                setName(machine.name);
+                setMuscleGroup(machine.muscleGroup ?? TOPSET_GROUPS[0].code);
+                setLabel(machine.label);
+                setGuide(machine.guide);
+                setErr(null);
+                setEditing(false);
+              }}
+            >
+              <span className="t-cap">취소</span>
+            </button>
+            <button type="submit" className="btn primary" disabled={busy || !name.trim()}>
+              <span className="t-cap">{busy ? '저장 중…' : '저장'}</span>
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="gym-sheet" style={{ display: 'grid', gap: 12 }}>
+          <div className="gym-detail-visual">
+            {photoUrl && !photoFailed ? (
+              <div className="mp-frame has-photo">
+                <div className="mp-trigger" style={{ cursor: 'default' }}>
+                  <img
+                    src={photoUrl}
+                    alt={`${machine.name} 사진`}
+                    onError={() => setPhotoFailed(true)}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="gym-detail-icon-box" aria-hidden="true">
+                <MachineIcon name={machine.name} size={64} />
+              </div>
+            )}
+            {metaParts.length > 0 && (
+              <div className="gym-detail-meta">
+                {metaParts.map((part, idx) => (
+                  <span key={`${part}-${idx}`} className="chip">{part}</span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="gym-guide-box">
+            <div className="gym-guide-label">운동 방법</div>
+            {machine.guide.trim() ? (
+              <p className="gym-guide-text">{machine.guide}</p>
+            ) : (
+              <p className="muted gym-guide-empty">아직 적힌 운동 방법이 없습니다</p>
+            )}
+          </div>
+
+          {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
+
+          <button type="button" className="btn primary block" disabled={navBusy || busy} onClick={handleRecord}>
+            <span className="t-cap">{navBusy ? '이동 중…' : '이 기구로 기록'}</span>
+          </button>
+
+          {isOwner && (
+            <div className="form-actions" style={{ justifyContent: 'space-between' }}>
+              <button type="button" className="btn danger ghost" disabled={busy} onClick={handleDelete}>
+                <span className="t-cap">지우기</span>
+              </button>
+              <button type="button" className="btn" disabled={busy} onClick={() => setEditing(true)}>
+                <span className="t-cap">고치기</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </Sheet>
+  );
+}
