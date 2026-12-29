@@ -1,19 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ReportSheet } from './ReportSheet';
 import { Sheet } from './ui';
 import { rpcErrorKo } from '../data/authErrors';
-import { cloud, type ReportReason } from '../data/cloud';
+import { cloud } from '../data/cloud';
 import { useStore } from '../data/store';
 import type { Comment } from '../domain/types';
-
-const REPORT_REASONS: { value: ReportReason; label: string }[] = [
-  { value: 'spam', label: '스팸·광고' },
-  { value: 'harassment', label: '욕설·괴롭힘' },
-  { value: 'hate', label: '혐오·차별' },
-  { value: 'sexual', label: '음란·부적절' },
-  { value: 'self_harm', label: '자해·위험' },
-  { value: 'other', label: '기타' },
-];
 
 /** 날짜별 댓글 (공유받은 사람·코치가 남기고, 기록 주인이 읽고 답한다) */
 export function Comments({ date }: { date: string }) {
@@ -26,12 +18,6 @@ export function Comments({ date }: { date: string }) {
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
 
   const [reportTarget, setReportTarget] = useState<Comment | null>(null);
-  const [reason, setReason] = useState<ReportReason | null>(null);
-  const [detail, setDetail] = useState('');
-  const [reportBusy, setReportBusy] = useState(false);
-  const [reportErr, setReportErr] = useState<string | null>(null);
-  const [reportDone, setReportDone] = useState(false);
-  const reportLockRef = useRef(false);
 
   const [blockTarget, setBlockTarget] = useState<Comment | null>(null);
   const [blockBusy, setBlockBusy] = useState(false);
@@ -77,35 +63,6 @@ export function Comments({ date }: { date: string }) {
   function openReport(c: Comment) {
     setMenuId(null);
     setReportTarget(c);
-    setReason(null);
-    setDetail('');
-    setReportErr(null);
-    setReportDone(false);
-  }
-
-  function closeReport() {
-    if (reportBusy) return;
-    setReportTarget(null);
-  }
-
-  async function submitReport() {
-    if (!reportTarget || !reason || reportBusy || reportLockRef.current) return;
-    if (detail.trim().length > 500) {
-      setReportErr('상세 내용은 500자 이하로 입력해 주세요.');
-      return;
-    }
-    reportLockRef.current = true;
-    setReportBusy(true);
-    setReportErr(null);
-    try {
-      await cloud.reportComment(reportTarget.id, reason, detail.trim());
-      setReportDone(true);
-    } catch (e) {
-      setReportErr(rpcErrorKo(e));
-    } finally {
-      reportLockRef.current = false;
-      setReportBusy(false);
-    }
   }
 
   function openBlock(c: Comment) {
@@ -214,60 +171,12 @@ export function Comments({ date }: { date: string }) {
       )}
 
       {reportTarget && (
-        <Sheet title="댓글 신고" onClose={closeReport}>
-          {reportDone ? (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <p className="ok" role="status" style={{ margin: 0, lineHeight: 1.55 }}>
-                신고가 접수되었습니다. 검토 후 조치하며 상대방에게는 알리지 않습니다.
-              </p>
-              <div className="sheet-actions">
-                <button type="button" className="btn primary" onClick={closeReport}><span className="t-cap">확인</span></button>
-              </div>
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gap: 12 }}>
-              <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                신고 대상: <b style={{ color: 'var(--text)' }}>{reportTarget.authorName}</b>
-              </p>
-              <div className="report-reasons" role="radiogroup" aria-label="신고 까닭">
-                {REPORT_REASONS.map((item) => {
-                  const selected = reason === item.value;
-                  return (
-                    <label key={item.value} className="report-reason" data-selected={selected ? 'true' : undefined}>
-                      <input
-                        type="radio"
-                        name="report-reason"
-                        value={item.value}
-                        checked={selected}
-                        disabled={reportBusy}
-                        onChange={() => setReason(item.value)}
-                      />
-                      <span>{item.label}</span>
-                    </label>
-                  );
-                })}
-              </div>
-              <label className="field">
-                <span>상세 내용 (선택 · <span className="num">{detail.length}/500</span>)</span>
-                <textarea
-                  rows={3}
-                  maxLength={500}
-                  value={detail}
-                  disabled={reportBusy}
-                  placeholder="구체적인 상황이 있다면 적어 주세요."
-                  onChange={(e) => setDetail(e.target.value)}
-                />
-              </label>
-              {reportErr && <span className="err" role="alert">{reportErr}</span>}
-              <div className="sheet-actions">
-                <button type="button" className="btn ghost" disabled={reportBusy} onClick={closeReport}><span className="t-cap">취소</span></button>
-                <button type="button" className="btn primary" disabled={!reason || reportBusy} onClick={submitReport}>
-                  <span className="t-cap">{reportBusy ? '접수 중…' : '신고하기'}</span>
-                </button>
-              </div>
-            </div>
-          )}
-        </Sheet>
+        <ReportSheet
+          title="댓글 신고"
+          targetLabel={reportTarget.authorName}
+          onSubmit={(r, d) => cloud.reportComment(reportTarget.id, r, d)}
+          onClose={() => setReportTarget(null)}
+        />
       )}
 
       {blockTarget && (
@@ -291,6 +200,7 @@ export function Comments({ date }: { date: string }) {
                 <li>주고받던 기록 공유가 즉시 끊깁니다.</li>
                 <li>다시 공유 초대 링크로 들어올 수 없습니다.</li>
                 <li>참여 중인 그룹에서 차단한 사람의 이름이 가려집니다.</li>
+                <li>상대가 주인인 헬스장이나 방장인 그룹에 들어가 있다면 자동으로 나가게 되며, 초대 코드로 다시 들어갈 수 없습니다.</li>
                 <li>설정 &gt; 차단한 사람에서 언제든 차단을 해제할 수 있습니다.</li>
               </ul>
               {blockErr && <span className="err" role="alert">{blockErr}</span>}
