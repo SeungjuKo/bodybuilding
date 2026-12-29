@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom';
 import { useStore } from '../data/store';
 import { aminoDayTimeline } from '../domain/aminoPool';
 import { addDays } from '../domain/dates';
-import { useAminoClock, useAminoIntakes } from './AminoPool';
+import { useAminoClock } from './AminoPool';
+import { useAminoIntakes } from '../data/selectors';
 
 function duration(minutes: number) {
   const whole = Math.floor(minutes);

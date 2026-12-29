@@ -6,14 +6,14 @@ import { InstallBanner } from '../components/InstallBanner';
 import { MusclePicker } from '../components/MusclePicker';
 import { TrendChart } from '../components/TrendChart';
 import { Signed } from '../components/ui';
-import { useCurrentGoal, useDailyView } from '../data/selectors';
+import { useCurrentGoal, useDailyView, type DailyView } from '../data/selectors';
 import { useStore } from '../data/store';
 import {
   estimateMaintenance, fmtKcal, fmtKg, fmtProtein, MILEAGE_LABEL, musclesByDaily, PR_LABEL, recentRepeatFoods,
-  recentPRs, recommendGroups, recoveryFor, weekStats, type Recovery,
+  recentPRs, recommendFromRecovery, todayRecovery, weekStats, type Recovery,
 } from '../domain/calc';
 import { addDays, dRemaining, shortDate, weekStartOf } from '../domain/dates';
-import { groupLabel, STAT_GROUPS } from '../domain/muscles';
+import { groupLabel } from '../domain/muscles';
 import type { Food, Goal, GoalType } from '../domain/types';
 import {
   DIAL_ARC_LENGTH,
@@ -67,6 +67,9 @@ export function Home() {
   const week = useMemo(() => weekStats(snap, weekStartDate, today), [snap, weekStartDate, today]);
   const upcoming = goal && goal.linkStart > today;
   const prs = useMemo(() => recentPRs(snap, today).slice(0, 2), [snap, today]);
+  const { dailies, dailyMuscles } = snap;
+  const recovery = useMemo(() => todayRecovery(dailies, musclesByDaily({ dailyMuscles }), today), [dailies, dailyMuscles, today]);
+  const recommended = useMemo(() => readOnly ? [] : recommendFromRecovery(recovery), [readOnly, recovery]);
 
   useEffect(() => {
     if (!v && !readOnly) ensureDay(today).catch(() => {});
@@ -135,7 +138,7 @@ export function Home() {
         </div>
 
         <div className="col-right">
-          {v && <DietPanel />}
+          {v && <DietPanel v={v} goal={goal} />}
           <AminoPool className="ord-5" />
           <AminoDayBar date={today} className="ord-6" />
 
@@ -146,8 +149,8 @@ export function Home() {
                 <button type="button" className="raised-btn primary" onClick={() => setPadOpen(true)}><span className="t-cap">오늘 기록</span></button>
               )}
             </div>
-            <Recommend />
-            <RecoveryBars />
+            {recommended.length > 0 && <p className="recommend">오늘 추천 <b>{recommended.map(groupLabel).join(' · ')}</b></p>}
+            <RecoveryBars rows={recovery} />
           </section>
         </div>
       </div>
@@ -819,10 +822,8 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
 }
 
 /** 오늘 식단: 남은 칼로리 + 파인 가로 막대 + 빠른 추가 + 유산소 */
-function DietPanel() {
+function DietPanel({ v, goal }: { v: DailyView; goal: Goal | null }) {
   const { snap, today, base, readOnly, saveFood, deleteFood, status, dismissStatus, patch } = useStore();
-  const v = useDailyView(today)!;
-  const goal = useCurrentGoal();
   const [added, setAdded] = useState<string | null>(null);
   const [undoFood, setUndoFood] = useState<Food | null>(null);
   const undoTimer = useRef<number | undefined>(undefined);
@@ -943,13 +944,6 @@ function DietPanel() {
   );
 }
 
-function Recommend() {
-  const { snap, today, readOnly } = useStore();
-  const rec = useMemo(() => recommendGroups(snap, today), [snap, today]);
-  if (readOnly || !rec.length) return null;
-  return <p className="recommend">오늘 추천 <b>{rec.map(groupLabel).join(' · ')}</b></p>;
-}
-
 function recoveryMeta(r: Recovery) {
   if (r.kind === 'same-day') return { fill: 0.1, color: 'var(--clay-btn)', cls: 'lv-red', text: '오늘 · 당일' };
   if (r.kind === 'first') return { fill: 0, color: 'var(--gray-bar)', cls: 'lv-gray', text: '— · 첫 기록' };
@@ -960,12 +954,7 @@ function recoveryMeta(r: Recovery) {
 }
 
 /** 부위별 회복: 4일이면 막대가 가득 찬다 */
-function RecoveryBars() {
-  const { snap, today } = useStore();
-  const rows = useMemo(() => {
-    const mus = musclesByDaily(snap);
-    return STAT_GROUPS.map((g) => ({ g, r: recoveryFor(snap, g.code, today, today, undefined, mus) }));
-  }, [snap, today]);
+function RecoveryBars({ rows }: { rows: ReturnType<typeof todayRecovery> }) {
   return (
     <ul className="recovery">
       {rows.map(({ g, r }) => {

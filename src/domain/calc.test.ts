@@ -18,7 +18,7 @@ function snapWith(dates: string[], goals: Goal[] = [goal]): Snapshot {
 const day = (s: Snapshot, date: string) => s.dailies.find((d) => d.localDate === date)!;
 function food(s: Snapshot, date: string, kcal: number, protein = 0, name = '음식'): Food {
   const f: Food = { id: id(), dailyId: day(s, date).id, name, kcal, proteinG: protein, createdAt: `${date}T${String(seq).padStart(6, '0')}`, updatedAt: '', version: 1 };
-  s.foods.push(f);
+  s.foods = [...s.foods, f];
   return f;
 }
 const title = (s: Snapshot, date: string) => C.dailyTitle(s.goals, day(s, date));
@@ -105,7 +105,7 @@ describe('A04 음식 합계', () => {
     const f2 = food(s, '2026-12-04', 350, 15);
     const tot = () => C.dayTotals(d, C.indexFoods(s.foods).get(d.id));
     expect([tot().kcal, tot().protein]).toEqual([550, 35]);
-    f1.kcal = 250; f1.proteinG = 22;
+    s.foods = s.foods.map((f) => f === f1 ? { ...f, kcal: 250, proteinG: 22 } : f);
     expect([tot().kcal, tot().protein]).toEqual([600, 37]);
     s.foods = s.foods.filter((f) => f !== f2);
     expect([tot().kcal, tot().protein]).toEqual([250, 22]);

@@ -4,6 +4,7 @@ import {
   linkGoalFor, musclesByDaily, titleGoalFor, currentGoalFor, type LedgerEntry,
 } from '../domain/calc';
 import type { DailyLog, Goal, Snapshot } from '../domain/types';
+import { foodIntakeAt, type AminoIntake } from '../domain/aminoPool';
 import { useStore } from './store';
 
 export interface DailyView {
@@ -45,6 +46,32 @@ export function useDailyView(date: string): DailyView | null {
     const d = snap.dailies.find((x) => x.localDate === date);
     return d ? buildDailyView(snap, d, today, ledger) : null;
   }, [snap, today, ledger, date]);
+}
+
+const aminoIntakesByDays = new WeakMap<Snapshot['dailies'], WeakMap<Snapshot['foods'], AminoIntake[]>>();
+
+export function aminoIntakesFor({ dailies, foods }: Pick<Snapshot, 'dailies' | 'foods'>): AminoIntake[] {
+  let byFoods = aminoIntakesByDays.get(dailies);
+  if (!byFoods) {
+    byFoods = new WeakMap();
+    aminoIntakesByDays.set(dailies, byFoods);
+  }
+  const cached = byFoods.get(foods);
+  if (cached) return cached;
+  const dates = new Map(dailies.map((day) => [day.id, day.localDate]));
+  const intakes: AminoIntake[] = [];
+  for (const food of foods) {
+    if (food.proteinG <= 0) continue;
+    const dailyDate = dates.get(food.dailyId);
+    const at = dailyDate && foodIntakeAt(food.eatenAt, food.createdAt, dailyDate);
+    if (at) intakes.push({ at, proteinG: food.proteinG });
+  }
+  byFoods.set(foods, intakes);
+  return intakes;
+}
+
+export function useAminoIntakes() {
+  return aminoIntakesFor(useStore().snap);
 }
 
 /** 오늘 진행 중이거나 다음 예정 목표 */

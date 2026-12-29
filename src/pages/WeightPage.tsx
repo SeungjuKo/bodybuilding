@@ -10,8 +10,9 @@ type Range = 30 | 90 | 365 | 0;
 export function useWeightTrend(days: number) {
   const { snap, today } = useStore();
   return useMemo(() => {
-    const all = weightPoints(snap.dailies, '0000-01-01', today);
-    const from = days ? addDays(today, -days + 1) : all[0]?.date ?? addDays(today, -29);
+    const from = days
+      ? addDays(today, -days + 1)
+      : weightPoints(snap.dailies, '0000-01-01', today)[0]?.date ?? addDays(today, -29);
     const lookback = weightPoints(snap.dailies, addDays(from, -6), today);
     const average = movingAverage(lookback).filter((p) => p.date >= from);
     const measured = lookback.filter((p) => p.date >= from);

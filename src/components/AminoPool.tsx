@@ -1,9 +1,10 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../data/store';
-import { AMINO_ALERT_G, AMINO_MAX, aminoPoolAt, foodIntakeAt } from '../domain/aminoPool';
+import { AMINO_ALERT_G, AMINO_MAX, aminoPoolAt } from '../domain/aminoPool';
+import { useAminoIntakes } from '../data/selectors';
 import { readBodyFigure } from '../data/bodyFigure';
-import type { AminoIntake, AminoState } from '../domain/aminoPool';
+import type { AminoState } from '../domain/aminoPool';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // 정면을 보고 선 몸. 머리는 따로 그려 목과 겹친다
@@ -66,21 +67,6 @@ function statusText({ poolG, emptyAt, alertAt }: AminoState, now: number) {
   const rest = minutes % 60;
   const duration = [hours && `${hours}시간`, rest && `${rest}분`].filter(Boolean).join(' ');
   return `약 ${duration} 뒤 충전 타이밍`;
-}
-
-export function useAminoIntakes() {
-  const { snap } = useStore();
-  return useMemo(() => {
-    const dates = new Map(snap.dailies.map((day) => [day.id, day.localDate]));
-    const intakes: AminoIntake[] = [];
-    for (const food of snap.foods) {
-      if (food.proteinG <= 0) continue;
-      const dailyDate = dates.get(food.dailyId);
-      const at = dailyDate && foodIntakeAt(food.eatenAt, food.createdAt, dailyDate);
-      if (at) intakes.push({ at, proteinG: food.proteinG });
-    }
-    return intakes;
-  }, [snap.dailies, snap.foods]);
 }
 
 export function useAminoClock() {
