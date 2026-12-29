@@ -23,7 +23,7 @@ import {
   computeWeightDial, DIAL_R, DIAL_SETTLE_DURATION_MS, DIAL_START_DEG, DIAL_SWEEP_DEG,
   evalDialEndstopBumpDeg,
   interpolateDialProgress, polarOnDial, progressToAngleDeg, progressToTenths,
-  snappedProgressForTenths, startDialDrag, stepDialDrag, type DialDragState,
+  snappedProgressForTenths, startDialDrag, stepDialDrag, stepDialWheel, type DialDragState, type DialWheelState,
 } from '../domain/weightDial';
 import { createRollingBall } from '../rollingBall';
 import { wakePressSound } from '../pressSound';
@@ -239,6 +239,8 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
   const [typing, setTyping] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const bezelRef = useRef<HTMLDivElement | null>(null);
+  const wheelRef = useRef<DialWheelState>({ acc: 0, lastTime: 0 });
   const knobRef = useRef<SVGGElement | null>(null);
   const arcFillGroupRef = useRef<SVGGElement | null>(null);
   const arcGlowGroupRef = useRef<SVGGElement | null>(null);
@@ -516,6 +518,31 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
     };
   }, [dial.hasArc, readOnly]);
 
+  // 다이얼 위 마우스 휠·트랙패드: 두 손가락 확대(ctrlKey)는 그대로 두고 원형 다이얼 안의 휠만 눈금 단위로 처리한다
+  useEffect(() => {
+    const bezel = bezelRef.current;
+    wheelRef.current = { acc: 0, lastTime: 0 };
+    if (!bezel || readOnly || !dial.hasArc || typing != null) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || isDraggingRef.current) return;
+      const rect = bezel.getBoundingClientRect();
+      const r = rect.width / 2;
+      if (!(r > 0)) return;
+      const dx = e.clientX - (rect.left + r);
+      const dy = e.clientY - (rect.top + rect.height / 2);
+      if (dx * dx + dy * dy > r * r) return;
+      e.preventDefault();
+      const next = stepDialWheel(wheelRef.current, e.deltaX, e.deltaY, e.deltaMode, performance.now());
+      wheelRef.current = next.state;
+      if (next.steps !== 0) {
+        wakePressSound();
+        setDraft((d) => Math.max(1, Math.min(3999, d + next.steps)));
+      }
+    };
+    bezel.addEventListener('wheel', onWheel, { passive: false });
+    return () => bezel.removeEventListener('wheel', onWheel);
+  }, [dial.hasArc, readOnly, typing != null]);
+
   // 돌 이미지가 준비되면 납작한 SVG 구슬 대신 굴러가는 구슬을 보인다
   useEffect(() => {
     const canvas = ballCanvasRef.current;
@@ -674,7 +701,7 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
   return (
     <section className="dial-section ord-1" aria-label="오늘 체중">
       <div className={`stone-dial-wrap${dragging ? ' dragging' : ''}`}>
-        <div className="stone-bezel">
+        <div ref={bezelRef} className="stone-bezel">
           <svg
             ref={svgRef}
             className={`dial-svg${dragging ? ' dragging' : ''}`}

@@ -21,6 +21,7 @@ import {
   snappedProgressForTenths,
   startDialDrag,
   stepDialDrag,
+  stepDialWheel,
 } from './weightDial';
 
 function vecAt(deg: number, r = 108) {
@@ -474,6 +475,38 @@ describe('체중 다이얼 계산', () => {
       expect(evalDialEndstopBumpDeg('end', 45)).toBeLessThan(0);
       expect(evalDialEndstopBumpDeg('end', 45)).toBeGreaterThanOrEqual(-2.5);
       expect(evalDialEndstopBumpDeg('end', DIAL_ENDSTOP_DURATION_MS)).toBe(0);
+    });
+  });
+
+  describe('마우스 휠·트랙패드 누적(stepDialWheel)', () => {
+    it('트랙패드의 잘게 나뉜 값을 모아서 한 눈금씩 옮긴다', () => {
+      let s = { acc: 0, lastTime: 0 };
+      let total = 0;
+      for (let i = 1; i <= 8; i++) {
+        const res = stepDialWheel(s, 0, -20, 0, i * 16);
+        s = res.state;
+        total += res.steps;
+        if (i < 4) expect(total).toBe(0);
+        if (i === 4) expect(total).toBe(1);
+      }
+      expect(total).toBe(2);
+    });
+
+    it('방향을 바꾸거나 멈춘 뒤 다시 굴리면 남은 델타를 비운다', () => {
+      const r1 = stepDialWheel({ acc: 0, lastTime: 0 }, 0, -60, 0, 100);
+      expect(r1.steps).toBe(0);
+      const rFlip = stepDialWheel(r1.state, 0, 30, 0, 120);
+      expect(rFlip.steps).toBe(0);
+      expect(rFlip.state.acc).toBe(-30);
+
+      const rIdle = stepDialWheel(r1.state, 0, -30, 0, 500);
+      expect(rIdle.steps).toBe(0);
+      expect(rIdle.state.acc).toBe(30);
+    });
+
+    it('줄 단위(deltaMode=1) 휠 입력도 눈금 단위로 변환한다', () => {
+      const r = stepDialWheel({ acc: 0, lastTime: 0 }, 0, -3, 1, 100);
+      expect(r.steps).toBe(1);
     });
   });
 });
