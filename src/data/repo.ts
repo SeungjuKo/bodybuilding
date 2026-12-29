@@ -1,14 +1,15 @@
-import type { Profile, Snapshot } from '../domain/types';
+import type { Profile, Snapshot, StatueStart } from '../domain/types';
 
 export type Table =
   | 'goals' | 'weeks' | 'daily_logs' | 'foods' | 'daily_muscles' | 'exercises' | 'top_sets'
-  | 'daily_satisfaction' | 'favorite_foods' | 'profiles' | 'comments';
+  | 'daily_satisfaction' | 'statue_starts' | 'favorite_foods' | 'profiles' | 'comments';
 
 export const TABLE_KEY: Record<Table, keyof Snapshot> = {
   goals: 'goals',
   weeks: 'weeks',
   daily_logs: 'dailies',
   daily_satisfaction: 'dailySatisfaction',
+  statue_starts: 'statueStarts',
   foods: 'foods',
   daily_muscles: 'dailyMuscles',
   exercises: 'exercises',
@@ -30,12 +31,14 @@ export type Row = { id: string } & Record<string, unknown>;
 export type Cursors = Partial<Record<Table, string>>;
 export interface Changes {
   satisfactionAvailable?: boolean;
+  statueStartAvailable?: boolean;
   rows: Partial<Record<Table, Row[]>>;
   /** 현재 서버에 있는 행 id 전체 (지워진 행을 찾는 데 쓴다) */
   ids: Partial<Record<Table, string[]>>;
 }
 
-export const rowKey = (t: Table, r: Record<string, unknown>) => String(t === 'profiles' ? r.userId : r.id);
+export const rowKey = (t: Table, r: Record<string, unknown>) =>
+  String(t === 'profiles' || t === 'statue_starts' ? (r.userId ?? 'own') : r.id);
 
 export function applyChanges(s: Snapshot, c: Changes): Snapshot {
   const next = { ...s };
@@ -57,7 +60,7 @@ export function applyChanges(s: Snapshot, c: Changes): Snapshot {
 
 export interface Repo {
   mode: 'local' | 'supabase';
-  loadAll(): Promise<{ snap: Snapshot; cursors: Cursors; satisfactionAvailable?: boolean }>;
+  loadAll(): Promise<{ snap: Snapshot; cursors: Cursors; satisfactionAvailable?: boolean; statueStartAvailable?: boolean }>;
   /** 마지막 동기화 이후 바뀐 행만 받는다 */
   refresh(cursors: Cursors): Promise<{ changes: Changes; cursors: Cursors }>;
   /** id 기준 멱등 삽입: 같은 id 재시도는 한 건만 반영 */
@@ -68,4 +71,6 @@ export interface Repo {
   /** 날짜 행과 주를 확보 (누락분만 생성). 인자 없으면 사용자 시간대 오늘~+10일. 새로 만든 날짜 수 반환 */
   ensureDays(from?: string, to?: string): Promise<number>;
   saveProfile(profile: Profile): Promise<Profile>;
+  /** 시작 몸은 최초 1회만 저장한다. 이미 있으면 먼저 저장된 값을 반환한다. */
+  saveStatueStart(start: StatueStart): Promise<{ row: StatueStart; conflict: boolean }>;
 }

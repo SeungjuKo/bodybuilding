@@ -13,12 +13,14 @@ export function statueLevels(growth: Record<string, MuscleGrowth>): StatueLevels
 
 export function growthStatus({ state, restDays }: MuscleGrowth): string {
   if (state === 'none') return '아직 기록 없음';
+  if (state === 'waiting') return '운동을 기다리는 중';
   if (state === 'shrinking') return `${restDays}일 쉬어서 줄어드는 중`;
   return '자라는 중';
 }
 
-export function historyRange(datesByGroup: Record<string, string[]>, today: string) {
-  const first = Object.values(datesByGroup).map((dates) => dates[0]).filter(Boolean).sort()[0];
+export function historyRange(datesByGroup: Record<string, string[]>, today: string, startDate?: string | null) {
+  const first = startDate
+    ?? Object.values(datesByGroup).map((dates) => dates[0]).filter(Boolean).sort()[0];
   if (!first) return null;
   const days = diffDays(today, first);
   return days >= 14 ? { first, days } : null;

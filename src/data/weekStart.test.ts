@@ -63,6 +63,9 @@ const dummyRepo: Repo = {
   async saveProfile(p) {
     return p;
   },
+  async saveStatueStart(start) {
+    return { row: start, conflict: false };
+  },
 };
 
 describe('weekStart 저장·캐시·계정 분리', () => {

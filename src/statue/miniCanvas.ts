@@ -119,9 +119,8 @@ export function buildMiniCompositeBuffers(
   const warm = marble.ctx.getImageData(0, 0, width, height);
   const stone = warm.data;
   for (let i = 0; i < stone.length; i += 4) {
-    stone[i] = stone[i] * 1.045;
-    stone[i + 1] = stone[i + 1] * 1.0;
-    stone[i + 2] = stone[i + 2] * 0.92;
+    stone[i] = stone[i] * 1.02;
+    stone[i + 2] = stone[i + 2] * 0.962;
   }
   marble.ctx.putImageData(warm, 0, 0);
   const paint = amber.ctx.getImageData(0, 0, width, height);

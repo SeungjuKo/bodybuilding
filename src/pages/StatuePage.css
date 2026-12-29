@@ -5,6 +5,13 @@
   overflow: hidden;
 }
 
+.statue-stage.card.is-configuring {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 10;
+  box-shadow: var(--elev-card), 0 8px 18px rgba(0, 0, 0, 0.12);
+}
+
 .statue-stage canvas {
   position: relative;
   display: block;
@@ -12,6 +19,10 @@
   height: clamp(340px, 118vw, 540px);
   cursor: grab;
   touch-action: pan-y;
+}
+
+.statue-stage.is-configuring canvas {
+  height: clamp(220px, 42dvh, 360px);
 }
 
 .statue-stage canvas:active { cursor: grabbing; }
@@ -31,9 +42,12 @@
 
 .statue-error p { margin: 0 0 12px; }
 .statue-error button { pointer-events: auto; }
-.statue-note { margin: 0 0 16px; font-size: 13px; }
+.statue-note { margin: 0 0 10px; font-size: 13px; }
+.statue-started { margin: 0 0 14px; font-size: 13px; }
 .statue-empty { margin: 0 0 16px; font-weight: 600; }
 .statue-parts, .statue-history { margin-bottom: 16px; }
+.statue-parts-head { margin-bottom: 10px; }
+.statue-parts-head h2 { margin: 0; }
 
 .statue-parts-grid {
   display: grid;
@@ -59,7 +73,7 @@
   font-weight: 400;
 }
 
-.statue-part-head, .statue-range-labels {
+.statue-part-head, .statue-range-labels, .statue-slider-head {
   display: flex;
   justify-content: space-between;
   gap: 6px;
@@ -89,3 +103,184 @@
 }
 
 .statue-history h2 { margin-bottom: 3px; }
+
+.statue-start-panel.card {
+  display: grid;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.statue-start-panel h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.statue-warning {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--red);
+  border-radius: 10px;
+  background: var(--recessed-surface);
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.statue-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 520px) {
+  .statue-presets {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.statue-preset.raised-btn {
+  min-width: 0;
+}
+
+.statue-preset.raised-btn.on {
+  --socket-bg: var(--well-bg);
+  --socket-shadow: var(--elev-recessed);
+  --lift: 0px;
+}
+
+.statue-preset.raised-btn.on::before,
+.statue-preset.raised-btn.on::after {
+  opacity: 0;
+}
+
+.statue-preset.raised-btn .t-cap {
+  padding: 6px 8px;
+  font-size: 14px;
+}
+
+.statue-preset.raised-btn.on .t-cap {
+  background-color: var(--recessed-surface);
+  background-image: var(--latched-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+  box-shadow: var(--latched-inset-shadow);
+  color: var(--accent-text);
+  font-weight: 800;
+  animation: none !important;
+}
+
+.statue-sliders {
+  display: grid;
+  gap: 8px;
+}
+
+.statue-slider-row {
+  display: grid;
+  gap: 2px;
+}
+
+.statue-slider-head {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.statue-slider-row input[type='range'] {
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  accent-color: var(--accent-text);
+  cursor: pointer;
+}
+
+.statue-start-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.statue-confirm-dialog {
+  width: min(calc(100vw - 24px), 440px);
+  max-width: none;
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+  background-color: var(--sheet-surface-color);
+  background-image: var(--sheet-surface-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, var(--stone-tile-size);
+  color: var(--text);
+  box-shadow: var(--elev-sheet);
+  overflow: auto;
+}
+
+.statue-confirm-dialog::backdrop {
+  background: rgba(20, 14, 9, 0.58);
+}
+
+.statue-confirm-box {
+  display: grid;
+  gap: 12px;
+  padding: 18px 16px;
+}
+
+.statue-confirm-box h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.statue-confirm-stage {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--recessed-surface);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+}
+
+.statue-confirm-stage img {
+  display: block;
+  width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+}
+
+.statue-confirm-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 12px;
+}
+
+.statue-confirm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-flat);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.statue-confirm-error {
+  margin: 0;
+}
+
+.statue-confirm-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.statue-confirm-actions .btn {
+  min-width: 0;
+  width: 100%;
+}

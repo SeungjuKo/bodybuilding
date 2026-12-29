@@ -2,10 +2,11 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { buildLedger, type LedgerEntry } from '../domain/calc';
 import { normalizeWeekStart, todayIn, type WeekStart } from '../domain/dates';
+import type { StatueStartValues } from '../domain/muscleGrowth';
 import { groupOf, REST } from '../domain/muscles';
 import {
   DEFAULT_TIME_ZONE, emptySnapshot,
-  type Comment, type DailyLog, type Exercise, type FavoriteFood, type Food, type Goal, type Profile, type Snapshot, type TopSet,
+  type Comment, type DailyLog, type Exercise, type FavoriteFood, type Food, type Goal, type Profile, type Snapshot, type StatueStart, type TopSet,
 } from '../domain/types';
 import { logError } from './errorLog';
 import { localRepo } from './localRepo';
@@ -46,6 +47,8 @@ export interface Store {
   needsOnboarding: boolean;
   satisfactionAvailable: boolean;
   saveSatisfaction(date: string, value: number | null): Promise<void>;
+  statueStartAvailable: boolean;
+  saveStatueStart(values: StatueStartValues, startDate?: string): Promise<{ conflict: boolean }>;
   /** 서버에 연결하지 못해 이 기기에 남아 있던 마지막 기록을 보여 주는 중 */
   offline: boolean;
   dismissStatus(): void;
@@ -124,6 +127,7 @@ export function StoreProvider({
   const seq = useRef(0);
   const retryTimer = useRef<number | undefined>(undefined);
   const [satisfactionAvailable, setSatisfactionAvailable] = useState(false);
+  const [statueStartAvailable, setStatueStartAvailable] = useState(false);
   const [offline, setOffline] = useState(false);
   // 내 기록(클라우드)만 이 기기에 마지막 상태를 남긴다. 공유받은 기록은 남기지 않는다
   const cacheKey = repo.mode === 'supabase' && !readOnly && ownerId ? `${SNAP_CACHE_PREFIX}${ownerId}` : null;
@@ -168,6 +172,7 @@ export function StoreProvider({
 
   const applyRepoChanges = useCallback((changes: Parameters<typeof applyChanges>[1]) => {
     if (changes.satisfactionAvailable !== undefined) setSatisfactionAvailable(changes.satisfactionAvailable);
+    if (changes.statueStartAvailable !== undefined) setStatueStartAvailable(changes.statueStartAvailable);
     setSnap((s) => applyChanges(s, changes));
   }, []);
 
@@ -209,19 +214,35 @@ export function StoreProvider({
       } catch (e) {
         const cached = readSnapCache(cacheKey);
         if (!cached) throw e;
-        const tz = cached.profiles.find((x) => x.userId === ownerId)?.timeZone ?? DEFAULT_TIME_ZONE;
-        setToday(todayIn(tz));
-        setSnap({ ...cached, dailySatisfaction: [] });
-        setSatisfactionAvailable(false);
+        const offlineState = resolveOfflineCacheState(cached, ownerId);
+        setToday(offlineState.today);
+        setSnap(offlineState.snap);
+        setSatisfactionAvailable(offlineState.satisfactionAvailable);
+        setStatueStartAvailable(offlineState.statueStartAvailable);
         setOffline(true);
         return;
       }
       const { snap: s, cursors: c } = loaded;
+      const cached = readSnapCache(cacheKey);
+      const preserveSat = loaded.satisfactionAvailable === undefined && repo.mode !== 'local';
+      const preserveStart = loaded.statueStartAvailable === undefined && repo.mode !== 'local';
+      const fallbackSat = cached?.dailySatisfaction ?? [];
+      const fallbackStart = cached?.statueStarts ?? [];
       cursors.current = c;
       const tz = (ownerId ? s.profiles.find((x) => x.userId === ownerId) : s.profiles[0])?.timeZone ?? DEFAULT_TIME_ZONE;
       setToday(todayIn(tz));
-      setSnap(s);
-      setSatisfactionAvailable(loaded.satisfactionAvailable ?? repo.mode === 'local');
+      setSnap((prev) => ({
+        ...s,
+        ...(preserveSat ? { dailySatisfaction: fallbackSat.length ? fallbackSat : prev.dailySatisfaction } : {}),
+        ...(preserveStart ? { statueStarts: fallbackStart.length ? fallbackStart : prev.statueStarts } : {}),
+      }));
+      setSatisfactionAvailable((prev) =>
+        loaded.satisfactionAvailable ?? (repo.mode === 'local' ? true : prev || fallbackSat.length > 0),
+      );
+      setStatueStartAvailable((prev) =>
+        loaded.statueStartAvailable ?? (repo.mode === 'local' ? true : prev),
+      );
+      setOffline(false);
       lastRefresh.current = Date.now();
       if (!readOnly && (await repo.ensureDays()) > 0) {
         const r = await repo.refresh(cursors.current);
@@ -456,6 +477,28 @@ export function StoreProvider({
           }
         }, undefined, false);
       },
+      statueStartAvailable: !readOnly && statueStartAvailable,
+      async saveStatueStart(values, startDate = today) {
+        if (readOnly || !statueStartAvailable) throw new Error('시작 몸을 저장할 수 없습니다.');
+        const result = await run(async () => {
+          if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            throw new Error('인터넷에 연결되어 있지 않아 시작 몸을 정할 수 없습니다.');
+          }
+          const row: StatueStart = {
+            startDate,
+            chest: Math.round(values.chest),
+            back: Math.round(values.back),
+            legs: Math.round(values.legs),
+            shoulders: Math.round(values.shoulders),
+            biceps: Math.round(values.biceps),
+            triceps: Math.round(values.triceps),
+            abs: Math.round(values.abs),
+          };
+          return repo.saveStatueStart(row);
+        }, undefined, false);
+        setSnap((s) => ({ ...s, statueStarts: [result.row] }));
+        return { conflict: result.conflict };
+      },
       offline,
       dismissStatus: () => setStatus({ kind: 'idle' }),
       reload,
@@ -574,7 +617,7 @@ export function StoreProvider({
       },
     }),
     [snap, today, timeZone, weekStart, profile, ledger, ready, loadError, status, repo, readOnly, base, ownerId, userId, ownerName, canComment,
-      needsOnboarding, satisfactionAvailable, offline, reload, refresh, ensureDay, patch, setWeekStart, run, insert, removeWithUndo, upsertLocal, removeLocal, markMuscleForTopSet],
+      needsOnboarding, satisfactionAvailable, statueStartAvailable, offline, reload, refresh, ensureDay, patch, setWeekStart, run, insert, removeWithUndo, upsertLocal, removeLocal, markMuscleForTopSet],
   );
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
@@ -630,6 +673,15 @@ function readSnapCache(key: string | null): Snapshot | null {
   } catch {
     return null;
   }
+}
+export function resolveOfflineCacheState(cached: Snapshot, ownerId: string | null) {
+  const tz = cached.profiles.find((x) => x.userId === ownerId)?.timeZone ?? DEFAULT_TIME_ZONE;
+  return {
+    today: todayIn(tz),
+    snap: cached,
+    satisfactionAvailable: cached.dailySatisfaction.length > 0,
+    statueStartAvailable: false,
+  };
 }
 /** 로그아웃·탈퇴 시 이 기기에 남긴 기록을 지운다 */
 export function clearSnapCaches() {
