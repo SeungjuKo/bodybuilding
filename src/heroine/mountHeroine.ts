@@ -202,7 +202,7 @@ export function mount(canvas: HTMLCanvasElement, options: MountOptions): Mounted
   }
 
   stage.start(async () => {
-    const model = loadHeroineAssets(asset('heroine-v1.bin.gz'), stage.signal).then((loaded) => {
+    const model = loadHeroineAssets(asset('heroine-v2.bin.gz'), stage.signal).then((loaded) => {
       const geometries = PART_NAMES.map((name) => loaded.parts[name].geo);
       if (stage.signal.aborted) {
         geometries.forEach((geometry) => geometry.dispose());

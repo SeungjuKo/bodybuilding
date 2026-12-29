@@ -321,6 +321,38 @@ def carry(body, pos, adj, passes, forearm=False):
     }
 
 
+def sleeve_weights(body, pos, tris):
+    """왼 소매는 위팔과 한 덩어리로 돌고, 어깨와 겨드랑이에서만 몸통으로 고르게 이어진다."""
+    ax = unit(body.E - body.S)
+    r = pos - body.S
+    t = r @ ax
+    off = np.linalg.norm(r - t[:, None] * ax, axis=1)
+    sleeve = (pos[:, 0] > 0.125) & (t > 0.062) & (off < 0.075)
+    trunk = (pos[:, 0] < 0.085) | ((pos[:, 1] < 1.085) & ~sleeve)
+    n = len(pos)
+    e = np.vstack([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]])
+    e = np.vstack([e, e[:, ::-1]])
+    a = csr_matrix((1 / np.maximum(np.linalg.norm(pos[e[:, 0]] - pos[e[:, 1]], axis=1), 1e-4), (e[:, 0], e[:, 1])), shape=(n, n))
+    a = diags(1 / np.asarray(a.sum(1)).ravel()) @ a
+    w = np.where(sleeve, 1.0, np.where(trunk, 0.0, ss(0.085, 0.150, pos[:, 0])))
+    free = ~(sleeve | trunk)
+    for _ in range(1500):
+        w[free] = (a @ w)[free]
+    for _ in range(8):   # 경계에서 꺾이지 않게 한 번 더 편다
+        w = 0.5 * w + 0.5 * (a @ w)
+    return w
+
+
+def arm_skin_weights(body):
+    """소매 속 위팔 살도 소매와 같은 만큼 돌려 팔이 소매 한가운데로 나오게 한다."""
+    ax = unit(body.E - body.S)
+    r = body.v - body.S
+    t = r @ ax
+    off = np.linalg.norm(r - t[:, None] * ax, axis=1)
+    arm = (body.v[:, 0] > 0.12) * ss(0.030, 0.065, t) * (1 - ss(0.046, 0.054, off))
+    return np.maximum(body.b["wave_arm_weights"], arm)
+
+
 def sample(fieldinfo, p):
     f, (gx, gy, gz) = fieldinfo
     idx = [np.round((p[:, k] - ax[0]) / (ax[1] - ax[0])).astype(int) for k, ax in enumerate((gx, gy, gz))]
@@ -345,7 +377,7 @@ def main():
         for k, a in carry(body, pos, adj, passes).items():
             if k == "wave_arm_weights" and name != "top_cloth":
                 continue
-            out[f"{name}_{k}"] = a
+            out[f"{name}_{k}"] = sleeve_weights(body, pos, tris) if k == "wave_arm_weights" else a
         p = body.v * ([-1, 1, 1] if False else [1, 1, 1])
         if name == "shoes":
             p = np.c_[np.abs(p[:, 0]), p[:, 1:]]
@@ -353,6 +385,7 @@ def main():
         print(f"  {name}: 정점 {len(pos)}, 면 {len(tris)}")
     hidden |= body.v[:, 1] < 0.086   # 발은 운동화 속에 있다
     out["hidden"] = hidden
+    out["skin_wave_arm_weights"] = arm_skin_weights(body)
     np.savez_compressed(CACHE / "doll_clothes.npz", **out)
 
 

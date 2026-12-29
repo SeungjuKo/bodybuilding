@@ -150,6 +150,21 @@ def main():
     doll = np.load(CACHE / "doll_head.npz", allow_pickle=False)
     clothes = np.load(CACHE / "doll_clothes.npz", allow_pickle=False)
 
+    # 손목 아래를 새로 빚은 손으로 바꾼다. 새 점은 몸 정점 뒤에 이어 붙인다
+    hands = np.load(CACHE / "doll_hands.npz", allow_pickle=False)
+    body = dict(body)
+    body["body_faces"] = np.vstack([body["body_faces"][hands["keep_faces"]], hands["tris"]])
+    body["v_posed"] = np.vstack([body["v_posed"], hands["pos"]])
+    body["grip_hand_delta"] = np.vstack([np.zeros_like(body["grip_hand_delta"]), hands["grip_hand_delta"]])
+    body["wave_arm_weights"] = clothes["skin_wave_arm_weights"]
+    for key in ("body_colors", "posture_slouch_delta", "posture_tall_delta", "rest_delta", "wave_arm_weights", "wave_forearm_weights"):
+        body[key] = np.concatenate([body[key], hands[key]])
+    for key in ("morphs_down", "morphs_up"):
+        body[key] = np.concatenate([body[key], hands[key]], axis=1)
+    body["head_mask"] = np.concatenate([body["head_mask"], np.zeros(len(hands["pos"]), bool)])
+    body["hand_grip_pos"] = hands["grip_pos"]
+    hidden = np.concatenate([clothes["hidden"], np.zeros(len(hands["pos"]), bool)])
+
     head_pivot = body["head_pivot"].astype(np.float64)
     h_slouch_deg = float(body["head_slouch_deg"])
     h_slouch_off = body["head_slouch_offset"].astype(np.float64)
@@ -161,7 +176,7 @@ def main():
     # 1. 피부(skin) 메쉬 합성: v_posed + face_sculpt_delta -> visible tris compact
     v_full = body["v_posed"].astype(np.float64)
     vis_faces = body["body_faces"].astype(np.int32)
-    vis_faces = vis_faces[~clothes["hidden"][vis_faces].all(axis=1)]
+    vis_faces = vis_faces[~hidden[vis_faces].all(axis=1)]
     # 바탕 모형의 얼굴은 버리고 목 윗부분까지만 남긴다(새 머리가 덮는다)
     is_head = v_full[:, 1] > 1.310
     vis_faces = vis_faces[~is_head[vis_faces].any(axis=1)]
@@ -204,6 +219,11 @@ def main():
         tris = doll[f"{pname}_tris"].astype(np.int32)
         uv = doll[f"{pname}_uv"].astype(np.float64)
         col = np.clip(doll[f"{pname}_color"].astype(np.float64), 0.0, 1.0)
+        if pname != "face":
+            # 면이 쓰지 않는 점은 싣지 않는다
+            used, tris = np.unique(tris, return_inverse=True)
+            tris = tris.reshape(-1, 3).astype(np.int32)
+            pos, uv, col = pos[used], uv[used], col[used]
         norm = compute_vertex_normals(pos, tris)
         entry: dict = {
             "pos": pos,
