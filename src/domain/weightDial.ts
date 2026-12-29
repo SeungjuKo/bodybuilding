@@ -9,6 +9,36 @@ export const DIAL_ARC_LENGTH = (DIAL_SWEEP_DEG / 360) * 2 * Math.PI * DIAL_R;
 export const DIAL_SETTLE_DURATION_MS = 180;
 export const DIAL_ENDSTOP_DURATION_MS = 170;
 export const DIAL_ENDSTOP_BUMP_DEG = 2.0;
+export const DIAL_WHEEL_STEP_PX = 80;
+export const DIAL_WHEEL_IDLE_MS = 240;
+
+export interface DialWheelState {
+  acc: number;
+  lastTime: number;
+}
+
+/** 마우스 휠·트랙패드 델타를 누적해 눈금(0.1kg) 단위 증감 횟수를 계산한다 */
+export function stepDialWheel(
+  state: DialWheelState,
+  deltaX: number,
+  deltaY: number,
+  deltaMode: number,
+  nowMs: number,
+): { state: DialWheelState; steps: number } {
+  const scale = deltaMode === 1 ? 32 : deltaMode === 2 ? 400 : 1;
+  const raw = Math.abs(deltaY) >= Math.abs(deltaX) ? -deltaY : deltaX;
+  const delta = Number.isFinite(raw) ? raw * scale : 0;
+  if (delta === 0) return { state, steps: 0 };
+
+  let acc = nowMs - state.lastTime > DIAL_WHEEL_IDLE_MS ? 0 : state.acc;
+  if (acc !== 0 && Math.sign(delta) !== Math.sign(acc)) acc = 0;
+  acc += delta;
+  const steps = Math.trunc(acc / DIAL_WHEEL_STEP_PX) || 0;
+  return {
+    state: { acc: acc - steps * DIAL_WHEEL_STEP_PX, lastTime: nowMs },
+    steps,
+  };
+}
 
 export type DialGoalInput = Pick<Goal, 'baseWeightTenths' | 'targetKg'>;
 export type DialOutOfRange = 'before-start' | 'past-target' | null;

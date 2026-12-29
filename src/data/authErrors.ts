@@ -63,6 +63,10 @@ export function rpcErrorKo(e: unknown): string {
     cannot_block_self: '자기 자신은 차단할 수 없습니다.',
     user_not_found: '사용자를 찾을 수 없습니다.',
     blocked_user: '사용할 수 없는 초대 링크입니다.',
+    group_rate_limited: '초대 코드를 너무 자주 시도했습니다. 10분 후 다시 시도하세요.',
+    push_subscription_conflict: '이미 다른 계정에 연결된 알림 구독입니다.',
+    invalid_push_endpoint: '올바른 알림 주소가 아닙니다.',
+    invalid_push_keys: '알림 인증 키가 올바르지 않습니다.',
   };
   for (const [k, v] of Object.entries(map)) if (msg.includes(k)) return v;
   if (msg.includes('goals_no_overlap') || msg.includes('conflicting key value violates exclusion constraint')) return map.goal_overlap;
