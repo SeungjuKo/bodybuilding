@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import { MUSCLE_GROUPS, type MuscleGroup } from './history';
-import type { SparseMorph } from './loader';
+import type { SparseMorph } from './modelFile';
 
 /** 펼침 이음선에서 갈라진 정점마다 같은 자리의 대표 정점 번호를 적는다 */
 export function buildSeamWeldMap(pos: Float32Array): Uint32Array {

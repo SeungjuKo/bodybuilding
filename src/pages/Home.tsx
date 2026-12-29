@@ -8,6 +8,7 @@ import { TrendChart } from '../components/TrendChart';
 import { Signed } from '../components/ui';
 import { MorphIcon } from '../components/MorphIcon';
 import { useCurrentGoal, useDailyView, type DailyView } from '../data/selectors';
+import { figureTitle, readBodyFigure } from '../data/bodyFigure';
 import { useStore } from '../data/store';
 import {
   estimateMaintenance, fmtKcal, fmtKg, fmtProtein, MILEAGE_LABEL, musclesByDaily, PR_LABEL, recentRepeatFoods,
@@ -151,7 +152,7 @@ export function Home() {
               <h2>운동 부위 <span className="muted">마지막 운동 후</span></h2>
               {!readOnly && (
                 <div className="home-recovery-actions">
-                  <Link to="/statue" className="raised-btn"><span className="t-cap">내 석상</span></Link>
+                  <Link to="/statue" className="raised-btn"><span className="t-cap">{figureTitle(readBodyFigure())}</span></Link>
                   {v && <button type="button" className="raised-btn primary" onClick={() => setPadOpen(true)}><span className="t-cap">오늘 기록</span></button>}
                 </div>
               )}

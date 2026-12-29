@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>운동과 함께 자라는 점토 캐릭터</title>
+    <meta name="claude:search" content="부위별 운동량과 쉬는 정도를 막대로 바꾸며 돌려 보는 3D 점토 여성 캐릭터 시안. 처음, 3개월, 1년, 한 달 쉼 모습을 단추로 고르고, 밝은 화면과 어두운 화면을 바꿔 볼 수 있다." />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="stage-wrap" aria-label="점토 캐릭터 3D 뷰">
+        <canvas id="heroine-canvas"></canvas>
+        <div class="stage-hud">
+          <span class="hint-pill">좌우로 돌리기 · 누르면 인사</span>
+          <span class="fps-pill num" id="perf-readout" aria-hidden="true" hidden>— ms</span>
+        </div>
+        <div class="loading-overlay" id="loading-overlay">
+          <div class="loading-card">
+            <span class="loading-title">점토 캐릭터를 빚는 중</span>
+            <span class="loading-sub" id="loading-sub">모델 불러오는 중…</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="controls-card" aria-label="캐릭터 조절">
+        <div class="preset-row" role="group" aria-label="기간 프리셋">
+          <button type="button" class="stone-btn" data-preset="start"><span class="t-cap">처음</span></button>
+          <button type="button" class="stone-btn" data-preset="m3"><span class="t-cap">3개월</span></button>
+          <button type="button" class="stone-btn on" data-preset="y1"><span class="t-cap">1년</span></button>
+          <button type="button" class="stone-btn" data-preset="rest"><span class="t-cap">한 달 쉼</span></button>
+        </div>
+
+        <div class="toggle-row">
+          <div class="seg" role="group" aria-label="화면 밝기">
+            <button type="button" class="seg-btn on" data-theme="light"><span class="t-cap">밝게</span></button>
+            <button type="button" class="seg-btn" data-theme="dark"><span class="t-cap">어둡게</span></button>
+          </div>
+        </div>
+
+        <div class="sliders-grid" id="sliders-grid"></div>
+      </section>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
