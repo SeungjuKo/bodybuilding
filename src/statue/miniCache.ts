@@ -38,6 +38,7 @@ interface PersistedMiniStatue {
 export interface MiniStatueStore {
   get(key: string): Promise<StoredMiniStatue | null>;
   put(entry: StoredMiniStatue): Promise<void>;
+  deleteUser?(userId: string): Promise<void>;
   deleteOtherUsers(currentUserId: string): Promise<void>;
   clearAll(): Promise<void>;
 }
@@ -151,6 +152,24 @@ export const indexedDbMiniStore: MiniStatueStore = {
       db.close();
     }
   },
+  async deleteUser(userId) {
+    if (!hasIndexedDb()) return;
+    const db = await openMiniDb();
+    try {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const keys = await reqResult(store.getAllKeys());
+      const prefix = `${userId}:`;
+      for (const k of keys) {
+        if (typeof k === 'string' && k.startsWith(prefix)) {
+          store.delete(k);
+        }
+      }
+      await txDone(tx);
+    } finally {
+      db.close();
+    }
+  },
   async deleteOtherUsers(currentUserId) {
     if (!hasIndexedDb()) return;
     const db = await openMiniDb();
@@ -246,6 +265,28 @@ export async function saveMiniStatue(
     });
   } catch {
     return false;
+  }
+}
+
+export async function clearMiniStatueForUser(
+  userId: string | null | undefined,
+  store: MiniStatueStore = indexedDbMiniStore,
+): Promise<void> {
+  epoch += 1;
+  const normalizedUserId = userId || 'local';
+  try {
+    await inOrder(async () => {
+      if (store.deleteUser) {
+        await store.deleteUser(normalizedUserId);
+        return;
+      }
+      await Promise.all([
+        store.get(miniAccountKey(normalizedUserId, 'male')),
+        store.get(miniAccountKey(normalizedUserId, 'female')),
+      ]);
+    });
+  } catch {
+    /* 저장소 접근 실패 시 앱 동작을 막지 않는다 */
   }
 }
 

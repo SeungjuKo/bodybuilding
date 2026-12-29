@@ -37,7 +37,7 @@ function ProfileStep() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   async function next() {
-    if (!agree) return setErr('개인정보 수집·이용에 동의해야 사용할 수 있습니다.');
+    if (!agree) return setErr('만 14세 이상이며 이용약관과 개인정보 처리방침에 동의해야 사용할 수 있습니다.');
     if (!name.trim()) return setErr('표시 이름을 입력하세요.');
     const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
     setBusy(true);
@@ -60,10 +60,14 @@ function ProfileStep() {
       </label>
       <label className="check-row">
         <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-        <span><Link to="/privacy" target="_blank" className="link">개인정보 수집·이용</Link>에 동의합니다 (필수). 이메일과 직접 입력한 체중·식단·운동 기록을 저장하며, 내가 허락한 사람에게만 공유됩니다.</span>
+        <span>
+          만 14세 이상이며 <Link to="/terms" target="_blank" className="link">이용약관</Link>과{' '}
+          <Link to="/privacy" target="_blank" className="link">개인정보 처리방침</Link>에 동의합니다 (필수).
+          이메일과 직접 입력한 체중·식단·운동 기록을 저장하며, 내가 허락한 사람에게만 공유됩니다.
+        </span>
       </label>
       {err && <span className="err">{err}</span>}
-      <button className="btn primary block" disabled={busy} onClick={next}><span className="t-cap">{busy ? '저장 중…' : '다음'}</span></button>
+      <button className="btn primary block" disabled={busy || !agree} onClick={next}><span className="t-cap">{busy ? '저장 중…' : '다음'}</span></button>
       <button className="btn ghost small" onClick={() => supabase?.auth.signOut()}><span className="t-cap">다른 계정으로 로그인</span></button>
     </section>
   );

@@ -13,7 +13,7 @@ const TABS: { path: string; label: string; also: string[]; icon: ReactNode }[] =
   { path: '/daily', label: '기록', also: ['/weekly'], icon: <><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></> },
   { path: '/topsets', label: '운동', also: [], icon: <><path d="M3 12h2M19 12h2M7 8v8M17 8v8M7 12h10" /><path d="M5 10v4M19 10v4" /></> },
   { path: '/trend', label: '추세', also: ['/weight', '/goals'], icon: <path d="M4 18l5-6 4 3 7-8M15 7h5v5" /> },
-  { path: '/more', label: '나', also: ['/settings', '/sharing', '/groups', '/privacy'], icon: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20c1.2-3.5 4-5 7-5s5.8 1.5 7 5" /></> },
+  { path: '/more', label: '나', also: ['/settings', '/sharing', '/groups', '/privacy', '/terms', '/account-deletion'], icon: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20c1.2-3.5 4-5 7-5s5.8 1.5 7 5" /></> },
 ];
 
 export function BottomNav({ base = '' }: { base?: string }) {
