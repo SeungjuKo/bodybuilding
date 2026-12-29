@@ -1,5 +1,60 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createMorphDriver, getCanonicalPath, type MorphIconName } from '../morph';
+import type { MorphDriver } from '../morph';
+import { MORPH_STATIC_PATHS, type MorphIconName } from './morphPaths';
+
+type MorphModule = typeof import('../morph');
+
+let morphMod: MorphModule | null = null;
+let morphPromise: Promise<MorphModule | null> | null = null;
+let idleScheduled = false;
+
+function loadMorphModule(): Promise<MorphModule | null> {
+  if (!morphPromise) {
+    morphPromise = import('../morph')
+      .then((m) => {
+        morphMod = m;
+        return m;
+      })
+      .catch(() => {
+        morphPromise = null;
+        return null;
+      });
+  }
+  return morphPromise;
+}
+
+/**
+ * 첫 화면이 그려지고 한가할 때 변형 엔진(src/morph)을 미리 받는다.
+ */
+function scheduleMorphPrefetch() {
+  if (morphMod || idleScheduled || typeof window === 'undefined') return;
+  idleScheduled = true;
+  const kick = () => {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(
+        () => {
+          void loadMorphModule();
+        },
+        { timeout: 2000 },
+      );
+    } else {
+      window.setTimeout(() => {
+        void loadMorphModule();
+      }, 200);
+    }
+  };
+  if (typeof window.requestAnimationFrame === 'function') {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(kick);
+    });
+  } else {
+    kick();
+  }
+}
+
+export function isMorphEngineLoaded(): boolean {
+  return morphMod !== null;
+}
 
 function prefersReducedMotion(): boolean {
   return (
@@ -45,19 +100,39 @@ export function MorphIcon({
   className?: string;
 }) {
   const pathRef = useRef<SVGPathElement | null>(null);
-  const driverRef = useRef<ReturnType<typeof createMorphDriver> | null>(null);
+  const driverRef = useRef<MorphDriver | null>(null);
   const rafRef = useRef<number | null>(null);
-  const initialDRef = useRef<string | null>(null);
-
-  if (!driverRef.current) {
-    driverRef.current = createMorphDriver(name);
-    initialDRef.current = getCanonicalPath(name);
-  }
+  const prevNameRef = useRef<MorphIconName>(name);
+  const initialDRef = useRef<string>(MORPH_STATIC_PATHS[name]);
 
   useEffect(() => {
-    const driver = driverRef.current;
+    scheduleMorphPrefetch();
+  }, []);
+
+  useEffect(() => {
+    const prevName = prevNameRef.current;
+    prevNameRef.current = name;
     const pathEl = pathRef.current;
-    if (!driver || !pathEl) return;
+    if (!pathEl) return;
+
+    if (!morphMod) {
+      if (rafRef.current != null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      pathEl.setAttribute('d', MORPH_STATIC_PATHS[name]);
+      return;
+    }
+
+    if (!driverRef.current) {
+      driverRef.current = morphMod.createMorphDriver(prevName);
+    }
+    const driver = driverRef.current;
+
+    if (prevName === name && !driver.isAnimating) {
+      pathEl.setAttribute('d', MORPH_STATIC_PATHS[name]);
+      return;
+    }
 
     const reduce = prefersReducedMotion();
     driver.morphTo(name, reduce);
@@ -67,7 +142,7 @@ export function MorphIcon({
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
-      pathEl.setAttribute('d', getCanonicalPath(name));
+      pathEl.setAttribute('d', MORPH_STATIC_PATHS[name]);
       return;
     }
 
@@ -110,7 +185,7 @@ export function MorphIcon({
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path ref={pathRef} d={initialDRef.current!} />
+      <path ref={pathRef} d={initialDRef.current} />
     </svg>
   );
 }

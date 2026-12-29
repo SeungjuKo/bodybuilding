@@ -4,6 +4,23 @@ export const SWITCH_TRAVEL_PX = 22;
 export const SWITCH_DRAG_THRESHOLD_PX = 4;
 export const SWITCH_TOGGLE_DURATION_MS = 260;
 
+export type SwitchGestureAxis = 'pending' | 'horizontal' | 'vertical';
+
+/**
+ * 스위치 포인터 이동 방향을 판정한다.
+ * 세로 스크롤(|dy| > |dx|)이면 수평 드래그로 진입하지 않는다.
+ */
+export function classifySwitchGesture(
+  dx: number,
+  dy: number,
+  thresholdPx = SWITCH_DRAG_THRESHOLD_PX,
+): SwitchGestureAxis {
+  const absX = Math.abs(dx);
+  const absY = Math.abs(dy);
+  if (absX < thresholdPx && absY < thresholdPx) return 'pending';
+  return absY > absX ? 'vertical' : 'horizontal';
+}
+
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
 }

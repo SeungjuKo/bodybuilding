@@ -1,19 +1,10 @@
 // Adapted from morphicons (Copyright (c) 2026 Guillermo, MIT License).
-/* Arc-length resampling with anchored corners.
-   The length of a cubic has no closed form: |B′(t)| is integrated with
-   8-point Gauss-Legendre. Corners (tangent discontinuity above an angular
-   threshold) are anchored as exact sample points; the remaining points are
-   distributed by arc length between corners — integer apportionment by
-   largest remainder, minimum 1 interval per run, summing exactly to N−1
-   (N if closed). */
+/* Arc-length resampling with anchored corners. */
 
-import { iconToCubics } from "./normalize";
-import type { CubicPath, IconInput, Sampled } from "./types";
+import type { CubicPath } from './types';
 
-/** Default angular threshold for a segment joint to count as a corner. */
 export const CORNER_THRESHOLD = Math.PI / 8; // 22.5°
 
-// Gauss-Legendre, 8 points on [−1, 1] — symmetric nodes: only half is stored.
 const GX = [
   0.18343464249564978, 0.525532409916329, 0.7966664774136267, 0.9602898564975363,
 ];
@@ -21,7 +12,6 @@ const GW = [
   0.362683783378362, 0.31370664587788727, 0.22238103445337448, 0.10122853629037626,
 ];
 
-// |B′(t)| of segment k. B′(t) = 3(1−t)²(P₁−P₀) + 6(1−t)t(P₂−P₁) + 3t²(P₃−P₂).
 function speed(p: Float64Array, k: number, t: number): number {
   const i = 6 * k;
   const u = 1 - t;
@@ -35,7 +25,6 @@ function speed(p: Float64Array, k: number, t: number): number {
   return Math.hypot(dx, dy);
 }
 
-// ∫₀^t1 |B′| of segment k via Gauss-Legendre.
 function segLen(p: Float64Array, k: number, t1 = 1): number {
   const half = t1 / 2;
   let s = 0;
@@ -44,7 +33,6 @@ function segLen(p: Float64Array, k: number, t1 = 1): number {
   return s * half;
 }
 
-// Bernstein evaluation of segment k at t → (out[o], out[o+1]).
 function point(
   p: Float64Array,
   k: number,
@@ -62,16 +50,13 @@ function point(
   out[o + 1] = b0 * p[i + 1] + b1 * p[i + 3] + b2 * p[i + 5] + b3 * p[i + 7];
 }
 
-// Tangent at an endpoint of segment k. atEnd: outgoing at P₃ (P₃−P₂);
-// otherwise incoming at P₀ (P₁−P₀). Falls back to the next control point
-// when degenerate.
 function tangent(
   p: Float64Array,
   k: number,
   atEnd: boolean,
 ): readonly [number, number] | null {
   const i = 6 * k;
-  const b = atEnd ? i + 6 : i; // base point (endpoint)
+  const b = atEnd ? i + 6 : i;
   const s = atEnd ? -1 : 1;
   for (const j of atEnd ? [4, 2, 0] : [2, 4, 6]) {
     const dx = s * (p[i + j] - p[b]);
@@ -81,10 +66,7 @@ function tangent(
   return null;
 }
 
-/** Segment boundaries (index of the segment starting at the corner) whose
- *  tangent discontinuity exceeds the threshold. For closed paths this
- *  includes the closing joint (boundary = first active segment). */
-export function detectCorners(path: CubicPath, threshold = CORNER_THRESHOLD): number[] {
+function detectCorners(path: CubicPath, threshold = CORNER_THRESHOLD): number[] {
   const p = path.pts;
   const m = (p.length / 2 - 1) / 3;
   const active: number[] = [];
@@ -105,16 +87,6 @@ export function detectCorners(path: CubicPath, threshold = CORNER_THRESHOLD): nu
   return [...corners].sort((a, b) => a - b);
 }
 
-/** Total arc length of the subpath (per-segment Gauss-Legendre). */
-export function arcLength(path: CubicPath): number {
-  const m = (path.pts.length / 2 - 1) / 3;
-  let L = 0;
-  for (let k = 0; k < m; k++) L += segLen(path.pts, k);
-  return L;
-}
-
-// Arc-length inversion: t such that ∫₀^t |B′| = s. Safeguarded Newton with
-// a bisection bracket; |B′| is the exact derivative of the objective.
 function invert(p: Float64Array, k: number, s: number, ls: number): number {
   if (s <= 0) return 0;
   if (s >= ls) return 1;
@@ -134,11 +106,6 @@ function invert(p: Float64Array, k: number, s: number, ls: number): number {
   return t;
 }
 
-/** Samples a cubic subpath at N points equidistant by arc length, anchoring
- *  corners and endpoints as exact samples. Returns Float64Array(2N). Closed
- *  paths distribute N intervals around the loop (without duplicating the
- *  first point); the circular start-point freedom is resolved by the plan's
- *  circular correspondence. */
 export function resamplePath(
   path: CubicPath,
   N = 64,
@@ -163,19 +130,12 @@ export function resamplePath(
   }
   if (L < 1e-12) return fill();
 
-  // Anchors: segment boundaries. For open paths, endpoints + corners. For
-  // closed paths, ONLY corners: sampling must be intrinsic to the shape and
-  // not to the arbitrary M point — two congruent loops with different start
-  // points produce the same sample set (modulo index rotation, which the
-  // plan's circular correspondence resolves). With no corners (a circle)
-  // the path start is the only possible reference.
   const cs = detectCorners(path, cornerThreshold);
   const anchors = path.closed
     ? cs.length > 0
       ? cs
       : [0]
     : [...new Set([0, ...cs, m])].sort((a, b) => a - b);
-  // Runs between anchors; for closed paths the last wraps to anchors[0] + m.
   const runs: Array<[number, number]> = [];
   if (path.closed) {
     for (let j = 0; j < anchors.length; j++) {
@@ -195,15 +155,11 @@ export function resamplePath(
   if (runs.length > intervals)
     throw new Error(`morphicons: N=${N} too small (${runs.length} runs)`);
 
-  // Largest-remainder apportionment: proportional to length, min 1, exact sum.
   const total = rl.reduce((a, b) => a + b, 0) || 1;
   const ideal = rl.map((l) => (intervals * l) / total);
   const counts = ideal.map((q) => Math.max(1, Math.floor(q)));
   let R = intervals - counts.reduce((a, b) => a + b, 0);
   if (R > 0) {
-    // Quantized fraction: the quadrature's fp noise (~1e-15) must not decide
-    // the tie-break — runs congruent under rotation must apportion the same
-    // in both icons or Procrustes loses the exact congruence.
     const order = ideal
       .map((q, idx) => [Math.round((q - Math.floor(q)) * 1e9), idx] as const)
       .sort((a, b) => b[0] - a[0] || a[1] - b[1]);
@@ -217,7 +173,6 @@ export function resamplePath(
     R++;
   }
 
-  // Sampling: exact anchor at the start of each run + interiors by inversion.
   let w = 0;
   for (let r = 0; r < runs.length; r++) {
     const [k0, k1] = runs[r];
@@ -248,13 +203,4 @@ export function resamplePath(
     out[2 * w + 1] = p[vi + 1];
   }
   return out;
-}
-
-/** Full input pipeline: icon → cubics → sampled subpaths with their
- *  topology (the plan needs to know which subpaths are closed loops). */
-export function resampleIcon(input: IconInput, N = 64): Sampled[] {
-  return iconToCubics(input).map((path) => ({
-    pts: resamplePath(path, N),
-    closed: path.closed,
-  }));
 }

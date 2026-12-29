@@ -69,10 +69,11 @@ describe('MorphIcon 경로 변형과 연속 전환', () => {
     expect(res.d).toBe(getCanonicalPath('check'));
   });
 
-  it('MorphIcon이 SVG로 렌더링되고 새긴 돌 선 스타일을 따른다', () => {
+  it('MorphIcon이 정적 경로 상수로 렌더링되고 새긴 돌 선 스타일을 따른다', () => {
     const html = renderToStaticMarkup(<MorphIcon name="copy" size={15} />);
     expect(html).toContain('class="morph-icon"');
     expect(html).toContain('stroke="currentColor"');
     expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain(`d="${getCanonicalPath('copy')}"`);
   });
 });

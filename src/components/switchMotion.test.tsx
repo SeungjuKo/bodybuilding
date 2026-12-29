@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MarbleSwitch } from './MarbleSwitch';
 import {
   applySwitchResistance,
+  classifySwitchGesture,
   commitSwitchDrag,
   evalSwitchToggleProgress,
   stepSwitchSpring,
@@ -76,5 +77,13 @@ describe('MarbleSwitch 물리 움직임과 구조', () => {
     );
     expect(htmlOn).toContain('data-checked="true"');
     expect(htmlOn).toContain('checked=""');
+  });
+
+  it('세로 스크롤(|dy| > |dx|)은 수평 스위치 드래그로 진입하지 않고 분리 판정한다', () => {
+    expect(classifySwitchGesture(1, 2)).toBe('pending');
+    expect(classifySwitchGesture(2, 10)).toBe('vertical');
+    expect(classifySwitchGesture(5, 14)).toBe('vertical');
+    expect(classifySwitchGesture(10, 3)).toBe('horizontal');
+    expect(classifySwitchGesture(4, 4)).toBe('horizontal');
   });
 });

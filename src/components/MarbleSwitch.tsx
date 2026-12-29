@@ -12,12 +12,13 @@ import {
 import { wakePressSound } from '../pressSound';
 import {
   applySwitchResistance,
+  classifySwitchGesture,
   commitSwitchDrag,
   evalSwitchToggleProgress,
   stepSwitchSpring,
-  SWITCH_DRAG_THRESHOLD_PX,
   SWITCH_TOGGLE_DURATION_MS,
   SWITCH_TRAVEL_PX,
+  type SwitchGestureAxis,
 } from './switchMotion';
 
 export interface MarbleSwitchProps {
@@ -68,11 +69,14 @@ export function MarbleSwitch({
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
+    startY: number;
     startPos: number;
     startedChecked: boolean;
     rawRatio: number;
+    axis: SwitchGestureAxis;
     moved: boolean;
   } | null>(null);
+  const cleanupDragListenersRef = useRef<(() => void) | null>(null);
   const suppressClickRef = useRef(false);
   const latestCheckedRef = useRef(checked);
   latestCheckedRef.current = checked;
@@ -168,7 +172,14 @@ export function MarbleSwitch({
     }
   }, [animateToggle, effectiveChecked, paintPosition]);
 
-  useEffect(() => () => stopAnim(), [stopAnim]);
+  useEffect(
+    () => () => {
+      stopAnim();
+      cleanupDragListenersRef.current?.();
+      cleanupDragListenersRef.current = null;
+    },
+    [stopAnim],
+  );
 
   const commitChange = useCallback(
     (next: boolean) => {
@@ -195,73 +206,103 @@ export function MarbleSwitch({
     [disabled, effectiveChecked, onCheckedChange],
   );
 
+  const finishDrag = useCallback(
+    (pointerId: number, cancelled: boolean) => {
+      const d = dragRef.current;
+      if (!d || d.pointerId !== pointerId) return;
+      dragRef.current = null;
+      cleanupDragListenersRef.current?.();
+      cleanupDragListenersRef.current = null;
+      setPressed(false);
+      setDragging(false);
+
+      if (d.axis === 'vertical') {
+        suppressClickRef.current = true;
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 0);
+        return;
+      }
+
+      if (!d.moved) return;
+
+      suppressClickRef.current = true;
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 0);
+
+      if (cancelled) {
+        animateSpringTo(d.startedChecked);
+        return;
+      }
+
+      const next = commitSwitchDrag(d.startedChecked, d.rawRatio);
+      wakePressSound();
+      if (next !== d.startedChecked) {
+        prevEffectiveRef.current = next;
+        animateSpringTo(next);
+        commitChange(next);
+      } else {
+        animateSpringTo(d.startedChecked);
+      }
+    },
+    [animateSpringTo, commitChange],
+  );
+
   function onControlPointerDown(e: PointerEvent<HTMLSpanElement>) {
     if (disabled) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     stopAnim();
     velRef.current = 0;
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      /* 일부 환경에서 pointerCapture 미지원 시 무시 */
-    }
+    cleanupDragListenersRef.current?.();
     const startPos = effectiveChecked ? 1 : 0;
     dragRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
+      startY: e.clientY,
       startPos,
       startedChecked: effectiveChecked,
       rawRatio: startPos,
+      axis: 'pending',
       moved: false,
     };
     setPressed(true);
-  }
 
-  function onControlPointerMove(e: PointerEvent<HTMLSpanElement>) {
-    const d = dragRef.current;
-    if (!d || d.pointerId !== e.pointerId) return;
-    const dx = e.clientX - d.startX;
-    if (!d.moved && Math.abs(dx) >= SWITCH_DRAG_THRESHOLD_PX) {
-      d.moved = true;
-      setDragging(true);
-    }
-    if (!d.moved) return;
-    const rawRatio = Math.max(0, Math.min(1, d.startPos + dx / SWITCH_TRAVEL_PX));
-    d.rawRatio = rawRatio;
-    const visual = prefersReducedMotion() ? rawRatio : applySwitchResistance(rawRatio);
-    paintPosition(visual);
-  }
+    const onMove = (ev: globalThis.PointerEvent) => {
+      const d = dragRef.current;
+      if (!d || d.pointerId !== ev.pointerId) return;
+      if (d.axis === 'vertical') return;
 
-  function finishDrag(e: PointerEvent<HTMLSpanElement>, cancelled: boolean) {
-    const d = dragRef.current;
-    if (!d || d.pointerId !== e.pointerId) return;
-    dragRef.current = null;
-    setPressed(false);
-    setDragging(false);
-    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-    if (!d.moved) return;
+      const dx = ev.clientX - d.startX;
+      const dy = ev.clientY - d.startY;
+      if (d.axis === 'pending') {
+        const axis = classifySwitchGesture(dx, dy);
+        if (axis === 'pending') return;
+        d.axis = axis;
+        if (axis === 'vertical') {
+          setPressed(false);
+          return;
+        }
+        d.moved = true;
+        setDragging(true);
+      }
 
-    suppressClickRef.current = true;
-    window.setTimeout(() => {
-      suppressClickRef.current = false;
-    }, 0);
+      const rawRatio = Math.max(0, Math.min(1, d.startPos + dx / SWITCH_TRAVEL_PX));
+      d.rawRatio = rawRatio;
+      const visual = prefersReducedMotion() ? rawRatio : applySwitchResistance(rawRatio);
+      paintPosition(visual);
+    };
+    const onUp = (ev: globalThis.PointerEvent) => finishDrag(ev.pointerId, false);
+    const onCancel = (ev: globalThis.PointerEvent) => finishDrag(ev.pointerId, true);
 
-    if (cancelled) {
-      animateSpringTo(d.startedChecked);
-      return;
-    }
-
-    const next = commitSwitchDrag(d.startedChecked, d.rawRatio);
-    wakePressSound();
-    if (next !== d.startedChecked) {
-      prevEffectiveRef.current = next;
-      animateSpringTo(next);
-      commitChange(next);
-    } else {
-      animateSpringTo(d.startedChecked);
-    }
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    cleanupDragListenersRef.current = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+    };
   }
 
   return (
@@ -272,13 +313,16 @@ export function MarbleSwitch({
       data-pressed={pressed ? 'true' : 'false'}
       data-dragging={dragging ? 'true' : 'false'}
       data-disabled={disabled ? 'true' : undefined}
+      onClick={(e) => {
+        if (suppressClickRef.current) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
     >
       <span
         className="switch-control"
         onPointerDown={onControlPointerDown}
-        onPointerMove={onControlPointerMove}
-        onPointerUp={(e) => finishDrag(e, false)}
-        onPointerCancel={(e) => finishDrag(e, true)}
       >
         <input
           ref={inputRef}
