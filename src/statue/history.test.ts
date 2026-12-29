@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { muscleGrowth } from '../domain/muscleGrowth';
 import { emptySnapshot } from '../domain/types';
@@ -68,5 +70,15 @@ describe('석상 화면의 성장 기록', () => {
       first: '2026-03-01',
       days: 14,
     });
+  });
+
+  it('석상 슬라이더는 44px 이상 터치 영역을 확보하고 짧은 가로 화면에서는 무대 고정을 푼다', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/pages/StatuePage.css'), 'utf8');
+    const historyHeight = css.match(/\.statue-history input\s*\{[^}]*height:\s*(\d+)px/)?.[1];
+    const sliderHeight = css.match(/\.statue-slider-row input\[type='range'\]\s*\{[^}]*height:\s*(\d+)px/)?.[1];
+    expect(Number(historyHeight)).toBeGreaterThanOrEqual(44);
+    expect(Number(sliderHeight)).toBeGreaterThanOrEqual(44);
+    expect(css).toContain('@media (orientation: landscape) and (max-height: 500px)');
+    expect(css).toContain('position: static;');
   });
 });
