@@ -16,13 +16,16 @@ export interface TopSetExercisePrefill {
   loadBasis: LoadBasis;
 }
 
+const GROUP_LABEL_MAP = new Map(TOPSET_GROUPS.map((g) => [g.code, g.label]));
+const BRAND_MAP = new Map(MACHINE_BRANDS.map((b) => [b.id, b]));
+
 export const gymUrl = (code: string) => `${window.location.origin}/gym/${code}`;
 
 export const gymGroupLabel = (code: string | null): string =>
-  TOPSET_GROUPS.find((g) => g.code === code)?.label ?? '';
+  (code ? GROUP_LABEL_MAP.get(code) ?? '' : '');
 
 export const brandById = (id: string | null) =>
-  (id ? MACHINE_BRANDS.find((b) => b.id === id) ?? null : null);
+  (id ? BRAND_MAP.get(id) ?? null : null);
 
 /** 초대 링크 또는 12자리 코드에서 코드만 꺼낸다 */
 export function extractGymCode(raw: string): string {

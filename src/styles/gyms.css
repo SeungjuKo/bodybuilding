@@ -92,7 +92,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  .gym-machine-thumb:has(img) {
+  .gym-machine-thumb.has-photo {
     border-color: var(--line-strong);
     background: radial-gradient(circle at 50% 46%, #ddd5c8 0%, #c6bcad 88%);
   }
@@ -222,6 +222,34 @@
 
 .machine-card.gym-already .t-cap {
   opacity: 0.72;
+}
+
+.gym-brand-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px 6px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--well-border);
+  background: var(--recessed-surface);
+  box-shadow: var(--elev-recessed);
+}
+
+.gym-brand-picked {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.gym-keep-all,
+.gym-page .card p,
+.gym-page .empty {
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 @media (prefers-reduced-motion: reduce) {

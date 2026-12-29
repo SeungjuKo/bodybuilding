@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { MachineIcon } from '../../components/MachineIcon';
 import { PageHead } from '../../components/ui';
@@ -340,41 +340,19 @@ export function GymDetail() {
       ) : (
         <div className="gym-machine-list">
           {filtered.map((m) => {
-            const brand = brandById(m.brandId);
             const photoPath =
               m.brandId && m.machineId && isBrandPhotoEnabled(access, m.brandId)
                 ? `${m.brandId}/${m.machineId}.thumb.webp`
                 : null;
-            const thumbUrl = photoPath ? thumbUrls[photoPath] : undefined;
-            const subParts = [
-              m.label || null,
-              brand?.label ?? null,
-              gymGroupLabel(m.muscleGroup) || null,
-            ].filter(Boolean);
-
             return (
-              <button
+              <GymMachineRow
                 key={m.id}
-                type="button"
-                className="gym-machine-row"
-                data-tactile=""
-                onClick={() => setSelectedMachine(m)}
-              >
-                <GymMachineThumb
-                  rowId={m.id}
-                  name={m.name}
-                  photoPath={photoPath}
-                  thumbUrl={thumbUrl}
-                  observeEl={observeThumb}
-                />
-                <span className="gym-machine-info">
-                  <span className="gym-machine-name">{m.name}</span>
-                  {subParts.length > 0 && (
-                    <span className="gym-machine-sub">{subParts.join(' · ')}</span>
-                  )}
-                </span>
-                <span className="gym-machine-chev" aria-hidden="true">›</span>
-              </button>
+                machine={m}
+                photoPath={photoPath}
+                thumbUrl={photoPath ? thumbUrls[photoPath] : undefined}
+                observeEl={observeThumb}
+                onSelect={setSelectedMachine}
+              />
             );
           })}
         </div>
@@ -525,6 +503,51 @@ export function GymDetail() {
   );
 }
 
+const GymMachineRow = memo(function GymMachineRow({
+  machine,
+  photoPath,
+  thumbUrl,
+  observeEl,
+  onSelect,
+}: {
+  machine: GymMachine;
+  photoPath: string | null;
+  thumbUrl?: string;
+  observeEl: (rowId: string, el: HTMLSpanElement | null) => void;
+  onSelect: (machine: GymMachine) => void;
+}) {
+  const brand = brandById(machine.brandId);
+  const subParts = [
+    machine.label || null,
+    brand?.label ?? null,
+    gymGroupLabel(machine.muscleGroup) || null,
+  ].filter(Boolean);
+
+  return (
+    <button
+      type="button"
+      className="gym-machine-row"
+      data-tactile=""
+      onClick={() => onSelect(machine)}
+    >
+      <GymMachineThumb
+        rowId={machine.id}
+        name={machine.name}
+        photoPath={photoPath}
+        thumbUrl={thumbUrl}
+        observeEl={observeEl}
+      />
+      <span className="gym-machine-info">
+        <span className="gym-machine-name">{machine.name}</span>
+        {subParts.length > 0 && (
+          <span className="gym-machine-sub">{subParts.join(' · ')}</span>
+        )}
+      </span>
+      <span className="gym-machine-chev" aria-hidden="true">›</span>
+    </button>
+  );
+});
+
 function GymMachineThumb({
   rowId,
   name,
@@ -555,9 +578,15 @@ function GymMachineThumb({
       </span>
     );
   }
+  const showImg = Boolean(thumbUrl && !failed);
   return (
-    <span ref={setRef} className="gym-machine-thumb" data-photo-path={photoPath} aria-hidden="true">
-      {thumbUrl && !failed ? (
+    <span
+      ref={setRef}
+      className={`gym-machine-thumb${showImg ? ' has-photo' : ''}`}
+      data-photo-path={photoPath}
+      aria-hidden="true"
+    >
+      {showImg ? (
         <img src={thumbUrl} alt="" decoding="async" onError={() => setFailed(true)} />
       ) : (
         <MachineIcon name={name} size={36} />

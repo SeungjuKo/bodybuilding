@@ -64,15 +64,25 @@ export function GymInvite() {
             <p style={{ margin: 0, fontSize: 16 }}>
               <b>{info.name}</b> <span className="muted num">· 기구 {info.machineCount}대</span>
             </p>
-            {info.alreadyMember && (
-              <p className="muted" style={{ margin: 0, fontSize: 14 }}>이미 들어가 있는 헬스장입니다.</p>
+            {info.alreadyMember ? (
+              <>
+                <p className="muted gym-keep-all" style={{ margin: 0, fontSize: 14 }}>
+                  이미 들어가 있는 헬스장입니다.
+                </p>
+                <button type="button" className="btn primary block" disabled={busy} onClick={enterGym}>
+                  <span className="t-cap">{busy ? '여는 중…' : '헬스장 열기'}</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="muted gym-keep-all" style={{ margin: 0, fontSize: 14 }}>
+                  헬스장 주인과 다른 회원은 내 이름과 기록을 볼 수 없습니다.
+                </p>
+                <button type="button" className="btn primary block" disabled={busy} onClick={enterGym}>
+                  <span className="t-cap">{busy ? '들어가는 중…' : '들어가기'}</span>
+                </button>
+              </>
             )}
-            <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-              헬스장 주인과 다른 회원은 내 이름과 기록을 볼 수 없습니다.
-            </p>
-            <button type="button" className="btn primary block" disabled={busy} onClick={enterGym}>
-              <span className="t-cap">{busy ? '들어가는 중…' : '들어가기'}</span>
-            </button>
           </>
         )}
         <button type="button" className="btn ghost block" onClick={() => nav('/', { replace: true })}>

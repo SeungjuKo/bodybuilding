@@ -34,6 +34,7 @@ export function MachineBulkAddSheet({
 }) {
   const [tab, setTab] = useState<'brand' | 'custom'>('brand');
   const [brandId, setBrandId] = useState<string | null>(null);
+  const [pickingBrand, setPickingBrand] = useState(true);
   const [catalog, setCatalog] = useState<MachineCatalogEntry[]>([]);
   const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [catalogErr, setCatalogErr] = useState<string | null>(null);
@@ -292,27 +293,39 @@ export function MachineBulkAddSheet({
 
         {tab === 'brand' ? (
           <>
-            <div className="brand-grid">
-              {MACHINE_BRANDS.map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  className={`brand-btn ${b.id === brandId ? 'on' : ''}`}
-                  onClick={() => setBrandId(b.id)}
-                >
-                  <span className="t-cap">
-                    <BrandBadge brand={b} />
-                    <b>{b.label}</b>
-                  </span>
-                </button>
-              ))}
-            </div>
-            <p className="muted brand-legal">회사 이름과 로고는 각 회사의 상표이며, 이 앱은 해당 회사와 제휴하지 않았습니다.</p>
-
-            {brand && (
+            {!brand || pickingBrand ? (
               <>
-                <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>
-                  {brand.label} · 여러 대를 한 번에 고를 수 있습니다
+                <div className="brand-grid">
+                  {MACHINE_BRANDS.map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      className={`brand-btn ${b.id === brandId ? 'on' : ''}`}
+                      onClick={() => {
+                        setBrandId(b.id);
+                        setPickingBrand(false);
+                      }}
+                    >
+                      <span className="t-cap">
+                        <BrandBadge brand={b} />
+                        <b>{b.label}</b>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <p className="muted brand-legal">회사 이름과 로고는 각 회사의 상표이며, 이 앱은 해당 회사와 제휴하지 않았습니다.</p>
+              </>
+            ) : (
+              <>
+                <div className="gym-brand-bar">
+                  <span className="gym-brand-picked">{brand.label}</span>
+                  <button
+                    type="button"
+                    className="btn small"
+                    onClick={() => setPickingBrand(true)}
+                  >
+                    <span className="t-cap">회사 바꾸기</span>
+                  </button>
                 </div>
 
                 {loadingCatalog ? (
