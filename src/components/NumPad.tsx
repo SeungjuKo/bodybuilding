@@ -158,7 +158,10 @@ export function NumPadHost() {
     // 숫자판에 가리면 보이는 곳까지만 올린다
     const box = (input.closest('.field') ?? input).getBoundingClientRect();
     const hidden = box.bottom + 16 - (innerHeight - height);
-    if (hidden > 0) (input.closest('.sheet') ?? window).scrollBy({ top: hidden, behavior: 'smooth' });
+    if (hidden > 0) {
+      const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      (input.closest('.sheet') ?? window).scrollBy({ top: hidden, behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
     return () => root.classList.remove('pad-open');
   }, [input]);
 

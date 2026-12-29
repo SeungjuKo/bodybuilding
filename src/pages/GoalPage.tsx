@@ -103,7 +103,7 @@ export function GoalPage() {
           <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{goal.memo || <span className="muted">메모 없음</span>}</p>
         ) : (
           <>
-            <textarea value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="자유 메모" style={{ minHeight: 140 }} />
+            <textarea aria-label="목표 메모" value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="자유 메모" style={{ minHeight: 140 }} />
             <div className="form-actions" style={{ marginTop: 8 }}>
               <button className="btn primary" disabled={memo === goal.memo} onClick={() => patch('goals', goal, { memo }).catch(() => {})}><span className="t-cap">메모 저장</span></button>
             </div>
@@ -121,7 +121,7 @@ export function GoalPage() {
           <tbody>
             {entries.map(({ daily, day, accrued: acc }) => (
               <tr key={daily.id}>
-                <td><Link to={`${base}/daily/${daily.localDate}`} className="num">{shortDate(daily.localDate)}</Link></td>
+                <td><Link to={`${base}/daily/${daily.localDate}`} className="num table-date-link">{shortDate(daily.localDate)}</Link></td>
                 <td><Signed n={day} /></td>
                 <td><Signed n={acc} /></td>
               </tr>

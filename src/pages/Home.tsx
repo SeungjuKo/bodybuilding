@@ -14,7 +14,7 @@ import {
 } from '../domain/calc';
 import { addDays, dRemaining, shortDate, weekStartOf } from '../domain/dates';
 import { groupLabel, STAT_GROUPS } from '../domain/muscles';
-import type { Goal, GoalType } from '../domain/types';
+import type { Food, Goal, GoalType } from '../domain/types';
 import {
   DIAL_ARC_LENGTH,
   computeWeightDial, DIAL_R, DIAL_SETTLE_DURATION_MS, DIAL_START_DEG, DIAL_SWEEP_DEG,
@@ -38,6 +38,23 @@ function onTrack(type: GoalType, diff: number) {
   if (type === 'bulk') return diff >= 0;
   if (type === 'maintain') return Math.abs(diff) <= 0.5;
   return diff <= 0;
+}
+
+function usePrefersDark(): boolean {
+  const [dark, setDark] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : false,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    setDark(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setDark(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return dark;
 }
 
 export function Home() {
@@ -203,8 +220,9 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
   goalType: GoalType;
   lastKg: number | null;
   readOnly: boolean;
-  onSave: (kg: number) => Promise<void>;
+  onSave: (kg: number | null) => Promise<void>;
 }) {
+  const prefersDark = usePrefersDark();
   const start = measured ?? lastKg ?? (targetTenths != null ? targetTenths / 10 : 70);
   const [draft, setDraft] = useState(Math.round(start * 10));
   const [busy, setBusy] = useState(false);
@@ -435,16 +453,24 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
     };
   }, [dial.hasArc, readOnly]);
 
-  async function save(value = kg) {
+  async function save(value: number | null = kg) {
     if (busy) return;
     setBusy(true);
     try { await onSave(value); } catch { /* 상태 표시줄에서 재시도 */ } finally { setBusy(false); }
   }
 
-  /** 숫자를 눌러 직접 입력: Enter 또는 바깥을 누르면 바로 저장 */
+  /** 숫자를 눌러 직접 입력: Enter 또는 바깥을 누르면 바로 저장, 비우면 확인 후 삭제 */
   function commitTyping() {
-    const n = Number((typing ?? '').trim().replace(',', '.'));
+    if (typing == null) return;
+    const raw = typing.trim();
     setTyping(null);
+    if (raw === '') {
+      if (measured != null && window.confirm('오늘 체중을 지울까요?')) {
+        void save(null);
+      }
+      return;
+    }
+    const n = Number(raw.replace(',', '.'));
     if (!Number.isFinite(n) || n <= 20 || n >= 400) return;
     const t = Math.round(n * 10);
     setDraft(t);
@@ -619,8 +645,7 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
               </filter>
               <pattern id={knobStoneId} patternUnits="userSpaceOnUse" x="-208" y="-156" width="300" height="300">
                 <rect width="300" height="300" fill="var(--clay-btn)" />
-                <image className="dial-knob-img-light" href="/textures/stone-clay-light.webp" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid slice" />
-                <image className="dial-knob-img-dark" href="/textures/stone-clay-dark.webp" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid slice" />
+                <image href={prefersDark ? '/textures/stone-clay-dark.webp' : '/textures/stone-clay-light.webp'} x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid slice" />
               </pattern>
               <radialGradient id={knobGradId} cx="32%" cy="28%" r="72%">
                 <stop offset="0%" stopColor="#FFF0E0" stopOpacity="0.03" />
@@ -795,10 +820,12 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
 
 /** 오늘 식단: 남은 칼로리 + 파인 가로 막대 + 빠른 추가 + 유산소 */
 function DietPanel() {
-  const { snap, today, base, readOnly, saveFood, patch } = useStore();
+  const { snap, today, base, readOnly, saveFood, deleteFood, status, dismissStatus, patch } = useStore();
   const v = useDailyView(today)!;
   const goal = useCurrentGoal();
   const [added, setAdded] = useState<string | null>(null);
+  const [undoFood, setUndoFood] = useState<Food | null>(null);
+  const undoTimer = useRef<number | undefined>(undefined);
   const [addingName, setAddingName] = useState<string | null>(null);
   const quick = useMemo(() => (readOnly ? [] : recentRepeatFoods(snap, today)), [snap, today, readOnly]);
   const est = useMemo(() => estimateMaintenance(snap, today, goal), [snap, today, goal]);
@@ -809,16 +836,35 @@ function DietPanel() {
   const left = budget != null ? budget - kcal : null;
   const pct = budget ? Math.min(100, Math.round((kcal / budget) * 100)) : 0;
 
+  useEffect(() => () => window.clearTimeout(undoTimer.current), []);
+
   async function add(q: { name: string; kcal: number; proteinG: number }) {
     if (addingName) return;
     setAddingName(q.name);
     const now = new Date().toISOString();
+    const food: Food = { id: crypto.randomUUID(), dailyId: v.daily.id, name: q.name, kcal: q.kcal, proteinG: q.proteinG, createdAt: now, updatedAt: now, version: 1 };
     try {
-      await saveFood({ id: crypto.randomUUID(), dailyId: v.daily.id, name: q.name, kcal: q.kcal, proteinG: q.proteinG, createdAt: now, updatedAt: now, version: 1 }, true);
+      await saveFood(food, true);
+      dismissStatus();
+      window.clearTimeout(undoTimer.current);
+      setUndoFood(food);
+      undoTimer.current = window.setTimeout(() => setUndoFood(null), 6000);
       setAdded(`${q.name} 추가됨`);
     } catch { /* 상태 표시줄에서 재시도 */ } finally {
       setAddingName(null);
     }
+  }
+
+  async function undoAdd() {
+    if (!undoFood || addingName) return;
+    const target = undoFood;
+    window.clearTimeout(undoTimer.current);
+    setUndoFood(null);
+    setAdded(null);
+    try {
+      await deleteFood(target);
+      dismissStatus();
+    } catch { /* 상태 표시줄에서 재시도 */ }
   }
 
   return (
@@ -886,6 +932,12 @@ function DietPanel() {
         <Link to={`${base}/trend`} className="hint-line">
           최근 3주 추세로는 목표 칼로리 <b className="num">{fmtKcal(est.suggestedBudget)}</b>kcal이 목표 속도에 맞습니다 (지금 <span className="num">{fmtKcal(v.goal.kcalBudget)}</span>)
         </Link>
+      )}
+      {undoFood && status.kind === 'idle' && (
+        <div className="status" role="status">
+          <span>‘{undoFood.name}’ 추가됨</span>
+          <button type="button" className="btn primary" onClick={undoAdd}><span className="t-cap">실행 취소</span></button>
+        </div>
       )}
     </section>
   );

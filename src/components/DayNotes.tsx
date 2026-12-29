@@ -47,7 +47,7 @@ export function DayNotes({ daily }: { daily: DailyLog }) {
           <p style={{ whiteSpace: 'pre-wrap', margin: '8px 0 0' }}>{daily.memo || <span className="muted">메모 없음</span>}</p>
         ) : (
           <>
-            <textarea value={memo} maxLength={2000} onChange={(e) => setMemo(e.target.value)} placeholder="예: 짜게 먹음, 잠 부족, 생리 중, 회식" style={{ minHeight: 90, marginTop: 8 }} />
+            <textarea aria-label="하루 메모" value={memo} maxLength={2000} onChange={(e) => setMemo(e.target.value)} placeholder="예: 짜게 먹음, 잠 부족, 생리 중, 회식" style={{ minHeight: 90, marginTop: 8 }} />
             <div className="form-actions" style={{ marginTop: 8 }}>
               <span className="hint" style={{ flex: 1, alignSelf: 'center' }}>기록을 공유한 사람도 볼 수 있어요</span>
               <button className="btn primary small" disabled={memo === (daily.memo ?? '')}
