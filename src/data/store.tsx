@@ -403,7 +403,8 @@ export function StoreProvider({
     [readOnly, weekStart, supabaseClient, userId],
   );
 
-  const ledger = useMemo(() => buildLedger(snap, today), [snap, today]);
+  const { foods, dailies, goals } = snap;
+  const ledger = useMemo(() => buildLedger({ foods, dailies, goals }, today), [foods, dailies, goals, today]);
   const needsOnboarding = !readOnly && (snap.goals.length === 0 || (MODE === 'supabase' && !profile?.privacyAcceptedAt));
 
   const store: Store = useMemo(
