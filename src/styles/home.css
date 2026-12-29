@@ -185,6 +185,7 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
   filter: drop-shadow(0 1px 1.5px rgba(44, 22, 8, 0.34));
 }
 .dial-knob-shadow {
+  transform-box: fill-box;
   transform-origin: center;
   transition: transform 80ms ease, opacity 80ms ease;
 }
