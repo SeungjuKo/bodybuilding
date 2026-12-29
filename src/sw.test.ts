@@ -336,6 +336,26 @@ describe('public/sw.js 오프라인 새 판·캐시·푸시 검증', () => {
     expect((await h.dispatchFetch('/brands/cybex.png')).text).toBe('logo-v2');
   });
 
+  it('석상 화면과 렌더러는 화면을 열기 전에는 받지 않는다', async () => {
+    const page = '/assets/StatuePage-V1.js';
+    const style = '/assets/StatuePage-V1.css';
+    const renderer = '/assets/mountStatue-V1.js';
+    const h = createSwHarness({
+      ...ALL_TEXTURES,
+      '/index.html': '<script src="/assets/index-V1.js"></script>',
+      '/assets/index-V1.js': 'import("./StatuePage-V1.js"); /* assets/StatuePage-V1.css assets/mountStatue-V1.js */',
+      [page]: 'import("./mountStatue-V1.js");',
+      [style]: 'body{}',
+      [renderer]: '렌더러',
+    });
+    await h.dispatchLifecycle('install');
+    const shell = h.store.get('shell-v4')!;
+    for (const path of [page, style, renderer]) {
+      expect(await shell.match(path)).toBeUndefined();
+      expect((await h.dispatchFetch(path)).res?.ok).toBe(true);
+    }
+  });
+
   it('2단계 상대경로(./hammer-*.js) 머신 목록까지 선캐시하고, 하나를 못 받아도 설치가 성공하며, 브랜드 로고는 미리 받지 않고, 새 판 교체 시 옛 2단계 파일도 지운다', async () => {
     const h = createSwHarness({
       ...ALL_TEXTURES,

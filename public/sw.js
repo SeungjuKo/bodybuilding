@@ -71,6 +71,8 @@ async function collectAndCacheBuildAssets(cache, htmlAssets) {
         if (!cached) continue;
         const text = await cached.clone().text();
         for (const dep of extractTextAssets(text, path)) {
+          // 석상은 화면을 연 뒤에만 코드와 모형을 받는다.
+          if (/^\/assets\/(?:StatuePage|mountStatue)-/.test(dep)) continue;
           keep.add(dep);
           if (!visited.has(dep) && !queue.includes(dep) && !nextDeps.includes(dep)) {
             nextDeps.push(dep);

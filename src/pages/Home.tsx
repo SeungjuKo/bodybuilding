@@ -145,8 +145,11 @@ export function Home() {
           <section className="flat-panel ord-7" aria-label="운동 부위 회복">
             <div className="section-row">
               <h2>운동 부위 <span className="muted">마지막 운동 후</span></h2>
-              {!readOnly && v && (
-                <button type="button" className="raised-btn primary" onClick={() => setPadOpen(true)}><span className="t-cap">오늘 기록</span></button>
+              {!readOnly && (
+                <div className="home-recovery-actions">
+                  <Link to="/statue" className="raised-btn"><span className="t-cap">내 석상</span></Link>
+                  {v && <button type="button" className="raised-btn primary" onClick={() => setPadOpen(true)}><span className="t-cap">오늘 기록</span></button>}
+                </div>
               )}
             </div>
             {recommended.length > 0 && <p className="recommend">오늘 추천 <b>{recommended.map(groupLabel).join(' · ')}</b></p>}

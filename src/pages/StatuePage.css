@@ -1,0 +1,91 @@
+.statue-stage.card {
+  position: relative;
+  margin-bottom: 8px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.statue-stage canvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: clamp(340px, 118vw, 540px);
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.statue-stage canvas:active { cursor: grabbing; }
+
+.statue-overlay {
+  position: absolute;
+  inset: auto 0 12px;
+  margin: 0;
+  text-align: center;
+  pointer-events: none;
+}
+
+.statue-error {
+  inset: 50% 12px auto;
+  transform: translateY(-50%);
+}
+
+.statue-error p { margin: 0 0 12px; }
+.statue-error button { pointer-events: auto; }
+.statue-note { margin: 0 0 16px; font-size: 13px; }
+.statue-empty { margin: 0 0 16px; font-weight: 600; }
+.statue-parts, .statue-history { margin-bottom: 16px; }
+
+.statue-parts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr));
+  gap: 10px;
+}
+
+.statue-part.raised-btn {
+  min-width: 0;
+  min-height: 70px;
+  text-align: left;
+}
+
+.statue-part.raised-btn .t-cap {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  justify-content: stretch;
+  padding: 8px 10px;
+}
+
+.statue-part .muted {
+  font-weight: 400;
+}
+
+.statue-part-head, .statue-range-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.statue-bar {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background-color: var(--line-strong);
+}
+
+.statue-bar span {
+  display: block;
+  height: 100%;
+  background-color: var(--accent-text);
+}
+
+.statue-description, .statue-range-labels, .statue-history output { font-size: 13px; }
+
+.statue-history input {
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  accent-color: var(--accent-text);
+}
+
+.statue-history h2 { margin-bottom: 3px; }
