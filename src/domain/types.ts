@@ -116,10 +116,20 @@ export interface Comment {
   createdAt: string;
 }
 
+export interface DailySatisfaction {
+  id: string;
+  localDate: string;
+  value: number;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Snapshot {
   goals: Goal[];
   weeks: Week[];
   dailies: DailyLog[];
+  dailySatisfaction: DailySatisfaction[];
   foods: Food[];
   dailyMuscles: DailyMuscle[];
   exercises: Exercise[];
@@ -133,6 +143,7 @@ export const emptySnapshot = (): Snapshot => ({
   goals: [],
   weeks: [],
   dailies: [],
+  dailySatisfaction: [],
   foods: [],
   dailyMuscles: [],
   exercises: [],

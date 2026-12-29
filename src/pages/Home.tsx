@@ -6,6 +6,7 @@ import { InstallBanner } from '../components/InstallBanner';
 import { MusclePicker } from '../components/MusclePicker';
 import { TrendChart } from '../components/TrendChart';
 import { Signed } from '../components/ui';
+import { MorphIcon } from '../components/MorphIcon';
 import { useCurrentGoal, useDailyView, type DailyView } from '../data/selectors';
 import { useStore } from '../data/store';
 import {
@@ -16,8 +17,11 @@ import { addDays, dRemaining, shortDate, weekStartOf } from '../domain/dates';
 import { groupLabel } from '../domain/muscles';
 import type { Food, Goal, GoalType } from '../domain/types';
 import {
+  applyDialDetent,
   DIAL_ARC_LENGTH,
+  DIAL_ENDSTOP_DURATION_MS,
   computeWeightDial, DIAL_R, DIAL_SETTLE_DURATION_MS, DIAL_START_DEG, DIAL_SWEEP_DEG,
+  evalDialEndstopBumpDeg,
   interpolateDialProgress, polarOnDial, progressToAngleDeg, progressToTenths,
   snappedProgressForTenths, startDialDrag, stepDialDrag, type DialDragState,
 } from '../domain/weightDial';
@@ -247,6 +251,9 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
   const settleRafRef = useRef<number | null>(null);
   const settleStartTimeRef = useRef<number | null>(null);
   const settleFromRef = useRef(0);
+  const endstopRafRef = useRef<number | null>(null);
+  const endstopBumpRef = useRef<{ side: 'start' | 'end'; startTime: number } | null>(null);
+  const endstopSideRef = useRef<'start' | 'end' | null>(null);
   const svgCenterRef = useRef<{ x: number; y: number } | null>(null);
   const grooveMaskId = useId();
   const grooveSoftId = useId();
@@ -269,6 +276,11 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
   const diff = shown != null && targetTenths != null ? Math.round(shown * 10 - targetTenths) / 10 : null;
 
   const dial = computeWeightDial(goal, shown);
+  const dialStepCount = dial.hasArc && dial.startKg != null && dial.targetKg != null
+    ? Math.max(1, Math.round(Math.abs(dial.targetKg - dial.startKg) * 10))
+    : 0;
+  const dialStepCountRef = useRef(dialStepCount);
+  dialStepCountRef.current = dialStepCount;
   const dialRangeRef = useRef<{ startKg: number; targetKg: number } | null>(null);
   dialRangeRef.current = dial.hasArc && dial.startKg != null && dial.targetKg != null
     ? { startKg: dial.startKg, targetKg: dial.targetKg }
@@ -299,6 +311,23 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
     settleStartTimeRef.current = null;
   }
 
+  function cancelEndstopBump() {
+    if (endstopRafRef.current != null) {
+      cancelAnimationFrame(endstopRafRef.current);
+      endstopRafRef.current = null;
+    }
+    endstopBumpRef.current = null;
+  }
+
+  function placeKnobVisual(progress: number, degBump = 0) {
+    if (!knobRef.current) return;
+    const baseDeg = progressToAngleDeg(progress);
+    const deg = Math.max(DIAL_START_DEG, Math.min(DIAL_START_DEG + DIAL_SWEEP_DEG, baseDeg + degBump));
+    const pos = polarOnDial(deg);
+    knobRef.current.style.transform = `translate3d(${pos.x.toFixed(3)}px, ${pos.y.toFixed(3)}px, 0)`;
+    ballRef.current?.place(pos.x, pos.y, deg);
+  }
+
   function applyDialVisual(progress: number, rolling = false) {
     const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
     if (rolling) {
@@ -307,12 +336,10 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
     }
     visualProgressRef.current = clamped;
 
-    if (knobRef.current) {
-      const deg = progressToAngleDeg(clamped);
-      const pos = polarOnDial(deg);
-      knobRef.current.style.transform = `translate3d(${pos.x.toFixed(3)}px, ${pos.y.toFixed(3)}px, 0)`;
-      ballRef.current?.place(pos.x, pos.y, deg);
-    }
+    const bump = endstopBumpRef.current
+      ? evalDialEndstopBumpDeg(endstopBumpRef.current.side, performance.now() - endstopBumpRef.current.startTime)
+      : 0;
+    placeKnobVisual(clamped, bump);
 
     const showFill = clamped > 0.0005;
     if (arcFillGroupRef.current) {
@@ -326,6 +353,31 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
       arcFillMaskPathRef.current?.setAttribute('stroke-dashoffset', dashOffset);
       arcGlowMaskPathRef.current?.setAttribute('stroke-dashoffset', dashOffset);
     }
+  }
+
+  function triggerEndstopBump(side: 'start' | 'end') {
+    const reduceMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false;
+    if (reduceMotion) return;
+    cancelEndstopBump();
+    const startTime = performance.now();
+    endstopBumpRef.current = { side, startTime };
+    const tick = () => {
+      const active = endstopBumpRef.current;
+      if (!active || active.startTime !== startTime) return;
+      const elapsed = performance.now() - startTime;
+      const bump = evalDialEndstopBumpDeg(side, elapsed);
+      placeKnobVisual(visualProgressRef.current, bump);
+      if (elapsed >= DIAL_ENDSTOP_DURATION_MS) {
+        endstopBumpRef.current = null;
+        endstopRafRef.current = null;
+        placeKnobVisual(visualProgressRef.current, 0);
+        return;
+      }
+      endstopRafRef.current = requestAnimationFrame(tick);
+    };
+    endstopRafRef.current = requestAnimationFrame(tick);
   }
 
   function animateToProgress(targetProgress: number) {
@@ -369,7 +421,25 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
   }
 
   function commitDragProgress(progress: number) {
-    applyDialVisual(progress, true);
+    if (progress <= 0) {
+      if (endstopSideRef.current !== 'start') {
+        endstopSideRef.current = 'start';
+        triggerEndstopBump('start');
+      }
+    } else if (progress >= 1) {
+      if (endstopSideRef.current !== 'end') {
+        endstopSideRef.current = 'end';
+        triggerEndstopBump('end');
+      }
+    } else {
+      endstopSideRef.current = null;
+    }
+
+    const reduceMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false;
+    const visual = reduceMotion ? progress : applyDialDetent(progress, dialStepCountRef.current);
+    applyDialVisual(visual, true);
     const range = dialRangeRef.current;
     if (!range) return;
     const nextTenths = progressToTenths(range.startKg, range.targetKg, progress);
@@ -425,6 +495,7 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
     return () => {
       cancelDragFrame();
       cancelSettleAnimation();
+      cancelEndstopBump();
     };
   }, []);
 
@@ -518,6 +589,8 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
     }
     cancelSettleAnimation();
     cancelDragFrame();
+    cancelEndstopBump();
+    endstopSideRef.current = visualProgressRef.current <= 0 ? 'start' : visualProgressRef.current >= 1 ? 'end' : null;
     dragRef.current = startDialDrag(offset.dx, offset.dy, visualProgressRef.current);
     isDraggingRef.current = true;
     setDragging(true);
@@ -600,7 +673,7 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
 
   return (
     <section className="dial-section ord-1" aria-label="오늘 체중">
-      <div className="stone-dial-wrap">
+      <div className={`stone-dial-wrap${dragging ? ' dragging' : ''}`}>
         <div className="stone-bezel">
           <svg
             ref={svgRef}
@@ -736,8 +809,8 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
                   >
                     {/* 최소 44x44px 이상 터치 영역 */}
                     <circle cx="0" cy="0" r="24" fill="transparent" />
-                    <circle cx="2.5" cy="5.5" r="22.5" fill={`url(#${knobShadowGradId})`} pointerEvents="none" />
-                    <circle cx="1.6" cy="3" r="17.5" fill={`url(#${knobShadowGradId})`} pointerEvents="none" />
+                    <circle className="dial-knob-shadow" cx="2.5" cy="5.5" r="22.5" fill={`url(#${knobShadowGradId})`} pointerEvents="none" />
+                    <circle className="dial-knob-shadow" cx="1.6" cy="3" r="17.5" fill={`url(#${knobShadowGradId})`} pointerEvents="none" />
                     <g className="dial-knob-ball" style={ballReady ? { display: 'none' } : undefined}>
                       <circle cx="0" cy="0" r="15.5" fill={`url(#${knobStoneId})`} />
                       <circle cx="0" cy="0" r="15.5" fill={`url(#${knobGradId})`} />
@@ -747,7 +820,7 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
               </>
             )}
           </svg>
-          {!readOnly && dial.hasArc && <canvas ref={ballCanvasRef} className="dial-ball" aria-hidden="true" />}
+          {!readOnly && dial.hasArc && <canvas ref={ballCanvasRef} className={`dial-ball${dragging ? ' dragging' : ''}`} aria-hidden="true" />}
 
           <div className="dial-dish">
             <div className="dial-caption">오늘 체중</div>
@@ -815,7 +888,11 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
             disabled={busy || saved}
             onClick={() => save()}
           >
-            <span className="t-cap">{saved ? '저장됨' : busy ? '저장 중' : '기록'}</span>
+            <span className="t-cap">
+              <MorphIcon name={saved ? 'check' : 'save'} size={15} />
+              <span>{saved ? '저장됨' : busy ? '저장 중' : '기록'}</span>
+            </span>
+            <span className="sr-only" aria-live="polite">{saved ? '오늘 체중 저장됨' : ''}</span>
           </button>
           <button type="button" className="raised-btn num" aria-label="0.1kg 더하기" onClick={() => setDraft((d) => Math.min(3999, d + 1))}><span className="t-cap">+0.1</span></button>
         </div>

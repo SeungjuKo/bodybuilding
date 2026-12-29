@@ -2,12 +2,13 @@ import type { Profile, Snapshot } from '../domain/types';
 
 export type Table =
   | 'goals' | 'weeks' | 'daily_logs' | 'foods' | 'daily_muscles' | 'exercises' | 'top_sets'
-  | 'favorite_foods' | 'profiles' | 'comments';
+  | 'daily_satisfaction' | 'favorite_foods' | 'profiles' | 'comments';
 
 export const TABLE_KEY: Record<Table, keyof Snapshot> = {
   goals: 'goals',
   weeks: 'weeks',
   daily_logs: 'dailies',
+  daily_satisfaction: 'dailySatisfaction',
   foods: 'foods',
   daily_muscles: 'dailyMuscles',
   exercises: 'exercises',
@@ -28,6 +29,7 @@ export type Row = { id: string } & Record<string, unknown>;
 /** 테이블별 마지막으로 받은 updated_at (변경분만 받기) */
 export type Cursors = Partial<Record<Table, string>>;
 export interface Changes {
+  satisfactionAvailable?: boolean;
   rows: Partial<Record<Table, Row[]>>;
   /** 현재 서버에 있는 행 id 전체 (지워진 행을 찾는 데 쓴다) */
   ids: Partial<Record<Table, string[]>>;
@@ -55,7 +57,7 @@ export function applyChanges(s: Snapshot, c: Changes): Snapshot {
 
 export interface Repo {
   mode: 'local' | 'supabase';
-  loadAll(): Promise<{ snap: Snapshot; cursors: Cursors }>;
+  loadAll(): Promise<{ snap: Snapshot; cursors: Cursors; satisfactionAvailable?: boolean }>;
   /** 마지막 동기화 이후 바뀐 행만 받는다 */
   refresh(cursors: Cursors): Promise<{ changes: Changes; cursors: Cursors }>;
   /** id 기준 멱등 삽입: 같은 id 재시도는 한 건만 반영 */

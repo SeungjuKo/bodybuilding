@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useStore } from '../data/store';
 import { supabase } from '../data/supabaseRepo';
@@ -6,6 +7,8 @@ import { groupColor, groupOf, muscleByCode, PAD_GROUPS, padCodes, REST, type Pad
 import type { DailyLog } from '../domain/types';
 import { MuscleFigure } from './MuscleFigure';
 import { Sheet } from './ui';
+
+const DailySatisfaction = lazy(() => import('./DailySatisfaction').then((module) => ({ default: module.DailySatisfaction })));
 
 export function RecoveryBadge({ r }: { r: Recovery }) {
   if (r.kind === 'same-day') return <span className="badge blue">당일</span>;
@@ -177,6 +180,7 @@ export function MusclePicker({ daily, selected, onClose }: { daily: DailyLog; se
       <button className="btn primary block" style={{ marginTop: 16 }} onClick={onClose}>
         <span className="t-cap">완료 · {resting ? '완전휴식' : `${count}개 부위`}</span>
       </button>
+      <Suspense fallback={null}><DailySatisfaction date={daily.localDate} /></Suspense>
     </Sheet>
   );
 }
