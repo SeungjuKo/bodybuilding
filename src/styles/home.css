@@ -104,8 +104,9 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 }
 .stone-dial-wrap {
   position: relative;
-  width: 296px;
-  height: 296px;
+  width: min(296px, 100%);
+  aspect-ratio: 1 / 1;
+  height: auto;
   display: grid;
   place-items: center;
 }
@@ -323,7 +324,7 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .pr-strip b { color: var(--accent); font-size: 13px; }
 
 /* 식단 */
-.diet-big { display: flex; align-items: baseline; gap: 8px; }
+.diet-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .diet-big b { font-size: 32px; line-height: 1.1; font-weight: 700; }
 .diet-big b.over { color: var(--red); }
 .diet-big span { color: var(--muted); font-size: 15px; }

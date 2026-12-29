@@ -493,7 +493,6 @@
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
-  white-space: nowrap;
 }
 .amino-guide-link[data-press='down'] { opacity: 0.72; }
 .amino-pool .amino-guide-link { margin-top: 2px; }

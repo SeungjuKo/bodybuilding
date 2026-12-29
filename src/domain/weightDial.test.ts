@@ -21,6 +21,7 @@ import {
   snappedProgressForTenths,
   startDialDrag,
   stepDialDrag,
+  stepDialKey,
   stepDialWheel,
 } from './weightDial';
 
@@ -508,5 +509,18 @@ describe('체중 다이얼 계산', () => {
       const r = stepDialWheel({ acc: 0, lastTime: 0 }, 0, -3, 1, 100);
       expect(r.steps).toBe(1);
     });
+  });
+
+  it('키보드 화살표·PageUp/Down·Home/End 입력을 허용 범위 안에서 처리한다', () => {
+    const bounds = { minTenths: 700, maxTenths: 740 };
+    expect(stepDialKey(715, 'ArrowRight', bounds)).toBe(716);
+    expect(stepDialKey(715, 'ArrowLeft', bounds)).toBe(714);
+    expect(stepDialKey(715, 'PageUp', bounds)).toBe(720);
+    expect(stepDialKey(715, 'PageDown', bounds)).toBe(710);
+    expect(stepDialKey(715, 'Home', bounds)).toBe(700);
+    expect(stepDialKey(715, 'End', bounds)).toBe(740);
+    expect(stepDialKey(1, 'ArrowLeft', bounds)).toBe(1);
+    expect(stepDialKey(3999, 'ArrowRight', bounds)).toBe(3999);
+    expect(stepDialKey(715, 'Enter', bounds)).toBeNull();
   });
 });
