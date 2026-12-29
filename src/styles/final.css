@@ -1,0 +1,178 @@
+/* ── 못 쓰는 단추(.disabled) 및 완료(.done) 최우선 제압 (변형별 --lift 덮어쓰기 방지) ── */
+.btn:disabled,
+.btn.primary:disabled,
+.raised-btn:disabled,
+.raised-btn.primary:disabled,
+.pill-btn:disabled,
+.icon-btn:disabled,
+.tab:disabled,
+.chip-btn:disabled,
+.sp-chip:disabled,
+.pad-key:disabled,
+.pk-expand:disabled,
+.cond-btn:disabled,
+.brand-btn:disabled,
+.machine-card:disabled,
+.seg button:disabled,
+.raised-btn.done {
+  --lift: 0px;
+  cursor: default;
+}
+.btn:disabled::before,
+.btn:disabled::after,
+.raised-btn:disabled::before,
+.raised-btn:disabled::after,
+.pill-btn:disabled::before,
+.pill-btn:disabled::after,
+.icon-btn:disabled::before,
+.icon-btn:disabled::after,
+.tab:disabled::before,
+.tab:disabled::after,
+.chip-btn:disabled::before,
+.chip-btn:disabled::after,
+.sp-chip:disabled::before,
+.sp-chip:disabled::after,
+.pad-key:disabled::before,
+.pad-key:disabled::after,
+.pk-expand:disabled::before,
+.pk-expand:disabled::after,
+.cond-btn:disabled::before,
+.cond-btn:disabled::after,
+.brand-btn:disabled::before,
+.brand-btn:disabled::after,
+.machine-card:disabled::before,
+.machine-card:disabled::after,
+.seg button:disabled::before,
+.seg button:disabled::after,
+.raised-btn.done::before,
+.raised-btn.done::after {
+  opacity: 0;
+}
+.btn:disabled:not(.done) .t-cap,
+.raised-btn:disabled:not(.done) .t-cap,
+.pill-btn:disabled .t-cap,
+.icon-btn:disabled .t-cap,
+.tab:disabled .t-cap,
+.chip-btn:disabled .t-cap,
+.sp-chip:disabled .t-cap,
+.pad-key:disabled .t-cap,
+.pk-expand:disabled .t-cap,
+.cond-btn:disabled .t-cap,
+.brand-btn:disabled .t-cap,
+.machine-card:disabled .t-cap,
+.seg button:disabled .t-cap {
+  background-image:
+    linear-gradient(180deg, var(--disabled-bg-veil), var(--disabled-bg-veil)),
+    var(--stone-honed-img);
+  color: var(--disabled-text);
+  font-weight: 500;
+  box-shadow: var(--latched-inset-shadow);
+  animation: none !important;
+}
+.btn.primary:disabled .t-cap,
+.raised-btn.primary:disabled .t-cap {
+  background-image:
+    linear-gradient(180deg, rgba(48, 36, 26, 0.34), rgba(48, 36, 26, 0.34)),
+    var(--stone-clay-img);
+  color: rgba(255, 255, 255, 0.90);
+  filter: saturate(0.55);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+.raised-btn.done .t-cap {
+  box-shadow: var(--latched-inset-shadow);
+  animation: none !important;
+}
+
+/* ── 움직임 줄이기: 이동·오버슈트 애니메이션 끄고 밝기·투명도 변화만 즉시 반영 ── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+  [data-press='down'] .t-cap {
+    transform: translateY(calc(-1 * var(--lift))) !important;
+  }
+  [data-press='spring'] .t-cap {
+    animation: none !important;
+    transform: translateY(calc(-1 * var(--lift))) !important;
+  }
+  .dial-svg.dragging .dial-knob-ball {
+    transform: none !important;
+  }
+  .flat-panel-link[data-press='down'],
+  .pr-strip[data-press='down'],
+  a.list-row[data-press='down'],
+  .day-list button[data-press='down'] .t-cap,
+  tr.clickable[data-press='down'] td,
+  .suggest button[data-press='down'],
+  .food-name-btn[data-press='down'],
+  .weight-tap[data-press='down'],
+  .th-btn[data-press='down'],
+  .meal-time-toggle[data-press='down'] {
+    transform: none !important;
+  }
+}
+
+/* ── 물리적인 글씨: 밝은 화면은 돌에 판 음각, 어두운 화면은 돌 위에 세운 양각 ──
+   빛은 위에서 온다.
+   · 음각: 위쪽 안벽은 그늘, 아래 모서리는 빛. 큰 글씨는 벽 색(--type-wall)으로 채운 글자 위에
+     바닥 색 그림자(--type-floor)를 아래로 밀어 덮어, 덮이지 않은 위쪽 가장자리만 벽으로 남긴다.
+   · 양각: 아래로 옆면 두께가 보이고 그 밑에 그림자가 진다.
+   작은 글씨는 읽기 쉽게 얕게, 제목과 큰 숫자는 깊게 만든다. */
+:root {
+  --type-carved: 0 1px 0 rgba(255, 253, 247, 0.95), 0 -0.5px 0.5px rgba(46, 30, 16, 0.28);
+  --type: var(--type-carved);
+  --type-wall: #140B05;
+  --type-floor: 0 0.055em 0.03em rgba(255, 247, 234, 0.2);
+  --type-floor-title: 0 0.06em 0.02em rgba(255, 247, 234, 0.1);
+  --type-edge: drop-shadow(0 1.3px 0 rgba(255, 254, 250, 1)) drop-shadow(0 -0.8px 0.4px rgba(52, 34, 18, 0.55));
+  --type-on-clay: 0 1px 0 rgba(255, 196, 160, 0.34), 0 -1px 1px rgba(40, 8, 0, 0.75);
+}
+body { text-shadow: var(--type); }
+.brand-mark, .btn.kakao { text-shadow: none; } /* 돌이 아닌 단색 면 위의 글씨 */
+/* 브라우저 기본값이 그림자를 지우는 요소들도 물려받게 한다 */
+button:not(.kakao), input, select, textarea { text-shadow: inherit; }
+.btn.primary:not(:disabled),
+.raised-btn.primary:not(:disabled),
+.step.save,
+.cond-btn.on,
+.brand-btn.on .brand-mark { text-shadow: var(--type-on-clay); }
+
+@media (prefers-color-scheme: light) {
+  .page-head h1,
+  .card h2,
+  .flat-panel h2,
+  .dial-section h2,
+  .sheet h2,
+  .serif:not(.over, .tg-d, input),
+  .big {
+    background: var(--type-wall);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: var(--type-floor);
+    filter: var(--type-edge);
+  }
+  /* 글자 색을 상자 배경으로 칠하므로 g의 꼬리까지 상자를 넓힌다(자리는 그대로) */
+  .serif:not(.over, .tg-d, input) { padding-block: 0.12em 0.26em; margin-block: -0.12em -0.26em; }
+  /* 획이 가는 한글 제목은 바닥을 더 어둡게 두어 또렷하게 */
+  .page-head h1, .card h2, .flat-panel h2, .dial-section h2, .sheet h2 { text-shadow: var(--type-floor-title); }
+  :is(.page-head h1, .card h2, .flat-panel h2, .dial-section h2, .sheet h2, .serif:not(.over, .tg-d, input), .big) > * {
+    -webkit-text-fill-color: currentColor;
+    text-shadow: none;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --type: 0 0.8px 0 rgba(112, 92, 72, 0.6), 0 1.6px 1.5px rgba(0, 0, 0, 0.9);
+    --type-on-clay: 0 1px 0 #7A3A20, 0 2px 1.5px rgba(30, 6, 0, 0.8);
+  }
+  .page-head h1, .card h2, .flat-panel h2, .dial-section h2, .sheet h2 {
+    text-shadow: 0 1px 0 #8F7C68, 0 1.8px 0 #594938, 0 3px 2.5px #000;
+  }
+  .serif, .big {
+    text-shadow: 0 0.025em 0 #A08D78, 0 0.05em 0 #77654F, 0 0.07em 0 #55452F, 0 0.12em 0.07em #000;
+  }
+  :is(.page-head h1, .card h2, .flat-panel h2, .dial-section h2, .sheet h2, .big) > * { text-shadow: var(--type); }
+}

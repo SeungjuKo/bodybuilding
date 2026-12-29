@@ -1,0 +1,390 @@
+/* ── 돌에 파인 자리(well) + 솟은 캡(.t-cap) + 정적 옆면(::before) + 확산 그림자(::after) ── */
+.btn:not(input):not(select),
+.raised-btn,
+.pill-btn,
+.icon-btn,
+.tab,
+.chip-btn,
+.sp-chip,
+.pad-key,
+.pk-expand,
+.back,
+.cal-day,
+.cond-btn,
+.brand-btn,
+.machine-card,
+.seg button,
+.bottom-nav a,
+.day-list button,
+.star-btn {
+  --lift: var(--elev-btn-mid);
+  --t-radius: 12px;
+  position: relative;
+  padding: var(--well-gap);
+  background: var(--socket-bg);
+  box-shadow: var(--socket-shadow);
+  border: 0;
+  border-radius: var(--t-radius);
+  display: inline-flex;
+  align-items: stretch;
+  justify-content: stretch;
+  overflow: visible;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.btn:not(input):not(select)::before,
+.raised-btn::before,
+.pill-btn::before,
+.icon-btn::before,
+.tab::before,
+.chip-btn::before,
+.sp-chip::before,
+.pad-key::before,
+.pk-expand::before,
+.back::before,
+.cal-day::before,
+.cond-btn::before,
+.brand-btn::before,
+.machine-card::before,
+.seg button::before,
+.bottom-nav a::before,
+.star-btn::before {
+  content: '';
+  position: absolute;
+  inset: var(--well-gap);
+  border-radius: calc(var(--t-radius) - var(--well-gap));
+  background-color: var(--cap-side);
+  background-image: var(--cap-side-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+  box-shadow: var(--cap-side-shadow);
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* 눌려 들어가 있거나 못 쓰는 단추는 틈 없이 돌에 파인 자리로 둔다 */
+.tab.active, .chip-btn.on, .sp-chip.on, .pad-key.on, .pk-expand.on, .cal-day.today, .cond-btn.on, .brand-btn.on, .machine-card.on,
+.bottom-nav a.active, .raised-btn.done, .btn:disabled, .raised-btn:disabled, .pill-btn:disabled, .icon-btn:disabled, .tab:disabled,
+.chip-btn:disabled, .sp-chip:disabled, .pad-key:disabled, .pk-expand:disabled, .cond-btn:disabled, .brand-btn:disabled, .machine-card:disabled {
+  --socket-bg: var(--well-bg);
+  --socket-shadow: var(--elev-recessed);
+}
+
+/* 나란한 단추가 똑같은 돌 무늬로 보이지 않게 가로결이 선명한 구간으로 시작 위치 분산 */
+:is(.btn, .raised-btn, .pill-btn, .tab, .chip-btn, .sp-chip, .pad-key, .cond-btn, .brand-btn, .machine-card, .cal-day, .seg button, .bottom-nav a):nth-child(5n+1),
+.pad-cell:nth-child(5n+1) .pad-key { --stone-pos: 17px 150px; }
+:is(.btn, .raised-btn, .pill-btn, .tab, .chip-btn, .sp-chip, .pad-key, .cond-btn, .brand-btn, .machine-card, .cal-day, .seg button, .bottom-nav a):nth-child(5n+2),
+.pad-cell:nth-child(5n+2) .pad-key { --stone-pos: 41px 168px; }
+:is(.btn, .raised-btn, .pill-btn, .tab, .chip-btn, .sp-chip, .pad-key, .cond-btn, .brand-btn, .machine-card, .cal-day, .seg button, .bottom-nav a):nth-child(5n+3),
+.pad-cell:nth-child(5n+3) .pad-key { --stone-pos: 89px 186px; }
+:is(.btn, .raised-btn, .pill-btn, .tab, .chip-btn, .sp-chip, .pad-key, .cond-btn, .brand-btn, .machine-card, .cal-day, .seg button, .bottom-nav a):nth-child(5n+4),
+.pad-cell:nth-child(5n+4) .pad-key { --stone-pos: 19px 204px; }
+:is(.btn, .raised-btn, .pill-btn, .tab, .chip-btn, .sp-chip, .pad-key, .cond-btn, .brand-btn, .machine-card, .cal-day, .seg button, .bottom-nav a):nth-child(5n+5),
+.pad-cell:nth-child(5n+5) .pad-key { --stone-pos: 67px 132px; }
+
+.btn:not(input):not(select)::after,
+.raised-btn::after,
+.pill-btn::after,
+.icon-btn::after,
+.tab::after,
+.chip-btn::after,
+.sp-chip::after,
+.pad-key::after,
+.pk-expand::after,
+.back::after,
+.cal-day::after,
+.cond-btn::after,
+.brand-btn::after,
+.machine-card::after,
+.seg button::after,
+.bottom-nav a::after,
+.star-btn::after {
+  content: '';
+  position: absolute;
+  inset: var(--well-gap);
+  border-radius: calc(var(--t-radius) - var(--well-gap));
+  box-shadow: var(--cap-ambient);
+  z-index: 0;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 60ms ease, transform 60ms ease;
+}
+
+.t-cap {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-width: 0;
+  border-radius: calc(var(--t-radius) - var(--well-gap));
+  background-color: var(--surface-flat);
+  background-image: var(--cap-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+  border: 0;
+  box-shadow:
+    inset 0 0.8px 0.6px var(--cap-rim),
+    inset 0 -0.6px 0.8px var(--cap-bottom-lo),
+    inset 0 -1.6px 2px -0.4px var(--cap-bottom-lo),
+    inset 0 var(--cap-chamfer) calc(var(--cap-chamfer) * 0.8) calc(var(--cap-chamfer) * -0.45) var(--cap-top-hi),
+    inset 0 calc(var(--cap-chamfer) * -1.1) calc(var(--cap-chamfer) * 1.1) calc(var(--cap-chamfer) * -0.4) var(--cap-bottom-lo),
+    0 0.6px 0.8px var(--cap-rim-soft),
+    0 1.6px 2px var(--cap-rim-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transform: translateY(calc(-1 * var(--lift)));
+  transition: transform 95ms cubic-bezier(0.2, 0.8, 0.4, 1);
+  overflow: hidden;
+}
+
+.t-cap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--cap-press-overlay);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 60ms ease;
+  z-index: -1;
+}
+
+/* 누름 & 스프링 복귀 (실제 동작 지연 없음, GPU transform + opacity, data-press 속성 사용) */
+[data-press='down'] .t-cap {
+  transform: translateY(0);
+  transition: transform 60ms cubic-bezier(0.2, 0.8, 0.4, 1);
+}
+[data-press='down'] .t-cap::after { opacity: 1; }
+[data-press='down']::after {
+  opacity: 0.34;
+  transform: translate(-1px, -2.5px) scale(0.985);
+}
+
+[data-press='spring'] .t-cap {
+  animation: tactile-spring 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes tactile-spring {
+  0% { transform: translateY(0); }
+  58% { transform: translateY(calc(-1 * var(--lift) - 1px)); }
+  100% { transform: translateY(calc(-1 * var(--lift))); }
+}
+
+/* 기본 비활성/완료 포인터 커서 (실제 높이·그림자 제압 규칙은 파일 하단) */
+.btn:disabled,
+.raised-btn:disabled,
+.pill-btn:disabled,
+.icon-btn:disabled,
+.tab:disabled,
+.chip-btn:disabled,
+.sp-chip:disabled,
+.pad-key:disabled,
+.pk-expand:disabled,
+.cond-btn:disabled,
+.brand-btn:disabled,
+.machine-card:disabled,
+.seg button:disabled,
+.raised-btn.done {
+  cursor: default;
+}
+
+/* ── 높이 위계별 & 재질별 단추 정의 ── */
+
+/* 뒤로가기 & 아이콘 버튼 (낮음 2px · 작은 모서리 비례 축소) */
+.back {
+  --lift: var(--elev-btn-low);
+  --cap-chamfer: 2.5px;
+  --t-radius: 11px;
+  min-width: 44px;
+  min-height: 44px;
+  margin-left: -4px;
+  font-size: 22px;
+  line-height: 1;
+}
+.icon-btn {
+  --lift: var(--elev-btn-low);
+  --cap-chamfer: 2.5px;
+  --t-radius: 11px;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--text);
+}
+
+/* 일반 .btn (중간 4px, primary만 높음 5px) */
+.btn:not(input):not(select) {
+  --lift: var(--elev-btn-mid);
+  --t-radius: 13px;
+  min-height: 44px;
+  min-width: 44px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.btn:not(input):not(select) .t-cap {
+  padding: 0 15px;
+  font-weight: 600;
+}
+.btn.small:not(input):not(select) .t-cap {
+  padding: 0 13px;
+  font-size: 14px;
+}
+.btn.block { display: flex; width: 100%; flex-shrink: 1; }
+
+/* input.btn / select.btn (파인 홈 입력 컨트롤 · WebKit 44px 보장) */
+input.btn,
+select.btn {
+  min-height: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--well-border);
+  background-color: var(--recessed-surface);
+  box-shadow: var(--elev-recessed);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+select.btn,
+.field select {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 44px;
+  min-height: 44px;
+  line-height: 1.25;
+  padding-right: 34px;
+  background-image: var(--select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  background-size: 12px 8px;
+}
+
+/* 주요 재질: 붉은 구운 흙 대리석 (.primary) */
+.btn.primary { --lift: var(--elev-btn-high); }
+.btn.primary::before {
+  background-color: var(--cap-primary-side);
+  background-image: var(--cap-primary-side-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+}
+.btn.primary .t-cap {
+  background-color: var(--clay-btn);
+  background-image: var(--cap-primary-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+  color: var(--on-clay);
+  font-weight: 700;
+  box-shadow:
+    inset 0 0.8px 0.6px var(--cap-primary-rim),
+    inset 0 -0.6px 0.8px var(--cap-primary-lo),
+    inset 0 -1.6px 2px -0.4px var(--cap-primary-lo),
+    inset 0 var(--cap-chamfer) calc(var(--cap-chamfer) * 0.8) calc(var(--cap-chamfer) * -0.45) var(--cap-primary-hi),
+    inset 0 calc(var(--cap-chamfer) * -1.1) calc(var(--cap-chamfer) * 1.1) calc(var(--cap-chamfer) * -0.4) var(--cap-primary-lo),
+    0 0.6px 0.8px var(--cap-primary-rim-soft),
+    0 1.6px 2px var(--cap-primary-rim-soft);
+}
+
+/* 보조(ghost) — 부드러운 대리석 캡으로 4px 위계 유지 */
+.btn.ghost::before {
+  background-color: var(--cap-side);
+  background-image: var(--cap-side-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+}
+.btn.ghost:not(.danger) .t-cap { font-weight: 600; color: var(--muted); }
+
+/* 위험 재질 (.danger): 같은 돌 캡·같은 돌 그늘 옆면 + 붉은 글자만 유지 */
+.btn.danger .t-cap {
+  color: var(--red);
+  font-weight: 700;
+}
+
+/* 카카오 재질 (.kakao): 상표 색 보호 — 노란 단색 유지, 옆면은 짙은 노랑 */
+.btn.kakao::before {
+  background-color: var(--cap-kakao-side);
+  background-image: var(--cap-kakao-side-bg);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+.btn.kakao .t-cap {
+  background-color: #FEE500;
+  background-image: var(--cap-kakao-bg);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  color: #191919;
+  font-weight: 700;
+  box-shadow:
+    inset 0 0.8px 0.6px var(--cap-kakao-rim),
+    inset 0 -0.6px 0.8px var(--cap-kakao-lo),
+    inset 0 -1.6px 2px -0.4px var(--cap-kakao-lo),
+    inset 0 var(--cap-chamfer) calc(var(--cap-chamfer) * 0.8) calc(var(--cap-chamfer) * -0.45) var(--cap-kakao-hi),
+    inset 0 calc(var(--cap-chamfer) * -1.1) calc(var(--cap-chamfer) * 1.1) calc(var(--cap-chamfer) * -0.4) var(--cap-kakao-lo),
+    0 0.6px 0.8px var(--cap-kakao-rim-soft),
+    0 1.6px 2px var(--cap-kakao-rim-soft);
+}
+
+/* 홈 입체 단추 (.raised-btn: 높음 5px) & 알약 단추 (.pill-btn: 중간 4px) — 윗면과 같은 돌·같은 색 그늘 옆면 */
+.raised-btn {
+  --lift: var(--elev-btn-high);
+  --t-radius: var(--radius-btn);
+  min-height: 44px;
+  min-width: 44px;
+  white-space: nowrap;
+}
+.raised-btn .t-cap {
+  padding: 0 13px;
+  font-weight: 700;
+}
+.raised-btn.primary::before {
+  background-color: var(--cap-primary-side);
+  background-image: var(--cap-primary-side-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+}
+.raised-btn.primary .t-cap {
+  background-color: var(--clay-btn);
+  background-image: var(--cap-primary-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+  color: var(--on-clay);
+  box-shadow:
+    inset 0 0.8px 0.6px var(--cap-primary-rim),
+    inset 0 -0.6px 0.8px var(--cap-primary-lo),
+    inset 0 -1.6px 2px -0.4px var(--cap-primary-lo),
+    inset 0 var(--cap-chamfer) calc(var(--cap-chamfer) * 0.8) calc(var(--cap-chamfer) * -0.45) var(--cap-primary-hi),
+    inset 0 calc(var(--cap-chamfer) * -1.1) calc(var(--cap-chamfer) * 1.1) calc(var(--cap-chamfer) * -0.4) var(--cap-primary-lo),
+    0 0.6px 0.8px var(--cap-primary-rim-soft),
+    0 1.6px 2px var(--cap-primary-rim-soft);
+}
+.raised-btn.done .t-cap {
+  background-color: var(--recessed-surface);
+  background-image: var(--latched-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+  color: var(--green);
+  font-weight: 800;
+  box-shadow: var(--latched-inset-shadow);
+}
+
+.pill-btn {
+  --lift: var(--elev-btn-mid);
+  --t-radius: var(--radius-pill);
+  min-height: 44px;
+  min-width: 44px;
+}
+.pill-btn .t-cap {
+  padding: 7px 14px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
