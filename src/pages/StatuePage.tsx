@@ -4,7 +4,7 @@ import { figureTitle, useBodyFigure, type BodyFigure } from '../data/bodyFigure'
 import { errMsg, useStore } from '../data/store';
 import { STAT_GROUPS } from '../domain/muscles';
 import {
-  muscleGrowth,
+  muscleGrowthFromDates,
   startValuesFromGrowth,
   trainedDates,
   type StatuePartCode,
@@ -105,8 +105,14 @@ export function StatuePage() {
 
   const slider = range ? Math.min(range.days, offset ?? range.days) : 0;
   const date = range ? historyDate(range, slider) : today;
-  const current = useMemo(() => muscleGrowth(snap, today), [snap, today]);
-  const growth = useMemo(() => date === today ? current : muscleGrowth(snap, date), [snap, today, date, current]);
+  const current = useMemo(
+    () => muscleGrowthFromDates(datesByGroup, statueStart, today),
+    [datesByGroup, statueStart, today],
+  );
+  const growth = useMemo(
+    () => (date === today ? current : muscleGrowthFromDates(datesByGroup, statueStart, date)),
+    [datesByGroup, statueStart, today, date, current],
+  );
   const hasRecords = Object.values(current).some(({ state }) => state !== 'none');
   const initialDraft = useMemo(() => startValuesFromGrowth(current), [current]);
   const draftValues = draft ?? initialDraft;

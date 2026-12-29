@@ -253,6 +253,9 @@ export function createStage(canvas: HTMLCanvasElement, look: StageLook, firstThe
   let paused = false;
   let targetAngle = look.angle;
   let drag: { id: number; x: number; moved: number } | undefined;
+  let stageWidth = 0;
+  let stageHeight = 0;
+  let sizeDirty = true;
 
   function requestRender() {
     if (renderer && !frame && onScreen && !paused && !abort.signal.aborted && !document.hidden) frame = requestAnimationFrame(run);
@@ -261,16 +264,21 @@ export function createStage(canvas: HTMLCanvasElement, look: StageLook, firstThe
   function run(now: number) {
     frame = 0;
     if (!renderer || !onScreen || paused || document.hidden) return;
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
-    if (!width || !height) return;
+    if (sizeDirty || !stageWidth || !stageHeight) {
+      stageWidth = canvas.clientWidth;
+      stageHeight = canvas.clientHeight;
+      sizeDirty = false;
+    }
+    if (!stageWidth || !stageHeight) return;
     try {
       const dpr = Math.min(devicePixelRatio, 2);
-      if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
-        renderer.setDrawingBufferSize(width, height, dpr);
+      const targetW = Math.floor(stageWidth * dpr);
+      const targetH = Math.floor(stageHeight * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH || camera.aspect !== stageWidth / stageHeight) {
+        renderer.setDrawingBufferSize(stageWidth, stageHeight, dpr);
+        camera.aspect = stageWidth / stageHeight;
+        camera.updateProjectionMatrix();
       }
-      camera.aspect = width / height;
-      camera.updateProjectionMatrix();
       hooks.draw(now, renderer);
     } catch {
       fail();
@@ -339,7 +347,10 @@ export function createStage(canvas: HTMLCanvasElement, look: StageLook, firstThe
     if (tapped) hooks.onTap?.();
   }
 
-  const resize = new ResizeObserver(requestRender);
+  const resize = new ResizeObserver(() => {
+    sizeDirty = true;
+    requestRender();
+  });
   const sight = new IntersectionObserver((entries) => {
     onScreen = entries[entries.length - 1].isIntersecting;
     pauseOrResume();
