@@ -328,7 +328,9 @@ export function MarbleSwitch({
           role="switch"
           className="switch-input"
           checked={effectiveChecked}
-          disabled={isDisabled}
+          disabled={disabled}
+          // 저장 중에 disabled를 쓰면 키보드 초점이 사라진다
+          aria-disabled={isDisabled || undefined}
           onClick={(e) => {
             if (shouldSuppressSwitchClick(suppressUntilRef.current, performance.now())) {
               e.preventDefault();

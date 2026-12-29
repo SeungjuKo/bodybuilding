@@ -167,7 +167,7 @@ function SatisfactionRange({ saved, onSave }: { saved: number | null; onSave(val
           </div>
         </div>
         <input type="range" min={0} max={100} step={1} value={value} aria-labelledby={id}
-          aria-describedby={`${id}-private`} aria-valuetext={label} aria-disabled={busy} disabled={busy}
+          aria-describedby={`${id}-private`} aria-valuetext={label} aria-disabled={busy}
           onPointerDown={start} onPointerMove={move} onPointerUp={finish}
           onPointerCancel={(event) => finish(event, true)} onLostPointerCapture={(event) => finish(event, true)}
           onKeyDown={(event) => {

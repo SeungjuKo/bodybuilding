@@ -73,9 +73,14 @@ function formatSaveError(err: unknown): string {
   return `시작 몸을 저장하지 못했습니다. (${msg})`;
 }
 
+/** 다른 탭에서 모습을 바꾸면 3D 화면을 처음부터 새로 연다. 한 번 닫은 캔버스는 다시 쓸 수 없다 */
 export function StatuePage() {
-  const { snap, today, userId, readOnly, statueStartAvailable, saveStatueStart } = useStore();
   const figure = useBodyFigure();
+  return <FigureView key={figure} figure={figure} />;
+}
+
+function FigureView({ figure }: { figure: BodyFigure }) {
+  const { snap, today, userId, readOnly, statueStartAvailable, saveStatueStart } = useStore();
   const text = FIGURES[figure];
   const title = figureTitle(figure);
   const statueStart = readOnly ? null : (snap.statueStarts[0] ?? null);

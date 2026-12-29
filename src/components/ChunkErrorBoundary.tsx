@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { logError } from '../data/errorLog';
 
 interface Props {
   children: ReactNode;
@@ -14,6 +15,10 @@ export class ChunkErrorBoundary extends Component<Props, { error: Error | null }
 
   static getDerivedStateFromError(error: Error) {
     return { error };
+  }
+
+  componentDidCatch(error: Error) {
+    logError(error, 'render');
   }
 
   render() {
