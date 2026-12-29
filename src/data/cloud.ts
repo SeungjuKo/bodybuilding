@@ -12,6 +12,22 @@ export interface Peer {
 export interface Invite { token: string; canComment: boolean; createdAt: string; expiresAt: string }
 export interface Group { id: string; name: string; ownerId: string; inviteCode: string; createdAt: string }
 export interface GroupMember { userId: string; displayName: string; joinedAt: string; isOwner: boolean }
+export interface GymPreview { name: string; machineCount: number; alreadyMember: boolean }
+export interface GymOverview { gymId: string; name: string; machineCount: number; memberCount: number; isOwner: boolean }
+export interface GymMachineInput {
+  name: string;
+  brandId?: string | null;
+  machineId?: string | null;
+  muscleGroup?: string | null;
+  label?: string;
+  guide?: string;
+}
+export interface GymMachine extends Required<GymMachineInput> {
+  id: string;
+  gymId: string;
+  createdAt: string;
+  updatedAt: string;
+}
 export interface LeaderRow {
   userId: string; displayName: string; foodDays: number; workoutDays: number; weighDays: number; cardioKcal: number; mileage: number;
 }
@@ -23,6 +39,11 @@ const unwrap = <T,>(r: { data: T; error: unknown }) => {
   return r.data;
 };
 const camel = <T,>(rows: unknown) => ((rows as Record<string, unknown>[]) ?? []).map((r) => inn(r, true) as unknown as T);
+const gymMachineCols = 'id, gym_id, brand_id, machine_id, name, muscle_group, label, guide, created_at, updated_at';
+
+function gymMachineFields({ name, brandId, machineId, muscleGroup, label, guide }: Partial<GymMachineInput>) {
+  return { name, brand_id: brandId, machine_id: machineId, muscle_group: muscleGroup, label, guide };
+}
 
 export const cloud = {
   async peers(): Promise<Peer[]> {
@@ -89,6 +110,61 @@ export const cloud = {
     return camel<Record<string, unknown>>(unwrap(await db().rpc('group_leaderboard', { p_group: groupId, p_from: from, p_to: to }))).map(
       (r) => ({ ...r, cardioKcal: Number(r.cardioKcal), mileage: Number(r.mileage) }) as unknown as LeaderRow,
     );
+  },
+
+  async isGymMember(gymId: string): Promise<boolean> {
+    return unwrap(await db().rpc('is_gym_member', { p_gym: gymId })) as boolean;
+  },
+  async createGym(name: string): Promise<string> {
+    return unwrap(await db().rpc('create_gym', { p_name: name })) as string;
+  },
+  async peekGym(code: string): Promise<GymPreview | null> {
+    const rows = camel<GymPreview>(unwrap(await db().rpc('peek_gym', { p_code: code })));
+    return rows[0] ?? null;
+  },
+  async joinGym(code: string): Promise<string> {
+    return unwrap(await db().rpc('join_gym', { p_code: code })) as string;
+  },
+  async gymInviteCode(gymId: string): Promise<string> {
+    return unwrap(await db().rpc('gym_invite_code', { p_gym: gymId })) as string;
+  },
+  async regenerateGymCode(gymId: string): Promise<string> {
+    return unwrap(await db().rpc('regenerate_gym_code', { p_gym: gymId })) as string;
+  },
+  async gymOverview(): Promise<GymOverview[]> {
+    return camel<GymOverview>(unwrap(await db().rpc('gym_overview')));
+  },
+  async renameGym(gymId: string, name: string) {
+    unwrap(await db().from('gyms').update({ name: name.trim() }).eq('id', gymId));
+  },
+  async deleteGym(gymId: string) {
+    unwrap(await db().from('gyms').delete().eq('id', gymId));
+  },
+  async leaveGym(gymId: string) {
+    unwrap(await db().rpc('leave_gym', { p_gym: gymId }));
+  },
+  async removeGymMember(gymId: string, userId: string) {
+    unwrap(await db().rpc('remove_gym_member', { p_gym: gymId, p_user: userId }));
+  },
+  async gymMachines(gymId: string): Promise<GymMachine[]> {
+    return camel<GymMachine>(unwrap(await db().from('gym_machines').select(gymMachineCols)
+      .eq('gym_id', gymId).order('created_at').order('id')));
+  },
+  async addGymMachine(gymId: string, machine: GymMachineInput): Promise<GymMachine> {
+    const [created] = await cloud.addGymMachines(gymId, [machine]);
+    return created;
+  },
+  async addGymMachines(gymId: string, machines: GymMachineInput[]): Promise<GymMachine[]> {
+    if (machines.length === 0) return [];
+    const rows = machines.map((machine) => ({ ...gymMachineFields(machine), gym_id: gymId }));
+    return camel<GymMachine>(unwrap(await db().from('gym_machines').insert(rows, { defaultToNull: false })
+      .select(gymMachineCols)));
+  },
+  async updateGymMachine(gymId: string, machineId: string, changes: Partial<GymMachineInput>) {
+    unwrap(await db().from('gym_machines').update(gymMachineFields(changes)).eq('gym_id', gymId).eq('id', machineId));
+  },
+  async deleteGymMachine(gymId: string, machineId: string) {
+    unwrap(await db().from('gym_machines').delete().eq('gym_id', gymId).eq('id', machineId));
   },
 
   async savePushSubscription(sub: PushSubscriptionJSON) {

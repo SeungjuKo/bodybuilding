@@ -1,0 +1,260 @@
+/* ── 헬스장 화면 ── */
+.gym-summary-line {
+  margin: -4px 0 6px;
+  font-size: 14px;
+}
+
+.gym-state-box {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 12px 0;
+}
+
+.gym-list-row {
+  gap: 12px;
+}
+
+.gym-list-name {
+  font-size: 16px;
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gym-list-meta {
+  font-size: 14px;
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.gym-machine-list {
+  display: grid;
+  margin-bottom: 14px;
+  padding: 4px 12px;
+  border: 0;
+  box-shadow: var(--elev-inlay);
+  border-radius: var(--radius);
+  background-color: var(--surface-flat);
+  background-image: var(--quiet-stone-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, var(--stone-tile-size);
+}
+
+.gym-machine-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  padding: 10px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 62px;
+  transition: background-color 60ms ease, transform 60ms ease;
+}
+
+.gym-machine-row:last-child {
+  border-bottom: 0;
+}
+
+.gym-machine-row[data-press='down'],
+.gym-machine-row:active {
+  background: var(--surface-2);
+  transform: translateY(1.5px);
+}
+
+.gym-machine-thumb {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--recessed-surface);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.gym-machine-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  .gym-machine-thumb.has-photo {
+    border-color: var(--line-strong);
+    background: radial-gradient(circle at 50% 46%, #ddd5c8 0%, #c6bcad 88%);
+  }
+}
+
+.gym-machine-info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.gym-machine-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.gym-machine-sub {
+  font-size: 14px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.gym-machine-chev {
+  font-size: 20px;
+  line-height: 1;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.gym-detail-visual {
+  display: grid;
+  gap: 10px;
+}
+
+.gym-detail-icon-box {
+  width: 84px;
+  height: 84px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--recessed-surface);
+  display: grid;
+  place-items: center;
+}
+
+.gym-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gym-guide-box {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--well-border);
+  background: var(--recessed-surface);
+  box-shadow: var(--elev-recessed);
+}
+
+.gym-guide-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.gym-guide-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.gym-guide-empty {
+  margin: 0;
+  font-size: 14px;
+}
+
+.gym-invite-code-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+}
+
+.gym-btn-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.gym-sheet-sticky {
+  position: sticky;
+  bottom: calc(-1 * (env(safe-area-inset-bottom) + 28px));
+  z-index: 10;
+  margin: 4px -16px calc(-1 * (env(safe-area-inset-bottom) + 28px));
+  padding: 12px 16px calc(env(safe-area-inset-bottom) + 16px);
+  border-top: 1px solid var(--line);
+  background-color: var(--sheet-surface-color);
+  background-image: var(--sheet-surface-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, var(--stone-tile-size);
+}
+
+.gym-page .field > span,
+.gym-sheet .field > span,
+.gym-page .err,
+.gym-sheet .err,
+.gym-sheet .brand-btn b,
+.gym-sheet .brand-legal,
+.gym-sheet .machine-series-head,
+.gym-sheet .machine-disc-badge,
+.gym-sheet .machine-card b,
+.gym-sheet .machine-card span {
+  font-size: 14px;
+}
+
+.gym-sheet .brand-btn b {
+  white-space: normal;
+  word-break: keep-all;
+}
+
+.machine-card.gym-already .t-cap {
+  opacity: 0.72;
+}
+
+.gym-brand-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px 6px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--well-border);
+  background: var(--recessed-surface);
+  box-shadow: var(--elev-recessed);
+}
+
+.gym-brand-picked {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.gym-keep-all,
+.gym-page .card p,
+.gym-page .empty {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gym-machine-row[data-press='down'],
+  .gym-machine-row:active {
+    transform: none !important;
+  }
+}

@@ -25,6 +25,9 @@ const AminoGuide = named(() => import('./pages/AminoGuide'), 'AminoGuide');
 const GroupsList = named(() => import('./pages/Groups'), 'GroupsList');
 const GroupDetail = named(() => import('./pages/Groups'), 'GroupDetail');
 const JoinGroup = named(() => import('./pages/Groups'), 'JoinGroup');
+const GymsList = named(() => import('./pages/gyms/GymList'), 'GymsList');
+const GymDetail = named(() => import('./pages/gyms/GymDetail'), 'GymDetail');
+const GymInvite = named(() => import('./pages/gyms/GymInvite'), 'GymInvite');
 const InviteAccept = named(() => import('./pages/InviteAccept'), 'InviteAccept');
 const Onboarding = named(() => import('./pages/Onboarding'), 'Onboarding');
 const Privacy = named(() => import('./pages/Privacy'), 'Privacy');
@@ -113,6 +116,9 @@ function Shell() {
               <Route path="groups" element={<GroupsList />} />
               <Route path="groups/:id" element={<GroupDetail />} />
               <Route path="join/:code" element={<JoinGroup />} />
+              <Route path="gyms" element={<GymsList />} />
+              <Route path="gyms/:id" element={<GymDetail />} />
+              <Route path="gym/:code" element={<GymInvite />} />
               <Route path="shared/:ownerId/*" element={<SharedArea />} />
               <Route path="*" element={<Home />} />
             </Routes>
@@ -181,7 +187,7 @@ export function App() {
     if (!resetDone && (recovery || pathname === '/reset-password'))
       return <Suspense fallback={<Pending />}><ResetPassword hasSession={!!session} onDone={() => setResetDone(true)} /></Suspense>;
     if (!session) {
-      if (/^\/(invite|join)\//.test(pathname)) sessionStorage.setItem(AFTER_LOGIN, pathname);
+      if (/^\/(invite|join|gym)\//.test(pathname)) sessionStorage.setItem(AFTER_LOGIN, pathname);
       return <Login />;
     }
   }

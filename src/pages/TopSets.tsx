@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import type { TopSetExercisePrefill } from './gyms/gymHelpers';
 import { LineChart } from '../components/LineChart';
 import { PageHead, Sheet } from '../components/ui';
 import {
@@ -45,9 +46,12 @@ const exTitle = (e: Exercise) => [e.name, e.equipmentVariant, e.subpart].filter(
 export function TopSets() {
   const { snap, patch, readOnly, userId } = useStore();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const nav = useNavigate();
   const group = params.get('g') ?? TOPSET_GROUPS[0].code;
   const exId = params.get('ex');
   const [addEx, setAddEx] = useState(false);
+  const [prefill, setPrefill] = useState<TopSetExercisePrefill | null>(null);
   const [setForm, setSetForm] = useState<TopSet | 'new' | null>(null);
   const [draft, setDraft] = useState<Exercise | null>(null);
   const [mode, setMode] = useState<'weight' | 'reps' | 'e1rm'>('weight');
@@ -77,6 +81,14 @@ export function TopSets() {
     jumpRef.current = false;
     jumpToInput();
   }, [ex?.id]);
+
+  useEffect(() => {
+    const state = location.state as { addExercisePrefill?: TopSetExercisePrefill } | null;
+    if (!state?.addExercisePrefill) return;
+    setPrefill(state.addExercisePrefill);
+    setAddEx(true);
+    nav(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [location.state, location.pathname, location.search, nav]);
 
   useEffect(() => {
     if (!readOnly) warmBrandLogos(MACHINE_BRANDS);
@@ -197,8 +209,18 @@ export function TopSets() {
         </>
       )}
 
-      {addEx && <ExerciseForm group={group} access={photoAccess} userId={userId} onPick={(e) => flushSync(() => setDraft(e))} onClose={() => { if (!draft) setAddEx(false); }} onSaved={(id) => { setAddEx(false); select(group, id); }} />}
-      {draft && <TopSetForm key={draft.id} ex={draft} initial={null} isDraft onClose={() => setDraft(null)} onSaved={(id) => { setDraft(null); setAddEx(false); select(group, id); }} />}
+      {addEx && (
+        <ExerciseForm
+          group={group}
+          prefill={prefill}
+          access={photoAccess}
+          userId={userId}
+          onPick={(e) => flushSync(() => setDraft(e))}
+          onClose={() => { if (!draft) { setAddEx(false); setPrefill(null); } }}
+          onSaved={(id, savedGroup) => { setAddEx(false); setPrefill(null); select(savedGroup ?? group, id); }}
+        />
+      )}
+      {draft && <TopSetForm key={draft.id} ex={draft} initial={null} isDraft onClose={() => setDraft(null)} onSaved={(id) => { setDraft(null); setAddEx(false); setPrefill(null); select(draft.muscleGroup, id); }} />}
       {setForm && ex && <TopSetForm ex={ex} initial={setForm === 'new' ? null : setForm} onClose={() => setSetForm(null)} />}
     </>
   );
@@ -282,6 +304,7 @@ function MachineCardVisual({
 
 function ExerciseForm({
   group,
+  prefill = null,
   access,
   userId,
   onPick,
@@ -289,17 +312,24 @@ function ExerciseForm({
   onSaved,
 }: {
   group: string;
+  prefill?: TopSetExercisePrefill | null;
   access: MachinePhotoAccess;
   userId: string | null;
   /** 목록에서 고르면 저장하지 않고 바로 기록 입력으로 넘긴다 */
   onPick: (ex: Exercise) => void;
   onClose: () => void;
-  onSaved: (id: string) => void;
+  onSaved: (id: string, savedGroup?: string) => void;
 }) {
   const { saveExercise, snap } = useStore();
-  const existing = new Set(snap.exercises.filter((e) => e.muscleGroup === group && !e.archived).map((e) => `${e.name}|${e.equipmentVariant ?? ''}`));
-  const presets = (EXERCISE_PRESETS[group] ?? []).filter((p) => !existing.has(`${p.name}|${p.equipment ?? ''}`));
-  const [f, setF] = useState({ name: '', subpart: '', equipmentVariant: '', loadBasis: 'total' as LoadBasis });
+  const [selectedGroup, setSelectedGroup] = useState(prefill?.muscleGroup ?? group);
+  const existing = new Set(snap.exercises.filter((e) => e.muscleGroup === selectedGroup && !e.archived).map((e) => `${e.name}|${e.equipmentVariant ?? ''}`));
+  const presets = (EXERCISE_PRESETS[selectedGroup] ?? []).filter((p) => !existing.has(`${p.name}|${p.equipment ?? ''}`));
+  const [f, setF] = useState({
+    name: prefill?.name ?? '',
+    subpart: '',
+    equipmentVariant: prefill?.equipmentVariant ?? '',
+    loadBasis: prefill?.loadBasis ?? ('total' as LoadBasis),
+  });
   const [err, setErr] = useState<string | null>(null);
   const [source, setSource] = useState<'preset' | 'machine'>('preset');
   const [brandId, setBrandId] = useState<string | null>(null);
@@ -426,8 +456,8 @@ function ExerciseForm({
   }, [brandId, reloadTick]);
 
   const groupMachines = useMemo(
-    () => (brand ? catalog.filter((m) => machineMatchesGroup(m, group) && !isMachineRegistered(m, brand.label, catalog, existing)) : []),
-    [brand, catalog, group, existing],
+    () => (brand ? catalog.filter((m) => machineMatchesGroup(m, selectedGroup) && !isMachineRegistered(m, brand.label, catalog, existing)) : []),
+    [brand, catalog, selectedGroup, existing],
   );
 
   groupPathsRef.current = groupMachines.map((m) => `${brandId}/${m.id}.thumb.webp`);
@@ -456,7 +486,7 @@ function ExerciseForm({
   const build = (v: typeof f): Exercise => ({
     id: crypto.randomUUID(),
     name: v.name.trim(),
-    muscleGroup: group,
+    muscleGroup: selectedGroup,
     subpart: v.subpart.trim() || null,
     equipmentVariant: v.equipmentVariant.trim() || null,
     loadBasis: v.loadBasis,
@@ -469,16 +499,18 @@ function ExerciseForm({
   async function save() {
     if (!f.name.trim()) return setErr('운동 이름을 입력하세요');
     const ex = build(f);
-    await saveExercise(ex).then(() => onSaved(ex.id), () => {});
+    await saveExercise(ex).then(() => onSaved(ex.id, ex.muscleGroup), () => {});
   }
   return (
     <Sheet title="종목 추가" onClose={onClose}>
       <div ref={formRef} style={{ display: 'grid', gap: 10 }}>
-        <div className="seg wide" role="tablist">
-          <button type="button" role="tab" aria-selected={source === 'preset'} className={source === 'preset' ? 'on' : ''} onClick={() => setSource('preset')}><span className="t-cap">자주 쓰는 종목</span></button>
-          <button type="button" role="tab" aria-selected={source === 'machine'} className={source === 'machine' ? 'on' : ''} onClick={() => setSource('machine')}><span className="t-cap">머신 회사</span></button>
-        </div>
-        {source === 'machine' && (
+        {!prefill && (
+          <div className="seg wide" role="tablist">
+            <button type="button" role="tab" aria-selected={source === 'preset'} className={source === 'preset' ? 'on' : ''} onClick={() => setSource('preset')}><span className="t-cap">자주 쓰는 종목</span></button>
+            <button type="button" role="tab" aria-selected={source === 'machine'} className={source === 'machine' ? 'on' : ''} onClick={() => setSource('machine')}><span className="t-cap">머신 회사</span></button>
+          </div>
+        )}
+        {!prefill && source === 'machine' && (
           <div>
             <div className="brand-grid">
               {MACHINE_BRANDS.map((b) => (
@@ -564,7 +596,7 @@ function ExerciseForm({
             )}
           </div>
         )}
-        {source === 'preset' && presets.length > 0 && (
+        {!prefill && source === 'preset' && presets.length > 0 && (
           <div>
             <div className="chips" style={{ justifyContent: 'flex-start' }}>
               {presets.map((p) => (
@@ -575,6 +607,13 @@ function ExerciseForm({
               ))}
             </div>
           </div>
+        )}
+        {prefill && (
+          <label className="field"><span>부위 *</span>
+            <select value={selectedGroup} onChange={(e) => setSelectedGroup(e.target.value)}>
+              {TOPSET_GROUPS.map((g) => <option key={g.code} value={g.code}>{g.label}</option>)}
+            </select>
+          </label>
         )}
         <label className="field"><span>운동 종류 *</span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="예: 레그 프레스" /></label>
         <label className="field"><span>머신 회사 · 기구 (다른 머신, 밴드 유무 등)</span><input value={f.equipmentVariant} onChange={(e) => setF({ ...f, equipmentVariant: e.target.value })} placeholder="예: 해머 스트렝스" /></label>
