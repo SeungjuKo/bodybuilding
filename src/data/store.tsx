@@ -9,7 +9,7 @@ import {
   type Comment, type DailyLog, type Exercise, type FavoriteFood, type Food, type Goal, type Profile, type Snapshot, type StatueStart, type TopSet,
 } from '../domain/types';
 import { logError } from './errorLog';
-import { localRepo } from './localRepo';
+import { localRepo, LOCAL_STORAGE_KEY } from './localRepo';
 import { applyChanges, ConflictError, rowKey, TABLE_KEY, type Cursors, type Repo, type Row, type Table } from './repo';
 import { makeSupabaseRepo, supabase } from './supabaseRepo';
 import { persistWeekStart, resolveWeekStart, tryWriteWeekStartCache, weekStartFromMetadata } from './weekStart';
@@ -85,6 +85,10 @@ export const errMsg = (e: unknown) => {
   if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message);
   return String(e);
 };
+
+export function shouldRefreshLocalOnStorageKey(key: string | null): boolean {
+  return key === null || key === LOCAL_STORAGE_KEY;
+}
 const asRow = <T,>(x: T) => x as unknown as Row;
 const REFRESH_THROTTLE_MS = 15_000;
 
@@ -278,6 +282,18 @@ export function StoreProvider({
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
   }, [refresh]);
+
+  // 다른 탭에서 로컬 저장소(체중·만족도·시작 몸 등)를 고치면 즉시 새로 읽는다
+  useEffect(() => {
+    if (!ready || repo.mode !== 'local') return;
+    const onStorage = (e: StorageEvent) => {
+      if (shouldRefreshLocalOnStorageKey(e.key)) {
+        void refresh().catch(() => {});
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [ready, repo.mode, refresh]);
 
   // 시간대가 바뀌면 오늘도 다시 계산
   useEffect(() => setToday(todayIn(timeZone)), [timeZone]);

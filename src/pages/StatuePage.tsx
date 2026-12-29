@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PageHead } from '../components/ui';
-import { figureTitle, readBodyFigure, type BodyFigure } from '../data/bodyFigure';
+import { figureTitle, useBodyFigure, type BodyFigure } from '../data/bodyFigure';
 import { errMsg, useStore } from '../data/store';
 import { STAT_GROUPS } from '../domain/muscles';
 import {
@@ -75,7 +75,7 @@ function formatSaveError(err: unknown): string {
 
 export function StatuePage() {
   const { snap, today, userId, readOnly, statueStartAvailable, saveStatueStart } = useStore();
-  const [figure] = useState(readBodyFigure);
+  const figure = useBodyFigure();
   const text = FIGURES[figure];
   const title = figureTitle(figure);
   const statueStart = readOnly ? null : (snap.statueStarts[0] ?? null);

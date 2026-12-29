@@ -3,7 +3,8 @@ import { rangeDates, todayIn } from '../domain/dates';
 import { DEFAULT_TIME_ZONE, emptySnapshot, type Snapshot, type StatueStart } from '../domain/types';
 import { ConflictError, rowKey, TABLE_KEY, TABLES, type Changes, type Repo, type Row, type Table } from './repo';
 
-const KEY = 'bodybuilding-log:v2';
+export const LOCAL_STORAGE_KEY = 'bodybuilding-log:v2';
+const KEY = LOCAL_STORAGE_KEY;
 const OLD_KEY = 'bodybuilding-log:v1';
 
 /** v1(제목·목표 체중·목표 연결 저장) → v2(계산값) */
