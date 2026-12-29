@@ -11,7 +11,7 @@ import {
   type StatueStartValues,
 } from '../domain/muscleGrowth';
 import { growthStatus, historyDate, historyRange, restLevel, statueLevels, type StatueLevels } from '../statue/history';
-import { saveMiniStatue } from '../statue/miniCache';
+import { miniSaveTicket, saveMiniStatue } from '../statue/miniCache';
 import type { MountedFigure } from '../statue/stage';
 import './StatuePage.css';
 
@@ -173,8 +173,9 @@ export function StatuePage() {
 
   // 아미노풀에 쓸 작은 그림. 화면에 고르는 중인 모습이 떠 있어도 오늘 기록의 크기로 찍는다
   useEffect(() => {
-    if (status !== 'ready' || readOnly) return;
+    if (status !== 'ready' || readOnly || covered) return;
     let active = true;
+    const ticket = miniSaveTicket();
     const frame = requestAnimationFrame(() => {
       void statue.current?.snapshot({ levels: currentLevels }).then((shot) => {
         if (!active) return;
@@ -184,14 +185,14 @@ export function StatuePage() {
           headRatio: shot.headRatio,
           image: shot.image,
           mask: shot.mask,
-        });
+        }, undefined, ticket);
       }).catch(() => {});
     });
     return () => {
       active = false;
       cancelAnimationFrame(frame);
     };
-  }, [status, readOnly, userId, figure, currentLevels]);
+  }, [status, readOnly, covered, userId, figure, currentLevels]);
 
   useEffect(() => {
     latestCovered.current = covered;

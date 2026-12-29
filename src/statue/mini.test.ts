@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AMINO_MAX } from '../domain/aminoPool';
 import type { StatueLevels } from './history';
-import { clearMiniStatueCache, loadMiniStatue, saveMiniStatue, type MiniStatueStore, type StoredMiniStatue } from './miniCache';
+import { clearMiniStatueCache, loadMiniStatue, miniSaveTicket, saveMiniStatue, type MiniStatueStore, type StoredMiniStatue } from './miniCache';
 import { computeAminoFillLayout, pickMiniStep, shouldUseCustomMini } from './miniRules';
 
 function makeLevels(base: number, overrides: Partial<StatueLevels> = {}): StatueLevels {
@@ -125,6 +125,12 @@ describe('아미노풀 작은 석상 규칙', () => {
     await clearing;
     expect(await saving).toBe(false);
     expect(await waiting).toBe(false);
+    expect(store.rows.size).toBe(0);
+
+    // 찍는 도중 로그아웃하고 나서야 저장을 부른 그림도 버린다
+    const ticket = miniSaveTicket();
+    await clearMiniStatueCache(store);
+    expect(await saveMiniStatue('user-a', 'male', shot, store, ticket)).toBe(false);
     expect(store.rows.size).toBe(0);
 
     // 새로 로그인한 계정은 그대로 저장된다

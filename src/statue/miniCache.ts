@@ -214,21 +214,26 @@ export async function loadMiniStatue(
   }
 }
 
+/** 그림을 찍기 전에 받아 저장할 때 낸다. 그 사이 계정이 바뀌면 쓸모없어진다 */
+export function miniSaveTicket(): number {
+  ensureMiniAuthCleanup();
+  return epoch;
+}
+
 export async function saveMiniStatue(
   userId: string | null | undefined,
   figure: BodyFigure,
   data: Omit<StoredMiniStatue, 'accountKey' | 'userId' | 'figure' | 'savedAt'>,
   store: MiniStatueStore = indexedDbMiniStore,
+  ticket = miniSaveTicket(),
 ): Promise<boolean> {
-  ensureMiniAuthCleanup();
   const normalizedUserId = userId || 'local';
   const key = miniAccountKey(normalizedUserId, figure);
-  const startedAt = epoch;
   try {
     return await inOrder(async () => {
-      if (startedAt !== epoch) return false;
+      if (ticket !== epoch) return false;
       await store.deleteOtherUsers(normalizedUserId);
-      if (startedAt !== epoch) return false;
+      if (ticket !== epoch) return false;
       await store.put({
         accountKey: key,
         userId: normalizedUserId,
@@ -237,7 +242,7 @@ export async function saveMiniStatue(
         savedAt: Date.now(),
       });
       // 저장하는 사이 계정이 바뀌었으면 바로 뒤에 줄 선 비우기가 지운다
-      return startedAt === epoch;
+      return ticket === epoch;
     });
   } catch {
     return false;
