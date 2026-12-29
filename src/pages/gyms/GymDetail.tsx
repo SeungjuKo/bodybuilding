@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { MachineIcon } from '../../components/MachineIcon';
 import { MorphIcon, useMorphConfirm } from '../../components/MorphIcon';
+import { BlockOwnerSheet, MoreMenu, ReportSheet } from '../../components/ReportSheet';
 import { PageHead } from '../../components/ui';
 import { rpcErrorKo } from '../../data/authErrors';
 import { cloud, type GymMachine, type GymOverview } from '../../data/cloud';
@@ -35,6 +36,9 @@ export function GymDetail() {
 
   const [selectedMachine, setSelectedMachine] = useState<GymMachine | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  const [reportReady, setReportReady] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [blockOpen, setBlockOpen] = useState(false);
 
   const [renaming, setRenaming] = useState(false);
   const [renameText, setRenameText] = useState('');
@@ -64,6 +68,8 @@ export function GymDetail() {
   useEffect(() => {
     setSelectedMachine(null);
     setAddOpen(false);
+    setReportOpen(false);
+    setBlockOpen(false);
     setRenaming(false);
     setMsg(null);
     setErrMsg(null);
@@ -76,6 +82,7 @@ export function GymDetail() {
     setOverview(undefined);
     setMachines([]);
     setInviteCode(null);
+    setReportReady(false);
     try {
       const list = await cloud.gymOverview();
       if (!loadGuardRef.current.isCurrent(ticket)) return;
@@ -86,15 +93,17 @@ export function GymDetail() {
         setInviteCode(null);
         return;
       }
-      const [ms, code] = await Promise.all([
+      const [ms, code, canReport] = await Promise.all([
         cloud.gymMachines(id),
         found.isOwner ? cloud.gymInviteCode(id) : Promise.resolve(null),
+        found.isOwner ? Promise.resolve(false) : cloud.contentReportReady(),
       ]);
       if (!loadGuardRef.current.isCurrent(ticket)) return;
       setOverview(found);
       setRenameText(found.name);
       setMachines(ms);
       setInviteCode(code);
+      setReportReady(canReport);
     } catch (e) {
       if (!loadGuardRef.current.isCurrent(ticket)) return;
       setLoadErr(rpcErrorKo(e));
@@ -307,6 +316,14 @@ export function GymDetail() {
             <button type="button" className="btn small primary" onClick={() => setAddOpen(true)}>
               <span className="t-cap">기구 더하기</span>
             </button>
+          ) : reportReady ? (
+            <MoreMenu
+              label="헬스장 더보기"
+              items={[
+                { label: '신고', onClick: () => setReportOpen(true) },
+                { label: '헬스장 주인 차단', danger: true, onClick: () => setBlockOpen(true) },
+              ]}
+            />
           ) : undefined
         }
       />
@@ -501,6 +518,7 @@ export function GymDetail() {
           gymId={id}
           machine={selectedMachine}
           isOwner={isOwner}
+          canReport={!isOwner && reportReady}
           access={access}
           userId={userId}
           initialPhotoUrl={
@@ -516,7 +534,36 @@ export function GymDetail() {
             setMachines((prev) => prev.filter((m) => m.id !== deletedId));
             setSelectedMachine(null);
           }}
+          onLeftGym={() => nav('/gyms', { replace: true })}
           onClose={() => setSelectedMachine(null)}
+        />
+      )}
+
+      {reportOpen && (
+        <ReportSheet
+          title="헬스장 신고"
+          targetLabel={overview.name}
+          onSubmit={(reason, detail) => cloud.reportGym(id, reason, detail)}
+          onClose={() => setReportOpen(false)}
+        />
+      )}
+
+      {blockOpen && (
+        <BlockOwnerSheet
+          title="헬스장 주인 차단"
+          question={`‘${overview.name}’ 헬스장의 주인을 차단하고 나갈까요?`}
+          effects={[
+            '이 헬스장에서 즉시 나가게 됩니다.',
+            '같은 사람이 주인인 다른 헬스장이나 방장인 그룹에서도 함께 나갑니다.',
+            '차단한 사람의 초대 코드로는 다시 들어갈 수 없습니다.',
+            '서로의 기록 공유와 댓글도 함께 끊어집니다.',
+            '설정 > 차단한 사람에서 언제든 차단을 해제할 수 있습니다.',
+          ]}
+          onConfirm={async () => {
+            await cloud.blockGymOwner(id);
+            nav('/gyms', { replace: true });
+          }}
+          onClose={() => setBlockOpen(false)}
         />
       )}
 

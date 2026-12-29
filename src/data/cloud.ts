@@ -1,5 +1,5 @@
 // 공유·그룹·탈퇴처럼 내 기록 저장소 밖의 서버 기능
-import { db, inn } from './supabaseRepo';
+import { db, isUnavailableRpcError, inn } from './supabaseRepo';
 
 export interface Peer {
   userId: string;
@@ -186,6 +186,32 @@ export const cloud = {
     return unwrap(await db().rpc('report_comment', {
       p_comment_id: commentId, p_reason: reason, p_detail: detail ?? '',
     })) as string;
+  },
+  async contentReportReady(): Promise<boolean> {
+    const { data, error } = await db().rpc('content_report_ready');
+    if (error) {
+      if (isUnavailableRpcError(error)) return false;
+      return false;
+    }
+    return Boolean(data);
+  },
+  async reportGym(gymId: string, reason: ReportReason, detail?: string): Promise<string> {
+    return unwrap(await db().rpc('report_gym', {
+      p_gym_id: gymId, p_reason: reason, p_detail: detail ?? '',
+    })) as string;
+  },
+  async reportGymMachine(machineId: string, reason: ReportReason, detail?: string): Promise<string> {
+    return unwrap(await db().rpc('report_gym_machine', {
+      p_machine_id: machineId, p_reason: reason, p_detail: detail ?? '',
+    })) as string;
+  },
+  async reportGroup(groupId: string, reason: ReportReason, detail?: string): Promise<string> {
+    return unwrap(await db().rpc('report_group', {
+      p_group_id: groupId, p_reason: reason, p_detail: detail ?? '',
+    })) as string;
+  },
+  async blockGymOwner(gymId: string): Promise<void> {
+    unwrap(await db().rpc('block_gym_owner', { p_gym_id: gymId }));
   },
   async blockUser(targetId: string): Promise<void> {
     unwrap(await db().rpc('block_user', { p_target: targetId }));

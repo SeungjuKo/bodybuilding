@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MachineIcon } from '../../components/MachineIcon';
+import { BlockOwnerBody, MoreMenu, ReportFormBody } from '../../components/ReportSheet';
 import { Sheet } from '../../components/ui';
 import { rpcErrorKo } from '../../data/authErrors';
 import { cloud, type GymMachine } from '../../data/cloud';
@@ -13,26 +14,31 @@ export function MachineDetailSheet({
   gymId,
   machine,
   isOwner,
+  canReport = false,
   access,
   userId,
   initialPhotoUrl,
   onUpdated,
   onDeleted,
+  onLeftGym,
   onClose,
 }: {
   gymId: string;
   machine: GymMachine;
   isOwner: boolean;
+  canReport?: boolean;
   access: MachinePhotoAccess;
   userId: string | null;
   initialPhotoUrl?: string;
   onUpdated: (next: GymMachine) => void;
   onDeleted: (machineId: string) => void;
+  onLeftGym?: () => void;
   onClose: () => void;
 }) {
   const nav = useNavigate();
   const { snap } = useStore();
   const [editing, setEditing] = useState(false);
+  const [subView, setSubView] = useState<'report' | 'block' | null>(null);
   const [name, setName] = useState(machine.name);
   const [muscleGroup, setMuscleGroup] = useState(machine.muscleGroup ?? TOPSET_GROUPS[0].code);
   const [label, setLabel] = useState(machine.label);
@@ -52,6 +58,7 @@ export function MachineDetailSheet({
     setLabel(machine.label);
     setGuide(machine.guide);
     setEditing(false);
+    setSubView(null);
     setErr(null);
     setPhotoUrl(initialPhotoUrl ?? null);
     setPhotoFailed(false);
@@ -157,9 +164,54 @@ export function MachineDetailSheet({
     gymGroupLabel(machine.muscleGroup) || null,
   ].filter(Boolean);
 
+  const sheetTitle = editing
+    ? '기구 고치기'
+    : subView === 'report'
+      ? '기구 신고'
+      : subView === 'block'
+        ? '헬스장 주인 차단'
+        : machine.name;
+
   return (
-    <Sheet title={editing ? '기구 고치기' : machine.name} onClose={onClose}>
-      {editing ? (
+    <Sheet
+      title={sheetTitle}
+      onClose={onClose}
+      right={
+        !isOwner && !editing && !subView && canReport ? (
+          <MoreMenu
+            label="기구 더보기"
+            items={[
+              { label: '신고', onClick: () => setSubView('report') },
+              { label: '헬스장 주인 차단', danger: true, onClick: () => setSubView('block') },
+            ]}
+          />
+        ) : undefined
+      }
+    >
+      {subView === 'report' ? (
+        <ReportFormBody
+          targetLabel={machine.label ? `${machine.name} (${machine.label})` : machine.name}
+          onSubmit={(reason, detail) => cloud.reportGymMachine(machine.id, reason, detail)}
+          onClose={() => setSubView(null)}
+        />
+      ) : subView === 'block' ? (
+        <BlockOwnerBody
+          question="이 헬스장의 주인을 차단하고 나갈까요?"
+          effects={[
+            '이 헬스장에서 즉시 나가게 됩니다.',
+            '같은 사람이 주인인 다른 헬스장이나 방장인 그룹에서도 함께 나갑니다.',
+            '차단한 사람의 초대 코드로는 다시 들어갈 수 없습니다.',
+            '서로의 기록 공유와 댓글도 함께 끊어집니다.',
+            '설정 > 차단한 사람에서 언제든 차단을 해제할 수 있습니다.',
+          ]}
+          onConfirm={async () => {
+            await cloud.blockGymOwner(gymId);
+            onClose();
+            onLeftGym?.();
+          }}
+          onClose={() => setSubView(null)}
+        />
+      ) : editing ? (
         <form onSubmit={handleSave} className="gym-sheet" style={{ display: 'grid', gap: 10 }}>
           <label className="field">
             <span>기구 이름 *</span>
