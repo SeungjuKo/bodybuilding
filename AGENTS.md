@@ -15,7 +15,7 @@ Claude=리드·DB·배포, Codex=기능·리뷰, Antigravity=UI·QA · 브랜치
 |---|---|
 | `src/domain/` (계산 규칙·목록) | Codex (Claude 리뷰) |
 | `src/data/` (저장소·스토어·동기화) | Claude |
-| `src/pages/`, `src/components/`, `src/styles.css` | Antigravity (기능 로직은 Codex) |
+| `src/pages/`, `src/components/`, `src/styles.css`, `src/styles/` | Antigravity (기능 로직은 Codex) |
 | `supabase/migrations/`, `supabase/tests/` | Claude(리드만) |
 | `public/`, `scripts/`, `.github/workflows/` | Claude |
 
