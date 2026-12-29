@@ -202,12 +202,15 @@ export function mount(canvas: HTMLCanvasElement, options: MountOptions): Mounted
     },
     setTheme,
     face: stage.face,
+    setPaused: stage.setPaused,
     async snapshot(snapshotOptions = {}) {
       await gate.wait;
       const materials = meshes.map((mesh) => mesh.material);
       const theme = stage.theme;
+      const shown = levels;
       return stage.shoot(snapshotOptions, {
         begin(shotTheme) {
+          levels = snapshotOptions.levels ?? shown;
           syncMorphs(1);
           applyTheme(shotTheme);
         },
@@ -217,6 +220,7 @@ export function mount(canvas: HTMLCanvasElement, options: MountOptions): Mounted
           meshes.forEach((mesh, i) => { mesh.material = maskMaterials[i]; });
         },
         end() {
+          levels = shown;
           if (contactMesh) contactMesh.visible = true;
           meshes.forEach((mesh, i) => { mesh.material = materials[i]; });
           applyTheme(theme);

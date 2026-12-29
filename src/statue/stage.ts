@@ -15,6 +15,8 @@ export interface MountOptions {
 }
 
 export interface SnapshotOptions {
+  /** 화면에 보이는 모습과 다른 크기로 찍을 때 */
+  levels?: StatueLevels;
   width?: number;
   height?: number;
   quality?: number;
@@ -36,6 +38,8 @@ export interface MountedFigure {
   setRest?: (next: number) => void;
   setTheme: (next: Theme) => void;
   face: (angle: number) => void;
+  /** 확인창에 가려진 동안 그리기를 멈춘다 */
+  setPaused: (next: boolean) => void;
   snapshot: (options?: SnapshotOptions) => Promise<StatueSnapshot>;
   capture: () => string | null;
   dispose: () => void;
@@ -246,16 +250,17 @@ export function createStage(canvas: HTMLCanvasElement, look: StageLook, firstThe
   let floor: THREE.Mesh<THREE.PlaneGeometry, THREE.ShadowMaterial> | undefined;
   let frame = 0;
   let onScreen = true;
+  let paused = false;
   let targetAngle = look.angle;
   let drag: { id: number; x: number; moved: number } | undefined;
 
   function requestRender() {
-    if (renderer && !frame && onScreen && !abort.signal.aborted && !document.hidden) frame = requestAnimationFrame(run);
+    if (renderer && !frame && onScreen && !paused && !abort.signal.aborted && !document.hidden) frame = requestAnimationFrame(run);
   }
 
   function run(now: number) {
     frame = 0;
-    if (!renderer || !onScreen || document.hidden) return;
+    if (!renderer || !onScreen || paused || document.hidden) return;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (!width || !height) return;
@@ -273,7 +278,7 @@ export function createStage(canvas: HTMLCanvasElement, look: StageLook, firstThe
   }
 
   function pauseOrResume() {
-    if (document.hidden || !onScreen) {
+    if (document.hidden || !onScreen || paused) {
       cancelAnimationFrame(frame);
       frame = 0;
     } else requestRender();
@@ -426,6 +431,10 @@ export function createStage(canvas: HTMLCanvasElement, look: StageLook, firstThe
     applyTheme,
     lightUp,
     face,
+    setPaused(next: boolean) {
+      paused = next;
+      pauseOrResume();
+    },
     stepTurn,
     requestRender,
     dispose,

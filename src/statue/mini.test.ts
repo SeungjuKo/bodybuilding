@@ -102,6 +102,36 @@ describe('아미노풀 작은 석상 규칙', () => {
     expect(store.rows.size).toBe(0);
   });
 
+  it('저장하는 도중 로그아웃하면 앞 계정의 그림이 남지 않는다', async () => {
+    const store = createMemoryStore();
+    const put = store.put;
+    let started!: () => void;
+    let release!: () => void;
+    const putting = new Promise<void>((resolve) => { started = resolve; });
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    store.put = async (entry) => {
+      started();
+      await gate;
+      await put(entry);
+    };
+    const blob = new Blob(['ok'], { type: 'image/webp' });
+    const shot = { levels: makeLevels(42), footRatio: 0.92, headRatio: 0.04, image: blob, mask: blob };
+
+    const saving = saveMiniStatue('user-a', 'male', shot, store);
+    await putting;
+    const waiting = saveMiniStatue('user-a', 'female', shot, store);
+    const clearing = clearMiniStatueCache(store);
+    release();
+    await clearing;
+    expect(await saving).toBe(false);
+    expect(await waiting).toBe(false);
+    expect(store.rows.size).toBe(0);
+
+    // 새로 로그인한 계정은 그대로 저장된다
+    expect(await saveMiniStatue('user-b', 'male', shot, store)).toBe(true);
+    expect([...store.rows.values()].map((row) => row.userId)).toEqual(['user-b']);
+  });
+
   it('저장소가 막혀 실패해도 예외 없이 안전하게 동작한다', async () => {
     const broken = createMemoryStore(true);
     const blob = new Blob(['x'], { type: 'image/webp' });

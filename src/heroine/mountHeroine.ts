@@ -269,6 +269,7 @@ export function mount(canvas: HTMLCanvasElement, options: MountOptions): Mounted
       stage.requestRender();
     },
     face: stage.face,
+    setPaused: stage.setPaused,
     capture() {
       if (!ready || stage.signal.aborted) return null;
       // 눈을 감거나 손을 흔드는 순간이 찍히지 않게 한다
@@ -281,10 +282,12 @@ export function mount(canvas: HTMLCanvasElement, options: MountOptions): Mounted
       await gate.wait;
       const materials = PART_NAMES.map((name) => meshes[name].material);
       const theme = stage.theme;
+      const shown = levels;
       const spare: { dispose: () => void }[] = [];
       try {
         return await stage.shoot(snapshotOptions, {
           begin(shotTheme) {
+            levels = snapshotOptions.levels ?? shown;
             sync(true);
             applyTheme(shotTheme);
             floorShadows.visible = false;
@@ -329,6 +332,7 @@ export function mount(canvas: HTMLCanvasElement, options: MountOptions): Mounted
             for (const name of PART_NAMES) meshes[name].material = paint[TINTED[name] ?? 'none'];
           },
           end() {
+            levels = shown;
             PART_NAMES.forEach((name, i) => { meshes[name].material = materials[i]; });
             if (footShadow) footShadow.visible = floorShadows.visible = true;
             applyTheme(theme);

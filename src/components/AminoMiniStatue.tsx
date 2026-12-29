@@ -38,19 +38,17 @@ function decodeImageUrl(url: string): Promise<HTMLImageElement | null> {
   });
 }
 
-async function fetchImageUrl(url: string, signal: AbortSignal): Promise<{ url: string; el: HTMLImageElement } | null> {
+async function fetchImageUrl(url: string, signal: AbortSignal, objectUrls: string[]): Promise<{ url: string; el: HTMLImageElement } | null> {
   try {
     const res = await fetch(url, { signal });
     if (!res.ok) return null;
     const blob = await res.blob();
     if (signal.aborted || blob.size === 0) return null;
     const objUrl = URL.createObjectURL(blob);
+    // 만들자마자 맡겨야 도중에 화면이 닫혀도 함께 정리된다
+    objectUrls.push(objUrl);
     const el = await decodeImageUrl(objUrl);
-    if (!el || signal.aborted) {
-      URL.revokeObjectURL(objUrl);
-      return null;
-    }
-    return { url: objUrl, el };
+    return el && !signal.aborted ? { url: objUrl, el } : null;
   } catch {
     return null;
   }
@@ -109,11 +107,9 @@ export function AminoMiniStatue({
       }
 
       const [imgRes, maskRes] = await Promise.all([
-        fetchImageUrl(fallbackAsset.image, controller.signal),
-        fetchImageUrl(fallbackAsset.mask, controller.signal),
+        fetchImageUrl(fallbackAsset.image, controller.signal, objectUrls),
+        fetchImageUrl(fallbackAsset.mask, controller.signal, objectUrls),
       ]);
-      if (imgRes) objectUrls.push(imgRes.url);
-      if (maskRes) objectUrls.push(maskRes.url);
       if (controller.signal.aborted) return;
 
       if (imgRes && maskRes) {
@@ -148,8 +144,11 @@ export function AminoMiniStatue({
     }
   }, [loaded, low]);
 
-  // 그림을 다 만든 뒤에만 SVG 사람을 치운다
-  useEffect(() => { onReadyChange(buffers !== null); }, [buffers, onReadyChange]);
+  // 그림을 다 만든 뒤에만 SVG 사람을 치운다. 계정이 바뀌어 새로 열리면 그리기 전에 되돌린다
+  useLayoutEffect(() => {
+    onReadyChange(buffers !== null);
+    return () => onReadyChange(false);
+  }, [buffers, onReadyChange]);
 
   const targetRatio = maxG > 0 ? Math.max(0, Math.min(1, poolG / maxG)) : 0;
 

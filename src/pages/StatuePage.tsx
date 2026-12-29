@@ -119,8 +119,8 @@ export function StatuePage() {
   const latestLevels = useRef(levels);
   const latestRest = useRef(rest);
   const currentLevels = useMemo(() => statueLevels(current), [current]);
-  const latestCurrentLevels = useRef(currentLevels);
-  latestCurrentLevels.current = currentLevels;
+  const covered = confirmOpen && !statueStart;
+  const latestCovered = useRef(covered);
 
   useEffect(() => {
     const previous = document.title;
@@ -152,23 +152,10 @@ export function StatuePage() {
         onReady: () => {
           if (!active) return;
           setStatus('ready');
-          const captured = latestCurrentLevels.current;
-          requestAnimationFrame(() => {
-            if (!active) return;
-            void instance.snapshot().then((shot) => {
-              if (!active) return;
-              return saveMiniStatue(userId, figure, {
-                levels: captured,
-                footRatio: shot.footRatio,
-                headRatio: shot.headRatio,
-                image: shot.image,
-                mask: shot.mask,
-              });
-            }).catch(() => {});
-          });
         },
         onError: () => { if (active) setStatus('error'); },
       });
+      instance.setPaused(latestCovered.current);
       statue.current = instance;
     }).catch(() => {
       if (active) {
@@ -182,7 +169,34 @@ export function StatuePage() {
       statue.current?.dispose();
       statue.current = null;
     };
-  }, [attempt, figure, userId]);
+  }, [attempt, figure]);
+
+  // 아미노풀에 쓸 작은 그림. 화면에 고르는 중인 모습이 떠 있어도 오늘 기록의 크기로 찍는다
+  useEffect(() => {
+    if (status !== 'ready' || readOnly) return;
+    let active = true;
+    const frame = requestAnimationFrame(() => {
+      void statue.current?.snapshot({ levels: currentLevels }).then((shot) => {
+        if (!active) return;
+        return saveMiniStatue(userId, figure, {
+          levels: currentLevels,
+          footRatio: shot.footRatio,
+          headRatio: shot.headRatio,
+          image: shot.image,
+          mask: shot.mask,
+        });
+      }).catch(() => {});
+    });
+    return () => {
+      active = false;
+      cancelAnimationFrame(frame);
+    };
+  }, [status, readOnly, userId, figure, currentLevels]);
+
+  useEffect(() => {
+    latestCovered.current = covered;
+    statue.current?.setPaused(covered);
+  }, [covered]);
 
   useEffect(() => {
     if (replayFrom === null || !range) return;
@@ -217,13 +231,13 @@ export function StatuePage() {
   useEffect(() => {
     const dlg = confirmDialogRef.current;
     if (!dlg) return;
-    if (confirmOpen && !statueStart) {
+    if (covered) {
       if (!dlg.open) dlg.showModal();
       retryBtnRef.current?.focus();
     } else if (dlg.open) {
       dlg.close();
     }
-  }, [confirmOpen, statueStart]);
+  }, [covered]);
 
   function applyPreset(value: number) {
     facedPartRef.current = null;

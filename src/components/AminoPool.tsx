@@ -167,6 +167,7 @@ export function AminoPool({ className }: { className?: string }) {
       {!miniReady && <FallbackSvg figureKey={figureKey} poolG={state.poolG} low={low} grams={grams} />}
       {MiniView && !readOnly && (
         <MiniView
+          key={`${userId ?? 'local'}:${figureKey}`}
           figureKey={figureKey}
           poolG={state.poolG}
           maxG={AMINO_MAX}
