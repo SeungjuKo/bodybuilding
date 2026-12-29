@@ -95,7 +95,12 @@ export interface DayTotals {
   source: 'foods' | 'legacy' | 'none';
 }
 
+// 스토어는 행을 추가하거나 수정·삭제할 때 해당 목록을 교체한다.
+const foodIndexes = new WeakMap<Food[], Map<string, Food[]>>();
+
 export function indexFoods(foods: Food[]): Map<string, Food[]> {
+  const cached = foodIndexes.get(foods);
+  if (cached) return cached;
   const m = new Map<string, Food[]>();
   for (const f of foods) {
     const arr = m.get(f.dailyId);
@@ -103,6 +108,7 @@ export function indexFoods(foods: Food[]): Map<string, Food[]> {
     else m.set(f.dailyId, [f]);
   }
   for (const arr of m.values()) arr.sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+  foodIndexes.set(foods, m);
   return m;
 }
 
@@ -170,11 +176,11 @@ export interface LedgerEntry {
 }
 
 /** 목표별 날짜순 적립 내역 (오늘까지). 화면은 이 결과를 한 번 계산해 재사용한다. */
-export function buildLedger(snap: Snapshot, today: string): Map<string, LedgerEntry[]> {
-  const foodsBy = indexFoods(snap.foods);
-  const days = [...snap.dailies].sort((a, b) => (a.localDate < b.localDate ? -1 : 1));
+export function buildLedger({ foods, dailies, goals }: Pick<Snapshot, 'foods' | 'dailies' | 'goals'>, today: string): Map<string, LedgerEntry[]> {
+  const foodsBy = indexFoods(foods);
+  const days = [...dailies].sort((a, b) => (a.localDate < b.localDate ? -1 : 1));
   const out = new Map<string, LedgerEntry[]>();
-  for (const g of snap.goals) {
+  for (const g of goals) {
     const end = minDate(today, g.endDate);
     let acc = 0;
     const entries: LedgerEntry[] = [];
@@ -204,13 +210,18 @@ export function accruedFromLedger(ledger: Map<string, LedgerEntry[]>, goalId: st
 
 // ── 운동 부위 ─────────────────────────────────────────
 
-export function musclesByDaily(snap: Snapshot): Map<string, string[]> {
+const muscleIndexes = new WeakMap<Snapshot['dailyMuscles'], Map<string, string[]>>();
+
+export function musclesByDaily({ dailyMuscles }: Pick<Snapshot, 'dailyMuscles'>): Map<string, string[]> {
+  const cached = muscleIndexes.get(dailyMuscles);
+  if (cached) return cached;
   const m = new Map<string, string[]>();
-  for (const dm of snap.dailyMuscles) {
+  for (const dm of dailyMuscles) {
     const arr = m.get(dm.dailyId);
     if (arr) arr.push(dm.muscleCode);
     else m.set(dm.dailyId, [dm.muscleCode]);
   }
+  muscleIndexes.set(dailyMuscles, m);
   return m;
 }
 
@@ -235,9 +246,30 @@ export function recoveryFor(snap: Snapshot, group: string, date: string, today: 
     if (d.localDate > date || d.localDate > today) continue;
     if (codes.some((c) => groupOf(c) === group) && (!last || d.localDate > last)) last = d.localDate;
   }
+  return elapsedRecovery(date, last);
+}
+
+function elapsedRecovery(date: string, last: string | null): Recovery {
   if (!last) return { kind: 'first' };
   const days = diffDays(date, last);
   return { kind: 'elapsed', days, level: days <= 2 ? 'red' : days === 3 ? 'yellow' : 'green' };
+}
+
+/** 오늘 운동한 부위와 각 부위의 마지막 운동일을 일지 한 번으로 찾는다. */
+export function todayRecovery(dailies: DailyLog[], mus: Map<string, string[]>, today: string) {
+  const lastByGroup = new Map<string, string>();
+  for (const { id, localDate } of dailies) {
+    if (localDate > today) continue;
+    for (const code of mus.get(id) ?? []) {
+      const group = groupOf(code);
+      if (localDate > (lastByGroup.get(group) ?? '')) lastByGroup.set(group, localDate);
+    }
+  }
+  return STAT_GROUPS.map((g) => {
+    const last = lastByGroup.get(g.code) ?? null;
+    const r: Recovery = last === today ? { kind: 'same-day' } : elapsedRecovery(today, last);
+    return { g, r };
+  });
 }
 
 // ── 통계 ─────────────────────────────────────────────
@@ -625,14 +657,17 @@ export function estimateMaintenance(snap: Snapshot, today: string, goal: Goal | 
 
 /** 오늘 아직 안 한 부위 중 오래 쉰 순서 (4일 이상 → 3일). 한 번도 안 한 부위는 맨 뒤 */
 export function recommendGroups(snap: Snapshot, today: string, limit = 2, mus = musclesByDaily(snap)): string[] {
-  const rows = STAT_GROUPS.map((g) => ({ code: g.code, r: recoveryFor(snap, g.code, today, today, undefined, mus) }));
+  return recommendFromRecovery(todayRecovery(snap.dailies, mus, today), limit);
+}
+
+export function recommendFromRecovery(rows: { g: { code: string }; r: Recovery }[], limit = 2): string[] {
   if (rows.some((x) => x.r.kind === 'elapsed' || x.r.kind === 'same-day') === false) return [];
   const ready = rows
     .filter((x) => x.r.kind === 'elapsed' && x.r.days >= 3)
     .sort((a, b) => (b.r.kind === 'elapsed' ? b.r.days : 0) - (a.r.kind === 'elapsed' ? a.r.days : 0));
   const firsts = rows.filter((x) => x.r.kind === 'first');
   const green = ready.filter((x) => x.r.kind === 'elapsed' && x.r.days >= 4);
-  return (green.length ? green : ready).concat(green.length >= limit ? [] : firsts).slice(0, limit).map((x) => x.code);
+  return (green.length ? green : ready).concat(green.length >= limit ? [] : firsts).slice(0, limit).map((x) => x.g.code);
 }
 
 export interface RecentPR {
