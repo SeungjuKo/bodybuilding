@@ -20,8 +20,8 @@ async function api(path, init = {}) {
 }
 const inList = (ids) => `(${ids.map((i) => `"${i}"`).join(',')})`;
 
-export const TITLE = '단백질 보충 간격을 확인할 시간이에요';
-export const BODY = '설정한 추정 기준에 가까워져 약 30분 뒤 아미노풀 추정치가 비어요.';
+export const TITLE = '단백질 충전할 타이밍이 되었습니다';
+export const BODY = '30분 뒤 mTOR가 꺼지고 AMPK가 활성화 됩니다.';
 
 const now = new Date();
 // 알림을 켜 둔 사람 중 푸시 구독이 있는 사람
@@ -50,7 +50,7 @@ for (const p of profiles) {
   const left = Math.max(1, Math.round((emptyAt - now) / 60000));
   const payload = JSON.stringify({
     title: TITLE,
-    body: left >= 25 ? BODY : `설정한 추정 기준에 가까워져 약 ${left}분 뒤 아미노풀 추정치가 비어요.`,
+    body: left >= 25 ? BODY : `${left}분 뒤 mTOR가 꺼지고 AMPK가 활성화 됩니다.`,
     url: '/', tag: 'amino-pool',
   });
   for (const s of subs.filter((x) => x.user_id === p.user_id)) {

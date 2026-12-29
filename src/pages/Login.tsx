@@ -23,7 +23,7 @@ export function Login() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!supabase) return;
-    if (mode === 'up' && !agree) return setMsg({ text: '만 14세 이상이며 이용약관과 개인정보 처리방침에 동의해야 가입할 수 있습니다.' });
+    if (mode === 'up' && !agree) return setMsg({ text: '만 14세 이상이며 이용약관과 개인정보 수집·이용에 동의해야 가입할 수 있습니다.' });
     if (mode === 'up' && password.length < 8) return setMsg({ text: '비밀번호는 8자 이상으로 정하세요.' });
     if (captchaEnabled && !captcha) return setMsg({ text: '봇 확인을 마쳐 주세요.' });
     setBusy(true);
@@ -78,7 +78,7 @@ export function Login() {
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
               <span>
                 만 14세 이상이며 <Link to="/terms" target="_blank" className="link">이용약관</Link>과{' '}
-                <Link to="/privacy" target="_blank" className="link">개인정보 처리방침</Link>에 동의합니다 (필수).
+                <Link to="/privacy" target="_blank" className="link">개인정보 수집·이용</Link>에 동의합니다 (필수).
                 이메일과 직접 입력한 체중·식단·운동 기록을 기록 보관 목적으로 저장합니다.
               </span>
             </label>
