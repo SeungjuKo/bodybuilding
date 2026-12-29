@@ -28,6 +28,11 @@ const RED: Rgb = [214, 74, 58];
 const DEEP: Rgb = [92, 30, 14];
 const SHINE: Rgb = [255, 246, 226];
 
+// 캐릭터는 얼굴이 탁해지지 않게 꿀색까지만 짙어지고, 옷은 맨살로 보이지 않게 한 단계 짙은 색을 쓴다
+const TONED_DEPTH = 0.6;
+const TONED_CLOTH_LIFT = 0.3;
+const TONED_CLOTH_DIM = 0.92;
+
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
@@ -129,7 +134,18 @@ export function buildMiniCompositeBuffers(
   // 몸에서 실제로 쓰인 밝기 폭을 0~1로 편다
   const histogram = new Uint32Array(256);
   let count = 0;
-  const luma = (i: number) => 0.299 * stone[i] + 0.587 * stone[i + 1] + 0.114 * stone[i + 2];
+  // 옷 색이 있는 캐릭터는 마스크의 초록에 색을 뺀 명암을 따로 담아 온다(파랑 0이 표시)
+  let plain = 0;
+  let solid = 0;
+  for (let i = 0; i < stone.length; i += 4) {
+    if (paint.data[i + 3] < 200) continue;
+    solid++;
+    if (paint.data[i + 2] < 128) plain++;
+  }
+  const toned = plain * 2 > solid;
+  const luma = (i: number) => toned
+    ? paint.data[i + 1]
+    : 0.299 * stone[i] + 0.587 * stone[i + 1] + 0.114 * stone[i + 2];
   for (let i = 0; i < stone.length; i += 4) {
     if (paint.data[i + 3] < 200) continue;
     histogram[Math.round(luma(i))]++;
@@ -147,16 +163,19 @@ export function buildMiniCompositeBuffers(
   const bright = Math.max(dark + 24, at(0.99));
 
   for (let y = 0; y < height; y++) {
-    const base = fillColor((footY - y) / (footY - headY), low);
+    const h = (footY - y) / (footY - headY);
+    const base = fillColor(toned ? h * TONED_DEPTH : h, low);
+    const clothBase = toned ? fillColor(h * TONED_DEPTH + TONED_CLOTH_LIFT, low) : base;
     for (let x = 0; x < width; x++) {
       const i = (y * width + x) * 4;
       const cover = paint.data[i + 3];
       if (!cover) continue;
       const cloth = paint.data[i] < 128;
-      const [r, g, b] = shadeAmber(base, (luma(i) - dark) / (bright - dark), cloth);
-      paint.data[i] = r;
-      paint.data[i + 1] = g;
-      paint.data[i + 2] = b;
+      const [r, g, b] = shadeAmber(cloth ? clothBase : base, (luma(i) - dark) / (bright - dark), cloth && !toned);
+      const dim = cloth && toned ? TONED_CLOTH_DIM : 1;
+      paint.data[i] = r * dim;
+      paint.data[i + 1] = g * dim;
+      paint.data[i + 2] = b * dim;
       glow.data[i] = 255;
       glow.data[i + 1] = low ? 214 : 244;
       glow.data[i + 2] = low ? 204 : 214;

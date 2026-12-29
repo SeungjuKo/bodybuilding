@@ -1,5 +1,6 @@
-// 미리 찍은 작은 석상 그림(0, 20, 40, 60, 80, 100)과 몸 마스크를 public/statue/mini/에 만든다.
-// mountStatue.ts의 snapshot()을 그대로 호출해 앱과 같은 각도·빛·재질로 찍는다.
+// 아미노풀에 쓸 작은 그림(0, 20, 40, 60, 80, 100)과 물드는 곳 마스크를 만든다.
+// 앱의 snapshot()을 그대로 호출해 같은 각도·빛·재질로 찍는다.
+// 쓰는 법: node scripts/make-mini-statues.mjs <male|female> [Playwright 경로]
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -9,6 +10,13 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { createServer } from 'vite';
 
+const FIGURES = {
+  male: { module: '/src/statue/mountStatue.ts', out: 'public/statue/mini' },
+  female: { module: '/src/heroine/mountHeroine.ts', out: 'public/heroine/mini' },
+};
+const figure = process.argv[2];
+assert(Object.hasOwn(FIGURES, figure ?? ''), '첫 인자로 male이나 female을 적어 주세요.');
+
 const STEPS = [0, 20, 40, 60, 80, 100];
 const MAX_BYTES = 40 * 1024;
 const WIDTH = 400;
@@ -16,10 +24,10 @@ const HEIGHT = 640;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
-const outDir = resolve(root, 'public/statue/mini');
+const outDir = resolve(root, FIGURES[figure].out);
 
 const pwCandidates = [
-  process.argv[2],
+  process.argv[3],
   process.env.PLAYWRIGHT_PATH,
   resolve(root, 'node_modules/playwright'),
 ].filter(Boolean);
@@ -49,8 +57,8 @@ try {
   page.on('pageerror', (err) => console.error('[pageerror]', err));
 
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
-  const results = await page.evaluate(async ({ steps, width, height, maxBytes }) => {
-    const { mount } = await import('/src/statue/mountStatue.ts');
+  const results = await page.evaluate(async ({ module, steps, width, height, maxBytes }) => {
+    const { mount } = await import(module);
     const canvas = document.createElement('canvas');
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
@@ -75,7 +83,7 @@ try {
       levels: makeLevels(0),
       theme: 'light',
       onReady: () => resolveReady.res(),
-      onError: () => resolveReady.rej(new Error('석상 렌더링 오류')),
+      onError: () => resolveReady.rej(new Error('3D 렌더링 오류')),
     });
     await readyDone;
 
@@ -112,18 +120,18 @@ try {
       instance.dispose();
     }
     return output;
-  }, { steps: STEPS, width: WIDTH, height: HEIGHT, maxBytes: MAX_BYTES });
+  }, { module: FIGURES[figure].module, steps: STEPS, width: WIDTH, height: HEIGHT, maxBytes: MAX_BYTES });
 
   await mkdir(outDir, { recursive: true });
   const metrics = {};
   for (const item of results) {
-    assert.equal(item.imageType, 'image/webp', `male-${item.step} image type is ${item.imageType}`);
-    assert.equal(item.maskType, 'image/webp', `male-${item.step} mask type is ${item.maskType}`);
-    assert(item.imageSize <= MAX_BYTES, `male-${item.step}.webp 크기 초과: ${item.imageSize}`);
-    assert(item.maskSize <= MAX_BYTES, `male-${item.step}-mask.webp 크기 초과: ${item.maskSize}`);
+    assert.equal(item.imageType, 'image/webp', `${figure}-${item.step} image type is ${item.imageType}`);
+    assert.equal(item.maskType, 'image/webp', `${figure}-${item.step} mask type is ${item.maskType}`);
+    assert(item.imageSize <= MAX_BYTES, `${figure}-${item.step}.webp 크기 초과: ${item.imageSize}`);
+    assert(item.maskSize <= MAX_BYTES, `${figure}-${item.step}-mask.webp 크기 초과: ${item.maskSize}`);
 
-    await writeFile(resolve(outDir, `male-${item.step}.webp`), Buffer.from(item.imageB64, 'base64'));
-    await writeFile(resolve(outDir, `male-${item.step}-mask.webp`), Buffer.from(item.maskB64, 'base64'));
+    await writeFile(resolve(outDir, `${figure}-${item.step}.webp`), Buffer.from(item.imageB64, 'base64'));
+    await writeFile(resolve(outDir, `${figure}-${item.step}-mask.webp`), Buffer.from(item.maskB64, 'base64'));
     metrics[item.step] = {
       footRatio: item.footRatio,
       headRatio: item.headRatio,
@@ -131,7 +139,7 @@ try {
       maskBytes: item.maskSize,
     };
   }
-  console.log('미니 석상 6단계 생성 완료:', JSON.stringify(metrics, null, 2));
+  console.log(`${figure} 6단계 생성 완료:`, JSON.stringify(metrics, null, 2));
 } finally {
   await browser?.close();
   await server.close();

@@ -66,15 +66,8 @@ export function AminoMiniStatue({
   userId,
   onReadyChange,
 }: AminoMiniStatueProps) {
-  const catalogEntry = FIGURE_CATALOG[figureKey];
-  const currentLevels = useMemo(() => {
-    if (catalogEntry.kind !== 'mini') return null;
-    return statueLevels(muscleGrowth(snap, today));
-  }, [catalogEntry.kind, snap, today]);
-
-  const levelsKey = currentLevels
-    ? MUSCLE_GROUPS.map((group) => currentLevels[group].toFixed(2)).join(',')
-    : '';
+  const currentLevels = useMemo(() => statueLevels(muscleGrowth(snap, today)), [snap, today]);
+  const levelsKey = MUSCLE_GROUPS.map((group) => currentLevels[group].toFixed(2)).join(',');
   const latestLevels = useMemo(() => currentLevels, [levelsKey]);
 
   const [loaded, setLoaded] = useState<LoadedAssetImages | null>(null);
@@ -83,15 +76,10 @@ export function AminoMiniStatue({
   const rafRef = useRef(0);
 
   useEffect(() => {
-    if (catalogEntry.kind !== 'mini' || !latestLevels) {
-      setLoaded(null);
-      return;
-    }
-
     const controller = new AbortController();
     const objectUrls: string[] = [];
     const fallbackStep = pickMiniStep(latestLevels);
-    const fallbackAsset = catalogEntry.steps[fallbackStep];
+    const fallbackAsset = FIGURE_CATALOG[figureKey][fallbackStep];
 
     const resolveVisual = async () => {
       const saved = await loadMiniStatue(userId, figureKey);
@@ -149,7 +137,7 @@ export function AminoMiniStatue({
       controller.abort();
       for (const url of objectUrls) URL.revokeObjectURL(url);
     };
-  }, [catalogEntry, figureKey, latestLevels, userId]);
+  }, [figureKey, latestLevels, userId]);
 
   const buffers: MiniCompositeBuffers | null = useMemo(() => {
     if (!loaded) return null;

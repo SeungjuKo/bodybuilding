@@ -336,21 +336,25 @@ describe('public/sw.js 오프라인 새 판·캐시·푸시 검증', () => {
     expect((await h.dispatchFetch('/brands/cybex.png')).text).toBe('logo-v2');
   });
 
-  it('석상 화면과 렌더러는 화면을 열기 전에는 받지 않는다', async () => {
+  it('석상·캐릭터 화면과 렌더러는 화면을 열기 전에는 받지 않는다', async () => {
     const page = '/assets/StatuePage-V1.js';
     const style = '/assets/StatuePage-V1.css';
     const renderer = '/assets/mountStatue-V1.js';
+    const heroine = '/assets/mountHeroine-V1.js';
+    const stage = '/assets/figure-stage-V1.js';
     const h = createSwHarness({
       ...ALL_TEXTURES,
       '/index.html': '<script src="/assets/index-V1.js"></script>',
-      '/assets/index-V1.js': 'import("./StatuePage-V1.js"); /* assets/StatuePage-V1.css assets/mountStatue-V1.js */',
+      '/assets/index-V1.js': 'import("./StatuePage-V1.js"); /* assets/StatuePage-V1.css assets/mountStatue-V1.js assets/mountHeroine-V1.js assets/figure-stage-V1.js */',
       [page]: 'import("./mountStatue-V1.js");',
       [style]: 'body{}',
       [renderer]: '렌더러',
+      [heroine]: '캐릭터',
+      [stage]: '무대',
     });
     await h.dispatchLifecycle('install');
     const shell = h.store.get('shell-v4')!;
-    for (const path of [page, style, renderer]) {
+    for (const path of [page, style, renderer, heroine, stage]) {
       expect(await shell.match(path)).toBeUndefined();
       expect((await h.dispatchFetch(path)).res?.ok).toBe(true);
     }

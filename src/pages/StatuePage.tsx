@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PageHead } from '../components/ui';
-import { readBodyFigure } from '../data/bodyFigure';
+import { figureTitle, readBodyFigure, type BodyFigure } from '../data/bodyFigure';
 import { errMsg, useStore } from '../data/store';
 import { STAT_GROUPS } from '../domain/muscles';
 import {
@@ -10,20 +10,45 @@ import {
   type StatuePartCode,
   type StatueStartValues,
 } from '../domain/muscleGrowth';
-import { FIGURE_CATALOG } from '../statue/figureCatalog';
-import { growthStatus, historyDate, historyRange, statueLevels, type StatueLevels } from '../statue/history';
+import { growthStatus, historyDate, historyRange, restLevel, statueLevels, type StatueLevels } from '../statue/history';
 import { saveMiniStatue } from '../statue/miniCache';
-import type { mount } from '../statue/mountStatue';
+import type { MountedFigure } from '../statue/stage';
 import './StatuePage.css';
 
 const angles: Record<string, number> = { back: Math.PI, triceps: Math.PI, shoulders: Math.PI / 5 };
 const WARNING_TEXT = '한 번 정하면 다시 바꿀 수 없습니다. 그다음부터는 운동 기록으로만 변합니다.';
-const PRESETS: ReadonlyArray<{ label: string; value: number }> = [
-  { label: '마른 편', value: 15 },
-  { label: '보통', value: 35 },
-  { label: '탄탄한 편', value: 60 },
-  { label: '아주 큰 편', value: 85 },
-];
+const PRESET_VALUES = [15, 35, 60, 85] as const;
+const FIGURES: Record<BodyFigure, {
+  presets: readonly [string, string, string, string];
+  picture: string;
+  note: string;
+  loading: string;
+  failed: string;
+  empty: string;
+  preview: string;
+}> = {
+  male: {
+    presets: ['마른 편', '보통', '탄탄한 편', '아주 큰 편'],
+    picture: '운동 기록에 따라 일곱 부위가 변하는 대리석 석상',
+    note: '운동 기록의 꾸준함을 보여 주는 그림이며, 실제로 잰 근육량이 아닙니다.',
+    loading: '석상을 불러오는 중…',
+    failed: '석상을 표시하지 못했습니다.',
+    empty: '운동을 기록하면 석상이 자랍니다',
+    preview: '고른 모습의 석상 미리보기',
+  },
+  female: {
+    presets: ['가볍게 시작', '보통', '탄탄한 편', '아주 탄탄한 편'],
+    picture: '운동 기록에 따라 일곱 부위가 변하는 점토 캐릭터',
+    note: '운동 기록의 꾸준함을 보여 주는 그림이며, 실제로 잰 몸이 아닙니다.',
+    loading: '캐릭터를 불러오는 중…',
+    failed: '캐릭터를 표시하지 못했습니다.',
+    empty: '운동을 기록하면 캐릭터가 자랍니다',
+    preview: '고른 모습의 캐릭터 미리보기',
+  },
+};
+const loadFigure = (figure: BodyFigure) => figure === 'female'
+  ? import('../heroine/mountHeroine')
+  : import('../statue/mountStatue');
 
 function valuesToStatueLevels(values: StatueStartValues): StatueLevels {
   return {
@@ -50,6 +75,9 @@ function formatSaveError(err: unknown): string {
 
 export function StatuePage() {
   const { snap, today, userId, readOnly, statueStartAvailable, saveStatueStart } = useStore();
+  const [figure] = useState(readBodyFigure);
+  const text = FIGURES[figure];
+  const title = figureTitle(figure);
   const statueStart = readOnly ? null : (snap.statueStarts[0] ?? null);
   const canConfigureStart = !readOnly && statueStartAvailable && !statueStart;
   const datesByGroup = useMemo(() => trainedDates(snap, today), [snap, today]);
@@ -69,7 +97,7 @@ export function StatuePage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [conflictNotice, setConflictNotice] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const statue = useRef<ReturnType<typeof mount> | null>(null);
+  const statue = useRef<MountedFigure | null>(null);
   const reloadOnRetry = useRef(false);
   const confirmDialogRef = useRef<HTMLDialogElement>(null);
   const retryBtnRef = useRef<HTMLButtonElement>(null);
@@ -87,21 +115,25 @@ export function StatuePage() {
     () => (editingStart ? valuesToStatueLevels(draftValues) : statueLevels(growth)),
     [editingStart, draftValues, growth],
   );
+  const rest = useMemo(() => editingStart ? 0 : restLevel(growth), [editingStart, growth]);
   const latestLevels = useRef(levels);
+  const latestRest = useRef(rest);
   const currentLevels = useMemo(() => statueLevels(current), [current]);
   const latestCurrentLevels = useRef(currentLevels);
   latestCurrentLevels.current = currentLevels;
 
   useEffect(() => {
     const previous = document.title;
-    document.title = '내 석상';
+    document.title = title;
     return () => { document.title = previous; };
-  }, []);
+  }, [title]);
 
   useEffect(() => {
     latestLevels.current = levels;
+    latestRest.current = rest;
     statue.current?.setLevels(levels);
-  }, [levels]);
+    statue.current?.setRest?.(rest);
+  }, [levels, rest]);
 
   useEffect(() => {
     const target = canvas.current;
@@ -111,16 +143,15 @@ export function StatuePage() {
     const theme = () => dark.matches ? 'dark' : 'light';
     const changeTheme = () => statue.current?.setTheme(theme());
     dark.addEventListener('change', changeTheme);
-    void import('../statue/mountStatue').then(({ mount }) => {
+    void loadFigure(figure).then(({ mount }) => {
       if (!active) return;
       const instance = mount(target, {
         levels: latestLevels.current,
+        rest: latestRest.current,
         theme: theme(),
         onReady: () => {
           if (!active) return;
           setStatus('ready');
-          const figure = readBodyFigure();
-          if (FIGURE_CATALOG[figure].kind !== 'mini') return;
           const captured = latestCurrentLevels.current;
           requestAnimationFrame(() => {
             if (!active) return;
@@ -151,7 +182,7 @@ export function StatuePage() {
       statue.current?.dispose();
       statue.current = null;
     };
-  }, [attempt, userId]);
+  }, [attempt, figure, userId]);
 
   useEffect(() => {
     if (replayFrom === null || !range) return;
@@ -245,23 +276,23 @@ export function StatuePage() {
   }
 
   const dateLabel = date === today ? `오늘 · ${date}` : date;
-  const activePreset = PRESETS.find((p) => STAT_GROUPS.every((g) => draftValues[g.code as StatuePartCode] === p.value))?.value;
+  const activePreset = PRESET_VALUES.find((value) => STAT_GROUPS.every((g) => draftValues[g.code as StatuePartCode] === value));
 
   return (
     <>
-      <PageHead title="내 석상" back="/" />
+      <PageHead title={title} back="/" />
       <section className={`card statue-stage${editingStart ? ' is-configuring' : ''}`}>
         <canvas
           key={attempt}
           ref={canvas}
           role="img"
-          aria-label="운동 기록에 따라 일곱 부위가 변하는 대리석 석상"
+          aria-label={text.picture}
           aria-describedby="statue-note"
         />
-        {status === 'loading' && <p className="statue-overlay muted" role="status">석상을 불러오는 중…</p>}
+        {status === 'loading' && <p className="statue-overlay muted" role="status">{text.loading}</p>}
         {status === 'error' && (
           <div className="statue-overlay statue-error" role="status">
-            <p>석상을 표시하지 못했습니다.</p>
+            <p>{text.failed}</p>
             <button type="button" className="raised-btn" onClick={() => {
               if (reloadOnRetry.current) {
                 window.location.reload();
@@ -273,7 +304,7 @@ export function StatuePage() {
           </div>
         )}
       </section>
-      <p id="statue-note" className="statue-note muted">운동 기록의 꾸준함을 보여 주는 그림이며, 실제로 잰 근육량이 아닙니다.</p>
+      <p id="statue-note" className="statue-note muted">{text.note}</p>
       {conflictNotice && (
         <p className="banner" role="status">다른 기기에서 먼저 정한 시작 몸을 불러왔습니다.</p>
       )}
@@ -285,15 +316,15 @@ export function StatuePage() {
           <h2 id="statue-start-title">지금 내 몸과 비슷하게 맞춰 주세요</h2>
           <p className="statue-warning" role="note">{WARNING_TEXT}</p>
           <div className="statue-presets" role="group" aria-label="체형 한 번에 맞추기">
-            {PRESETS.map(({ label, value }) => (
+            {PRESET_VALUES.map((value, i) => (
               <button
-                key={label}
+                key={value}
                 type="button"
                 className={`raised-btn statue-preset${activePreset === value ? ' on' : ''}`}
                 aria-pressed={activePreset === value}
                 onClick={() => applyPreset(value)}
               >
-                <span className="t-cap">{label}</span>
+                <span className="t-cap">{text.presets[i]}</span>
               </button>
             ))}
           </div>
@@ -334,7 +365,7 @@ export function StatuePage() {
         </section>
       ) : (
         <>
-          {!statueStart && !hasRecords && <p className="statue-empty">운동을 기록하면 석상이 자랍니다</p>}
+          {!statueStart && !hasRecords && <p className="statue-empty">{text.empty}</p>}
           <section className="flat-panel statue-parts">
             <div className="section-row statue-parts-head">
               <h2>운동 부위</h2>
@@ -422,7 +453,7 @@ export function StatuePage() {
           <p className="statue-warning">{WARNING_TEXT}</p>
           <div className="statue-confirm-stage">
             {previewUrl ? (
-              <img src={previewUrl} alt="고른 모습의 석상 미리보기" />
+              <img src={previewUrl} alt={text.preview} />
             ) : (
               <div className="statue-confirm-summary" aria-label="고른 부위 크기">
                 {STAT_GROUPS.map(({ code, label }) => (

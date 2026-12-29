@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ComponentType } from 'react';
 import { Link } from 'react-router-dom';
-import { readBodyFigure, type BodyFigure } from '../data/bodyFigure';
+import { figureTitle, readBodyFigure, type BodyFigure } from '../data/bodyFigure';
 import { useAminoIntakes } from '../data/selectors';
 import { useStore } from '../data/store';
 import { AMINO_ALERT_G, AMINO_MAX, aminoPoolAt, type AminoState } from '../domain/aminoPool';
@@ -196,7 +196,7 @@ export function AminoPool({ className }: { className?: string }) {
         <Link
           to="/statue"
           className="amino-statue-link"
-          aria-label={`아미노풀 ${grams}g / ${AMINO_MAX}g · 내 석상 보기`}
+          aria-label={`아미노풀 ${grams}g / ${AMINO_MAX}g · ${figureTitle(figureKey)} 보기`}
         >
           {visualContent}
         </Link>

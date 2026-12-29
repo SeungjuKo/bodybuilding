@@ -81,6 +81,8 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'supabase', test: /node_modules[\\/]@supabase/ },
+            // 3D 화면을 열 때만 받는 묶음. sw.js가 이 이름으로 미리 받기에서 뺀다
+            { name: 'figure-stage', test: /node_modules[\\/]three[\\/]|src[\\/]statue[\\/](stage|modelFile)\.ts/ },
             { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ },
           ],
         },

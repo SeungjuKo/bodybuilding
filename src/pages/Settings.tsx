@@ -92,13 +92,13 @@ function BodyFigureSection() {
   const pick = (next: BodyFigure) => { writeBodyFigure(next); setValue(next); };
   return (
     <>
-      <div className="section-title">아미노풀 그림</div>
+      <div className="section-title">내 모습</div>
       <section className="card" style={{ display: 'grid', gap: 8 }}>
-        <div className="seg wide" role="group" aria-label="아미노풀 그림">
+        <div className="seg wide" role="group" aria-label="내 모습">
           <button type="button" className={value === 'male' ? 'on' : ''} aria-pressed={value === 'male'} onClick={() => pick('male')}><span className="t-cap">남자</span></button>
           <button type="button" className={value === 'female' ? 'on' : ''} aria-pressed={value === 'female'} onClick={() => pick('female')}><span className="t-cap">여자</span></button>
         </div>
-        <p className="muted" style={{ fontSize: 13, margin: 0 }}>그림만 바뀌고 계산은 같습니다. 이 기기에만 적용됩니다.</p>
+        <p className="muted" style={{ fontSize: 13, margin: 0 }}>내 석상과 아미노풀에 보이는 모습입니다. 계산은 같습니다.</p>
       </section>
     </>
   );
