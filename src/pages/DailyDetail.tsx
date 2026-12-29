@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { AminoDayBar } from '../components/AminoDayBar';
@@ -10,6 +11,8 @@ import { useDailyView } from '../data/selectors';
 import { errMsg, useStore } from '../data/store';
 import { fmtKcal, fmtKg, fmtProtein, MILEAGE_LABEL, tenthsToKg } from '../domain/calc';
 import { addDays, isDateKey } from '../domain/dates';
+
+const DailySatisfaction = lazy(() => import('../components/DailySatisfaction').then((module) => ({ default: module.DailySatisfaction })));
 
 export function DailyDetail() {
   const { date } = useParams();
@@ -107,6 +110,7 @@ function DailyRecord({ date }: { date: string }) {
 
       <FoodSection daily={daily} foods={totals.foods} isFuture={isFuture} legacy={totals.source === 'legacy'} />
       <AminoDayBar date={daily.localDate} />
+      <Suspense fallback={null}><DailySatisfaction date={daily.localDate} /></Suspense>
       <DayNotes daily={daily} />
       <BodyMeasures daily={daily} />
       <Comments date={daily.localDate} />

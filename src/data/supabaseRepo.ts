@@ -61,6 +61,15 @@ async function fetchAll(t: Table, ownerId: string, since?: string, cols = '*'): 
   return all;
 }
 
+// 표가 아직 배포되지 않았거나 읽기 권한이 없으면 다른 기록은 계속 불러온다.
+async function fetchSatisfaction(ownerId: string) {
+  try {
+    return await fetchAll('daily_satisfaction', ownerId);
+  } catch {
+    return null;
+  }
+}
+
 function maxUpdated(rows: Record<string, unknown>[], prev?: string) {
   let m = prev;
   for (const r of rows) {
@@ -81,20 +90,35 @@ export function makeSupabaseRepo(ownerId: string, tables: Table[] = TABLES): Rep
     async loadAll() {
       const snap = emptySnapshot();
       const cursors: Cursors = {};
+      let satisfactionAvailable = false;
       await Promise.all(
         tables.map(async (t) => {
+          if (t === 'daily_satisfaction') {
+            const rows = await fetchSatisfaction(ownerId);
+            satisfactionAvailable = rows !== null;
+            snap.dailySatisfaction = (rows ?? []).map((row) => inn(row)) as unknown as typeof snap.dailySatisfaction;
+            return;
+          }
           const rows = await fetchAll(t, ownerId);
           cursors[t] = maxUpdated(rows);
           (snap[TABLE_KEY[t]] as unknown as Row[]) = rows.map((r) => inn(r, t === 'profiles'));
         }),
       );
-      return { snap, cursors };
+      return { snap, cursors, satisfactionAvailable };
     },
     async refresh(cursors) {
       const changes: Changes = { rows: {}, ids: {} };
       const next: Cursors = { ...cursors };
       await Promise.all(
         tables.map(async (t) => {
+          if (t === 'daily_satisfaction') {
+            // 행과 id를 한 번에 받아 삭제와 재연결을 같은 응답으로 반영한다.
+            const rows = await fetchSatisfaction(ownerId);
+            changes.satisfactionAvailable = rows !== null;
+            changes.rows[t] = (rows ?? []).map((row) => inn(row));
+            changes.ids[t] = changes.rows[t].map((row) => row.id);
+            return;
+          }
           const rows = await fetchAll(t, ownerId, cursors[t] ? back(cursors[t]!) : undefined);
           next[t] = maxUpdated(rows, cursors[t]);
           changes.rows[t] = rows.map((r) => inn(r, t === 'profiles'));

@@ -57,6 +57,9 @@ export const localRepo: Repo = {
     const list = rows(s, table);
     if (list.some((r) => r.id === row.id)) return;
     if (table === 'daily_muscles' && list.some((r) => r.dailyId === row.dailyId && r.muscleCode === row.muscleCode)) return;
+    if (table === 'daily_satisfaction' && list.some((r) => r.localDate === row.localDate)) {
+      throw new Error('이 날짜의 만족도가 이미 있습니다. 기록을 새로고침해 주세요.');
+    }
     list.push(row);
     write(s);
   },
