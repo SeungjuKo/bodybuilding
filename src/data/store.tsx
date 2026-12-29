@@ -479,6 +479,25 @@ export function StoreProvider({
         const current = snap.dailySatisfaction.find((row) => row.localDate === date);
         if ((current?.value ?? null) === value) return;
         const table = 'daily_satisfaction';
+        const onConflict = (e: ConflictError) => {
+          if (e.latest) upsertLocal(table, e.latest as Row);
+          setStatus({
+            kind: 'conflict',
+            message: '다른 기기에서 먼저 수정했습니다. 최신값을 표시 중입니다.',
+            reapply: () => {
+              const latest = e.latest as { id?: string; version?: number } | null;
+              if (!latest?.id) return;
+              void run(async () => {
+                if (value === null) {
+                  await repo.remove(table, latest.id!);
+                  removeLocal(table, latest.id!);
+                } else {
+                  upsertLocal(table, await repo.update(table, latest.id!, { value }, latest.version));
+                }
+              }, onConflict, false).catch(() => {});
+            },
+          });
+        };
         await run(async () => {
           if (current && value === null) {
             await repo.remove(table, current.id);
@@ -491,7 +510,7 @@ export function StoreProvider({
             await repo.insert(table, row);
             upsertLocal(table, row);
           }
-        }, undefined, false);
+        }, onConflict, false);
       },
       statueStartAvailable: !readOnly && statueStartAvailable,
       async saveStatueStart(values, startDate = today) {

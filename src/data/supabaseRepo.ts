@@ -230,8 +230,19 @@ export function makeSupabaseRepo(ownerId: string, tables: Table[] = TABLES, clie
     },
     async insert(table, row) {
       const onConflict = table === 'daily_muscles' ? 'daily_id,muscle_code' : 'id';
-      const { error } = await db().from(table).upsert(out(table, row), { onConflict, ignoreDuplicates: true });
-      if (error) throw error;
+      const { error } = await c().from(table).upsert(out(table, row), { onConflict, ignoreDuplicates: true });
+      if (error) {
+        if (table === 'daily_satisfaction' && (error as { code?: string }).code === '23505') {
+          const latest = await c()
+            .from(table)
+            .select('*')
+            .eq('user_id', ownerId)
+            .eq('local_date', String(row.localDate))
+            .maybeSingle();
+          throw new ConflictError(latest.data ? inn(latest.data) : null);
+        }
+        throw error;
+      }
     },
     async update(table, id, changes, version) {
       let q = db()
