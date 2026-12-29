@@ -308,8 +308,12 @@ export function StatuePage() {
         {status === 'error' && (
           <div className="statue-overlay statue-error" role="status">
             <p>{text.failed}</p>
+            {typeof navigator !== 'undefined' && !navigator.onLine && (
+              <p className="muted" style={{ fontSize: 13 }}>인터넷에 연결된 뒤 다시 시도해 주세요.</p>
+            )}
             <button type="button" className="raised-btn" onClick={() => {
               if (reloadOnRetry.current) {
+                if (typeof navigator !== 'undefined' && !navigator.onLine) return;
                 window.location.reload();
                 return;
               }

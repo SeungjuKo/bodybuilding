@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BottomNav } from './components/BottomNav';
+import { ChunkErrorBoundary } from './components/ChunkErrorBoundary';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { StatusBar } from './components/StatusBar';
 import { PageHead } from './components/ui';
@@ -37,6 +38,27 @@ const Settings = named(() => import('./pages/Settings'), 'Settings');
 const Sharing = named(() => import('./pages/Sharing'), 'Sharing');
 const TopSets = named(() => import('./pages/TopSets'), 'TopSets');
 const Pending = () => <div className="center muted">불러오는 중…</div>;
+
+function StatueRoute() {
+  const [attempt, setAttempt] = useState(0);
+  const [Page, setPage] = useState(() => StatuePage);
+  const handleRetry = () => {
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      setPage(() => named(() => import('./pages/StatuePage'), 'StatuePage'));
+    }
+    setAttempt((n) => n + 1);
+  };
+  return (
+    <ChunkErrorBoundary
+      key={attempt}
+      offlineMessage="오프라인에서는 아직 열지 않은 석상 화면을 불러올 수 없습니다."
+      errorMessage="석상 화면을 불러오지 못했습니다."
+      onRetry={handleRetry}
+    >
+      <Page />
+    </ChunkErrorBoundary>
+  );
+}
 
 const AFTER_LOGIN = 'after-login';
 
@@ -110,7 +132,7 @@ function Shell() {
             <Routes>
               <Route path="/" element={<Home />} />
               {recordRoutes()}
-              <Route path="statue" element={<StatuePage />} />
+              <Route path="statue" element={<StatueRoute />} />
               <Route path="goals/new" element={<GoalNew />} />
               <Route path="settings" element={<Settings />} />
               <Route path="sharing" element={<Sharing />} />

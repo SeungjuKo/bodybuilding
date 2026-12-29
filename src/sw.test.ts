@@ -353,10 +353,25 @@ describe('public/sw.js 오프라인 새 판·캐시·푸시 검증', () => {
       [stage]: '무대',
     });
     await h.dispatchLifecycle('install');
+    await h.dispatchLifecycle('activate');
     const shell = h.store.get('shell-v4')!;
     for (const path of [page, style, renderer, heroine, stage]) {
       expect(await shell.match(path)).toBeUndefined();
       expect((await h.dispatchFetch(path)).res?.ok).toBe(true);
+    }
+
+    // 한 번 연 뒤 같은 판에서 '/'로 돌아가도 이미 받은 석상·무대 청크가 지워지지 않는다
+    await h.dispatchFetch('/', { mode: 'navigate' });
+    for (const path of [page, style, renderer, heroine, stage]) {
+      expect(await shell.match(path)).toBeDefined();
+    }
+
+    // 새 판으로 바뀌면 옛 석상 청크는 정리된다
+    h.files['/index.html'] = '<script src="/assets/index-V2.js"></script>';
+    h.files['/assets/index-V2.js'] = 'import("./StatuePage-V2.js")';
+    await h.dispatchFetch('/', { mode: 'navigate' });
+    for (const path of [page, style, renderer, heroine, stage]) {
+      expect(await shell.match(path)).toBeUndefined();
     }
   });
 

@@ -54,6 +54,8 @@ async function cacheAssetIfNeeded(cache, path) {
   return res;
 }
 
+const FIGURE_ASSET_RE = /^\/assets\/(?:StatuePage|mountStatue|mountHeroine|figure-stage)-/;
+
 async function collectAndCacheBuildAssets(cache, htmlAssets) {
   const keep = new Set(htmlAssets);
   const visited = new Set();
@@ -71,12 +73,14 @@ async function collectAndCacheBuildAssets(cache, htmlAssets) {
         if (!cached) continue;
         const text = await cached.clone().text();
         for (const dep of extractTextAssets(text, path)) {
-          // 석상과 캐릭터는 화면을 연 뒤에만 코드와 모형을 받는다.
-          if (/^\/assets\/(?:StatuePage|mountStatue|mountHeroine|figure-stage)-/.test(dep)) continue;
           keep.add(dep);
-          if (!visited.has(dep) && !queue.includes(dep) && !nextDeps.includes(dep)) {
-            nextDeps.push(dep);
+          if (visited.has(dep) || queue.includes(dep) || nextDeps.includes(dep)) continue;
+          // 석상과 캐릭터는 화면을 연 뒤에만 받되, 이미 저장된 현재 판의 묶음은 지우지 않도록 계속 살핀다.
+          if (FIGURE_ASSET_RE.test(dep)) {
+            if (await cache.match(dep)) queue.push(dep);
+            continue;
           }
+          nextDeps.push(dep);
         }
       } catch {
         /* 에셋 파싱 실패 시 지금까지 모은 목록만 유지 */
