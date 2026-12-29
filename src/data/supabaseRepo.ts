@@ -80,6 +80,38 @@ export function isUnavailableOptionalError(err: unknown): boolean {
   );
 }
 
+/** 0012 이전 서버처럼 `shared_profile` RPC가 아직 없을 때만 기존 테이블 조회로 폴백한다 */
+export function isUnavailableRpcError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { code?: unknown; message?: unknown; details?: unknown; hint?: unknown };
+  const code = typeof e.code === 'string' ? e.code : '';
+  if (code === 'PGRST202' || code === '42883') return true;
+  const text = `${e.message ?? ''} ${e.details ?? ''} ${e.hint ?? ''}`.toLowerCase();
+  return (
+    text.includes('could not find the function') ||
+    (text.includes('function') && text.includes('does not exist')) ||
+    text.includes('schema cache')
+  );
+}
+
+async function fetchSharedProfile(ownerId: string, client = db(), since?: string): Promise<Record<string, unknown>[]> {
+  const { data, error } = await client.rpc('shared_profile', { p_owner: ownerId });
+  if (!error) {
+    return ((data as unknown as Record<string, unknown>[]) ?? []).map((r) => ({
+      user_id: ownerId,
+      display_name: r.display_name ?? '',
+      time_zone: r.time_zone ?? 'Asia/Seoul',
+      privacy_accepted_at: null,
+      reminder_weight_hour: null,
+      reminder_food_hour: null,
+    }));
+  }
+  if (isUnavailableRpcError(error)) {
+    return fetchAll('profiles', ownerId, since, '*', client);
+  }
+  throw error;
+}
+
 // 표가 아직 배포되지 않았거나 읽기 권한이 없으면 비활성으로 처리하고, 잠깐의 통신 실패는 앞서 읽은 값을 유지할 수 있게 구분한다.
 async function fetchOptional(
   t: 'daily_satisfaction' | 'statue_starts',
@@ -107,7 +139,7 @@ const back = (iso: string) => new Date(new Date(iso).getTime() - CURSOR_MARGIN_M
  * Supabase Auth + PostgreSQL 저장소. 소유권은 RLS로 강제된다.
  * 공유받은 기록도 RLS상 읽을 수 있으므로 항상 ownerId로 걸러서 읽는다.
  */
-export function makeSupabaseRepo(ownerId: string, tables: Table[] = TABLES, client?: SupabaseClient): Repo {
+export function makeSupabaseRepo(ownerId: string, tables: Table[] = TABLES, client?: SupabaseClient, shared = false): Repo {
   const c = () => client ?? db();
   return {
     mode: 'supabase',
@@ -136,6 +168,12 @@ export function makeSupabaseRepo(ownerId: string, tables: Table[] = TABLES, clie
             } else {
               statueStartAvailable = res.reason === 'unavailable' ? false : undefined;
             }
+            return;
+          }
+          if (shared && t === 'profiles') {
+            const rows = await fetchSharedProfile(ownerId, c());
+            cursors[t] = maxUpdated(rows);
+            snap.profiles = rows.map((r) => inn(r, true)) as unknown as Profile[];
             return;
           }
           const rows = await fetchAll(t, ownerId, undefined, '*', c());
@@ -174,6 +212,12 @@ export function makeSupabaseRepo(ownerId: string, tables: Table[] = TABLES, clie
               changes.rows[t] = [];
               changes.ids[t] = [];
             }
+            return;
+          }
+          if (shared && t === 'profiles') {
+            const rows = await fetchSharedProfile(ownerId, c(), cursors[t] ? back(cursors[t]!) : undefined);
+            next[t] = maxUpdated(rows, cursors[t]);
+            changes.rows[t] = rows.map((r) => inn(r, true));
             return;
           }
           const rows = await fetchAll(t, ownerId, cursors[t] ? back(cursors[t]!) : undefined, '*', c());

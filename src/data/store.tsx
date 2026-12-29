@@ -643,7 +643,7 @@ export function SharedStoreProvider({
   canComment: boolean; ownerName: string; children: ReactNode;
 }) {
   const repo = useMemo(
-    () => makeSupabaseRepo(ownerId, ['goals', 'weeks', 'daily_logs', 'foods', 'daily_muscles', 'exercises', 'top_sets', 'profiles', 'comments']),
+    () => makeSupabaseRepo(ownerId, ['goals', 'weeks', 'daily_logs', 'foods', 'daily_muscles', 'exercises', 'top_sets', 'profiles', 'comments'], undefined, true),
     [ownerId],
   );
   return (

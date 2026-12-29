@@ -247,9 +247,14 @@ describe('그룹 챌린지', () => {
 });
 
 describe('알림 구독·오류 기록', () => {
-  it('같은 브라우저를 다른 계정이 구독하면 소유자가 바뀐다', async () => {
+  it('같은 브라우저를 다른 계정이 구독하면 키가 같을 때만 소유자가 바뀐다', async () => {
     await as(B, `select save_push_subscription('https://push.example/1', 'p', 'a', 'ua')`);
-    await as(A, `select save_push_subscription('https://push.example/1', 'p2', 'a2', 'ua')`);
+    await expect(as(A, `select save_push_subscription('https://push.example/1', 'p2', 'a2', 'ua')`))
+      .rejects.toThrow(/push_subscription_conflict/);
+    expect((await one<{ c: number }>(B, `select count(*)::int c from push_subscriptions`)).c).toBe(1);
+    expect((await one<{ c: number }>(A, `select count(*)::int c from push_subscriptions`)).c).toBe(0);
+
+    await as(A, `select save_push_subscription('https://push.example/1', 'p', 'a', 'ua')`);
     expect((await one<{ c: number }>(B, `select count(*)::int c from push_subscriptions`)).c).toBe(0);
     expect((await one<{ c: number }>(A, `select count(*)::int c from push_subscriptions`)).c).toBe(1);
   });
