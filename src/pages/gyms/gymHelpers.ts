@@ -146,3 +146,19 @@ export async function shareGymLinkResult(url: string, title: string): Promise<{ 
 export async function shareGymLink(url: string, title: string): Promise<string> {
   return (await shareGymLinkResult(url, title)).message;
 }
+
+/** 빠르게 페이지를 옮기거나 언마운트될 때 늦게 도착한 이전 비동기 응답을 걸러낸다 */
+export function createLatestRequestGuard() {
+  let seq = 0;
+  return {
+    next() {
+      return ++seq;
+    },
+    isCurrent(ticket: number) {
+      return ticket === seq;
+    },
+    invalidate() {
+      seq++;
+    },
+  };
+}

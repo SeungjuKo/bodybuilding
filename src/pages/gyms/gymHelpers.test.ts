@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GymMachine } from '../../data/cloud';
 import type { Exercise } from '../../domain/types';
 import {
+  createLatestRequestGuard,
   extractGymCode,
   findMatchingExercise,
   matchesGymMachine,
@@ -80,5 +81,18 @@ describe('헬스장 화면 보조 함수', () => {
         loadBasis: 'per_side',
       },
     });
+  });
+
+  it('헬스장 화면 빠른 이동 시 늦게 끝난 이전 요청과 언마운트 후 응답을 무시한다', () => {
+    const guard = createLatestRequestGuard();
+    const first = guard.next();
+    expect(guard.isCurrent(first)).toBe(true);
+
+    const second = guard.next();
+    expect(guard.isCurrent(first)).toBe(false);
+    expect(guard.isCurrent(second)).toBe(true);
+
+    guard.invalidate();
+    expect(guard.isCurrent(second)).toBe(false);
   });
 });
