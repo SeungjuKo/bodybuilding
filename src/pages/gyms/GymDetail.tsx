@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { MachineIcon } from '../../components/MachineIcon';
+import { MorphIcon, useMorphConfirm } from '../../components/MorphIcon';
 import { PageHead } from '../../components/ui';
 import { rpcErrorKo } from '../../data/authErrors';
 import { cloud, type GymMachine, type GymOverview } from '../../data/cloud';
@@ -13,7 +14,7 @@ import {
 } from '../../data/machinePhotos';
 import { useStore } from '../../data/store';
 import { TOPSET_GROUPS } from '../../domain/muscles';
-import { brandById, copyTextSafe, gymGroupLabel, gymUrl, matchesGymMachine, shareGymLink } from './gymHelpers';
+import { brandById, copyTextResult, gymGroupLabel, gymUrl, matchesGymMachine, shareGymLinkResult } from './gymHelpers';
 import { MachineBulkAddSheet } from './MachineBulkAddSheet';
 import { MachineDetailSheet } from './MachineDetailSheet';
 
@@ -40,6 +41,8 @@ export function GymDetail() {
   const [busyAction, setBusyAction] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
+  const shareMorph = useMorphConfirm();
+  const codeMorph = useMorphConfirm();
 
   const observerRef = useRef<IntersectionObserver | null>(null);
   const observedElsRef = useRef(new Map<string, HTMLSpanElement>());
@@ -371,17 +374,30 @@ export function GymDetail() {
                 type="button"
                 className="btn primary"
                 disabled={!inviteCode || busyAction}
-                onClick={() => inviteCode && shareGymLink(gymUrl(inviteCode), `${overview.name} 헬스장 초대`).then(setMsg, () => setErrMsg('공유하지 못했습니다.'))}
+                onClick={() => inviteCode && shareGymLinkResult(gymUrl(inviteCode), `${overview.name} 헬스장 초대`).then(
+                  (r) => { setMsg(r.message); if (r.ok) shareMorph.trigger(); },
+                  () => setErrMsg('공유하지 못했습니다.'),
+                )}
               >
-                <span className="t-cap">링크 공유</span>
+                <span className="t-cap">
+                  <MorphIcon name={shareMorph.confirmed ? 'check' : 'share'} size={15} />
+                  <span>링크 공유</span>
+                </span>
+                <span className="sr-only" aria-live="polite">{shareMorph.confirmed ? '링크 준비 완료' : ''}</span>
               </button>
               <button
                 type="button"
                 className="btn"
                 disabled={!inviteCode || busyAction}
-                onClick={() => inviteCode && copyTextSafe(inviteCode, '초대 코드를 복사했습니다.').then(setMsg)}
+                onClick={() => inviteCode && copyTextResult(inviteCode, '초대 코드를 복사했습니다.').then(
+                  (r) => { setMsg(r.message); if (r.ok) codeMorph.trigger(); },
+                )}
               >
-                <span className="t-cap">코드 복사</span>
+                <span className="t-cap">
+                  <MorphIcon name={codeMorph.confirmed ? 'check' : 'copy'} size={15} />
+                  <span>코드 복사</span>
+                </span>
+                <span className="sr-only" aria-live="polite">{codeMorph.confirmed ? '초대 코드 복사됨' : ''}</span>
               </button>
             </div>
             <button

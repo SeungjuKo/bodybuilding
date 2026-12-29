@@ -118,23 +118,31 @@ export async function resolveGymMachineNavigation(
   };
 }
 
-export async function copyTextSafe(text: string, doneMessage: string): Promise<string> {
+export async function copyTextResult(text: string, doneMessage: string): Promise<{ ok: boolean; message: string }> {
   try {
     await navigator.clipboard.writeText(text);
-    return doneMessage;
+    return { ok: true, message: doneMessage };
   } catch {
-    return '복사하지 못했습니다. 직접 선택해 복사해 주세요.';
+    return { ok: false, message: '복사하지 못했습니다. 직접 선택해 복사해 주세요.' };
   }
 }
 
-export async function shareGymLink(url: string, title: string): Promise<string> {
+export async function copyTextSafe(text: string, doneMessage: string): Promise<string> {
+  return (await copyTextResult(text, doneMessage)).message;
+}
+
+export async function shareGymLinkResult(url: string, title: string): Promise<{ ok: boolean; message: string }> {
   if (navigator.share) {
     try {
       await navigator.share({ title, url });
-      return '공유 창을 열었습니다.';
+      return { ok: true, message: '공유 창을 열었습니다.' };
     } catch {
       /* 취소하면 복사로 */
     }
   }
-  return copyTextSafe(url, '링크를 복사했습니다.');
+  return copyTextResult(url, '링크를 복사했습니다.');
+}
+
+export async function shareGymLink(url: string, title: string): Promise<string> {
+  return (await shareGymLinkResult(url, title)).message;
 }

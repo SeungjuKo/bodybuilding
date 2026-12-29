@@ -96,8 +96,13 @@
     animation: none !important;
     transform: translateY(calc(-1 * var(--lift))) !important;
   }
-  .dial-svg.dragging .dial-knob-ball {
+  .dial-svg.dragging .dial-knob-ball,
+  .dial-svg.dragging .dial-knob-shadow,
+  .dial-ball.dragging,
+  .stone-dial-wrap.dragging .stone-bezel {
     transform: none !important;
+    scale: 1 !important;
+    translate: 0 !important;
   }
   .flat-panel-link[data-press='down'],
   .pr-strip[data-press='down'],
