@@ -89,7 +89,9 @@ export const cloud = {
     return rows[0] ?? null;
   },
   async joinGroup(code: string): Promise<string> {
-    return unwrap(await db().rpc('join_group', { p_code: code })) as string;
+    const gid = unwrap(await db().rpc('join_group', { p_code: code })) as string | null;
+    if (!gid) throw new Error('group_not_found');
+    return gid;
   },
   async regenerateCode(groupId: string): Promise<string> {
     return unwrap(await db().rpc('regenerate_group_code', { p_group: groupId })) as string;
