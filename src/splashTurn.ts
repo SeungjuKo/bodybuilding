@@ -72,6 +72,10 @@ function bakeSprite(img: HTMLImageElement, maxPx: number): HTMLCanvasElement {
 }
 
 /** 다이얼이 화면에 온전히 보일 때만 쓸 수 있다 */
+export function canContinueDialTurn(splash: { isConnected: boolean }, dial: { isConnected: boolean }, dish: { isConnected: boolean }): boolean {
+  return splash.isConnected && dial.isConnected && dish.isConnected;
+}
+
 export function findDial(): HTMLElement | null {
   const dial = document.querySelector<HTMLElement>('.stone-dial-wrap');
   if (!dial?.querySelector('.stone-bezel .dial-dish')) return null;
@@ -296,10 +300,17 @@ export async function turnIntoDial(splash: HTMLElement, dial: HTMLElement): Prom
     if (88.5 - hide > 74.5) face(out(88.5), 4.6, stone);
   };
 
+  let aborted = false;
   try {
     await new Promise<void>((resolve) => {
       let began: number | null = null;
       const frame = (now: number) => {
+        if (!canContinueDialTurn(splash, dial, dish)) {
+          aborted = true;
+          splash.remove();
+          resolve();
+          return;
+        }
         began ??= now;
         const time = Math.min(1, (now - began) / DURATION);
         draw(time);
@@ -308,6 +319,7 @@ export async function turnIntoDial(splash: HTMLElement, dial: HTMLElement): Prom
       };
       requestAnimationFrame(frame);
     });
+    if (aborted) return;
     dial.style.opacity = '';
     splash.remove();
     await canvas.animate({ opacity: [1, 0] }, { duration: REVEAL, easing: 'ease-out', fill: 'forwards' }).finished;

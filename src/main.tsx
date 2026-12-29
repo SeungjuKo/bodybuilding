@@ -36,7 +36,7 @@ createRoot(root).render(
 
 const splash = document.getElementById('splash');
 if (splash) {
-  const observer = new MutationObserver(() => {
+  const check = () => {
     if (!splash.isConnected) {
       observer.disconnect();
       return;
@@ -72,7 +72,9 @@ if (splash) {
         }, Math.max(0, remaining));
       });
     });
-  });
+  };
+  const observer = new MutationObserver(check);
   observer.observe(root, { childList: true, subtree: true });
   observer.observe(document.body, { childList: true });
+  check();
 }
