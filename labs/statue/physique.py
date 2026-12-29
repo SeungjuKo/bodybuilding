@@ -110,7 +110,14 @@ def shape(p, vn, smooth_s, smooth_v, arm_r, arm_l, hand_r, hand_l, trunk_fade, d
     # 가슴 근육: 두 덩어리로 앞과 위로 솟는다
     pec = ss(1.150, 1.215, y) * (1 - ss(1.325, 1.395, y)) * ss(0.05, 0.13, dz)
     pec *= (0.30 + 0.70 * ss(0.006, 0.050, np.abs(dx))) * (1 - ss(0.150, 0.215, np.abs(dx)))
-    add(up, "chest", pec, np.tile([0.0, 0.008, 0.050], (n, 1)))
+# 좌우 두 덩어리의 둥근 면. 쇄골 바로 밑 윗가슴부터 차오르고 아랫선에서 급하게 떨어진다
+    side = np.abs(dx)
+    over = np.where(y > 1.255, (y - 1.255) / 0.125, (1.255 - y) / 0.085)
+    dome = np.sqrt(np.clip(1 - ((side - 0.082) / 0.105) ** 2 - over ** 2, 0, 1))
+    upper = bump(y, 1.332, 0.044) * np.clip(1 - ((side - 0.075) / 0.105) ** 2, 0, 1)
+    front = ss(0.04, 0.11, dz)
+    mass = smooth_s(front * (0.066 * dome + 0.044 * upper) * (0.04 + 0.96 * ss(0.002, 0.040, side)), 6)
+    add(up, "chest", mass, np.column_stack([0.10 * np.sign(dx), np.full(n, 0.10), np.ones(n)]))
     add(down, "chest", pec, np.tile([0.0, -0.004, -0.008], (n, 1)))
 
     # 승모근과 목
@@ -171,7 +178,7 @@ def shape(p, vn, smooth_s, smooth_v, arm_r, arm_l, hand_r, hand_l, trunk_fade, d
         "biceps": 0.5 * arm * hand_r * hand_l * (1 - ss(1.20, 1.28, y)),
         "triceps": 0.5 * arm * hand_r * hand_l * (1 - ss(1.20, 1.28, y)),
     }
-    gain = {"chest": 0.55, "back": 0.80, "abs": 0.95, "legs": 0.30, "shoulder": 0.55, "biceps": 0.60, "triceps": 0.60}
+    gain = {"chest": 0.38, "back": 0.80, "abs": 0.95, "legs": 0.30, "shoulder": 0.55, "biceps": 0.60, "triceps": 0.60}
     keep = {"chest": 0.80, "back": 0.65, "abs": 0.92, "legs": 0.95, "shoulder": 0.80, "biceps": 0.80, "triceps": 0.80}
     for g in GROUPS:
         w = smooth_s(own[g], 6)
