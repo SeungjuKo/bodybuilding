@@ -13,8 +13,6 @@ import { DailyList } from './pages/DailyList';
 import { GoalNew, GoalPage, GoalsList } from './pages/GoalPage';
 import { Home } from './pages/Home';
 import { Login } from './pages/Login';
-import { More } from './pages/More';
-import { Trend } from './pages/Trend';
 import { WeekDetail, WeeklyList } from './pages/Weekly';
 import { WeightPage } from './pages/WeightPage';
 
@@ -29,6 +27,9 @@ const GymsList = named(() => import('./pages/gyms/GymList'), 'GymsList');
 const GymDetail = named(() => import('./pages/gyms/GymDetail'), 'GymDetail');
 const GymInvite = named(() => import('./pages/gyms/GymInvite'), 'GymInvite');
 const InviteAccept = named(() => import('./pages/InviteAccept'), 'InviteAccept');
+const More = named(() => import('./pages/More'), 'More');
+const StatuePage = named(() => import('./pages/StatuePage'), 'StatuePage');
+const Trend = named(() => import('./pages/Trend'), 'Trend');
 const Onboarding = named(() => import('./pages/Onboarding'), 'Onboarding');
 const Privacy = named(() => import('./pages/Privacy'), 'Privacy');
 const ResetPassword = lazy(() => import('./pages/ResetPassword').then((m) => ({ default: m.ResetPassword })));
@@ -109,6 +110,7 @@ function Shell() {
             <Routes>
               <Route path="/" element={<Home />} />
               {recordRoutes()}
+              <Route path="statue" element={<StatuePage />} />
               <Route path="goals/new" element={<GoalNew />} />
               <Route path="settings" element={<Settings />} />
               <Route path="sharing" element={<Sharing />} />

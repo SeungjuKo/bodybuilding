@@ -37,6 +37,7 @@ export function More() {
       <section className="card" style={{ padding: '4px 16px' }}>
         {row('/settings', '설정', mode === 'supabase' ? '계정 · 시간대 · 알림 · 내보내기 · 탈퇴' : '시간대 · 내보내기 · 백업')}
         {row('/privacy', '개인정보 처리방침')}
+        <p className="muted" style={{ fontSize: 13 }}>석상: Doryphoros, SMK(덴마크 국립미술관), CC0</p>
       </section>
     </>
   );

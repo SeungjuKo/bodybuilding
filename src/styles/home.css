@@ -90,6 +90,7 @@ a.home-goal { text-decoration: underline; text-decoration-color: var(--line-stro
 .flat-panel h2 .muted, .dial-section h2 .muted { font-weight: 400; font-size: 13px; margin-left: 4px; }
 .section-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .section-row h2 { margin: 0; min-width: 0; }
+.home-recovery-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .section-link { min-height: 44px; border-radius: 10px; }
 .section-link:active { opacity: 0.78; }
 .text-link { color: var(--accent); font-size: 14px; font-weight: 700; min-height: 44px; min-width: 44px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: flex-end; }
