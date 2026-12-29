@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { MorphIcon, useMorphConfirm } from '../components/MorphIcon';
 import { PageHead, Signed } from '../components/ui';
 import { rpcErrorKo } from '../data/authErrors';
 import { cloud, type Group, type GroupMember, type LeaderRow } from '../data/cloud';
@@ -70,6 +71,7 @@ export function GroupDetail() {
   const [period, setPeriod] = useState<Period>('week');
   const [sort, setSort] = useState<SortKey>('total');
   const [msg, setMsg] = useState<string | null>(null);
+  const inviteMorph = useMorphConfirm();
   const [from, to] = periodRange(period, today);
 
   const load = useCallback(async () => {
@@ -135,7 +137,19 @@ export function GroupDetail() {
       <div className="section-title">초대</div>
       <section className="card" style={{ display: 'grid', gap: 8 }}>
         <div className="muted" style={{ fontSize: 14 }}>초대 코드 <b className="num" style={{ color: 'var(--text)', userSelect: 'all' }}>{group.inviteCode}</b> · 멤버 {members.length}/50</div>
-        <button className="btn primary" onClick={() => shareLink(joinUrl(group.inviteCode), `${group.name} 그룹 초대`).then(setMsg)}><span className="t-cap">초대 링크 보내기</span></button>
+        <button
+          className="btn primary"
+          onClick={() => shareLink(joinUrl(group.inviteCode), `${group.name} 그룹 초대`).then(
+            (res) => { setMsg(res); inviteMorph.trigger(); },
+            () => setMsg('복사하지 못했습니다.'),
+          )}
+        >
+          <span className="t-cap">
+            <MorphIcon name={inviteMorph.confirmed ? 'check' : 'share'} size={15} />
+            <span>초대 링크 보내기</span>
+          </span>
+          <span className="sr-only" aria-live="polite">{inviteMorph.confirmed ? '초대 링크 복사됨' : ''}</span>
+        </button>
         {isOwner && <button className="btn small ghost" onClick={async () => {
           if (!confirm('초대 코드를 새로 만들까요? 이전 링크는 더 이상 쓸 수 없습니다.')) return;
           try { await cloud.regenerateCode(id); await load(); setMsg('새 초대 코드를 만들었습니다.'); } catch (e) { setMsg(rpcErrorKo(e)); }

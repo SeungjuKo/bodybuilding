@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { TopSetExercisePrefill } from './gyms/gymHelpers';
 import { LineChart } from '../components/LineChart';
+import { MorphIcon, useMorphConfirm } from '../components/MorphIcon';
 import { PageHead, Sheet } from '../components/ui';
 import {
   emptyMachinePhotoAccess,
@@ -233,6 +234,7 @@ function QuickSet({ ex, last }: { ex: Exercise; last: TopSet | null }) {
   const [reps, setReps] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const saveMorph = useMorphConfirm();
   const idRef = useRef(crypto.randomUUID());
   async function save() {
     const v = parseSet(kg, reps);
@@ -244,6 +246,7 @@ function QuickSet({ ex, last }: { ex: Exercise; last: TopSet | null }) {
       idRef.current = crypto.randomUUID();
       setKg('');
       setReps('');
+      saveMorph.trigger();
     }, () => {});
     setBusy(false);
   }
@@ -255,7 +258,13 @@ function QuickSet({ ex, last }: { ex: Exercise; last: TopSet | null }) {
       <label className="field"><span>성공 횟수</span>
         <span className="input-unit"><NumInput className="num" value={reps} placeholder={last ? String(last.reps) : ''} onChange={(e) => setReps(e.target.value)} /><em>회</em></span>
       </label>
-      <button className="btn primary" disabled={busy}><span className="t-cap">저장</span></button>
+      <button className="btn primary" disabled={busy}>
+        <span className="t-cap">
+          <MorphIcon name={saveMorph.confirmed ? 'check' : 'save'} size={15} />
+          <span>저장</span>
+        </span>
+        <span className="sr-only" aria-live="polite">{saveMorph.confirmed ? '탑세트 저장됨' : ''}</span>
+      </button>
       {err && <span className="err">{err}</span>}
     </form>
   );

@@ -13,6 +13,7 @@ import { supabase } from '../data/supabaseRepo';
 import { clearWeekStartCache } from '../data/weekStart';
 import { isValidTimeZone, type WeekStart } from '../domain/dates';
 import { pressSoundOn, setPressSound } from '../pressSound';
+import { MarbleSwitch } from '../components/MarbleSwitch';
 
 const ZONES = ['Asia/Seoul', 'Asia/Tokyo', 'Asia/Shanghai', 'Asia/Singapore', 'Asia/Bangkok', 'Asia/Kolkata', 'Asia/Dubai',
   'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Denver',
@@ -109,11 +110,11 @@ function SoundSection() {
     <>
       <div className="section-title">소리</div>
       <section className="card" style={{ display: 'grid', gap: 8 }}>
-        <label className="switch-row">
-          <input type="checkbox" className="switch-input" checked={on} onChange={(e) => { setPressSound(e.target.checked); setOn(e.target.checked); }} />
-          <span className="switch-track" aria-hidden="true"><span className="switch-knob" /></span>
-          <span>버튼과 구슬 소리</span>
-        </label>
+        <MarbleSwitch
+          checked={on}
+          onCheckedChange={(next) => { setPressSound(next); setOn(next); }}
+          label="버튼과 구슬 소리"
+        />
         <p className="muted" style={{ fontSize: 13, margin: 0 }}>이 기기에만 적용됩니다.</p>
       </section>
     </>
