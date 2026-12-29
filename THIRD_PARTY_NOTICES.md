@@ -14,6 +14,14 @@ MIT License
 
 Copyright (c) 2026 the Bevel authors
 
+## ui-lab mood-slider
+
+`DailySatisfaction.tsx`의 표정 움직임은 ui-lab의 mood-slider를 바탕으로 구현했습니다.
+
+MIT License
+
+Copyright (c) 2026 Yash Bavadiya
+
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights
@@ -63,3 +71,4 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+

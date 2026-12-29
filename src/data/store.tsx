@@ -44,6 +44,8 @@ export interface Store {
   ownerName: string;
   canComment: boolean;
   needsOnboarding: boolean;
+  satisfactionAvailable: boolean;
+  saveSatisfaction(date: string, value: number | null): Promise<void>;
   /** 서버에 연결하지 못해 이 기기에 남아 있던 마지막 기록을 보여 주는 중 */
   offline: boolean;
   dismissStatus(): void;
@@ -121,6 +123,7 @@ export function StoreProvider({
   const pending = useRef(0);
   const seq = useRef(0);
   const retryTimer = useRef<number | undefined>(undefined);
+  const [satisfactionAvailable, setSatisfactionAvailable] = useState(false);
   const [offline, setOffline] = useState(false);
   // 내 기록(클라우드)만 이 기기에 마지막 상태를 남긴다. 공유받은 기록은 남기지 않는다
   const cacheKey = repo.mode === 'supabase' && !readOnly && ownerId ? `${SNAP_CACHE_PREFIX}${ownerId}` : null;
@@ -142,7 +145,7 @@ export function StoreProvider({
     });
   }, []);
 
-  const run = useCallback(async <T,>(fn: () => Promise<T>, onConflict?: (e: ConflictError) => void): Promise<T> => {
+  const run = useCallback(async <T,>(fn: () => Promise<T>, onConflict?: (e: ConflictError) => void, retry = true): Promise<T> => {
     if (readOnly) throw new Error('읽기 전용입니다.');
     window.clearTimeout(savedTimer.current);
     setStatus({ kind: 'saving' });
@@ -155,13 +158,18 @@ export function StoreProvider({
       return r;
     } catch (e) {
       if (e instanceof ConflictError && onConflict) onConflict(e);
-      else setStatus({ kind: 'error', message: `저장 실패: ${errMsg(e)}`, retry: () => void run(fn, onConflict).catch(() => {}) });
+      else setStatus({ kind: 'error', message: `저장 실패: ${errMsg(e)}`, retry: retry ? () => void run(fn, onConflict).catch(() => {}) : undefined });
       throw e;
     } finally {
       pending.current--;
       seq.current++;
     }
   }, [readOnly]);
+
+  const applyRepoChanges = useCallback((changes: Parameters<typeof applyChanges>[1]) => {
+    if (changes.satisfactionAvailable !== undefined) setSatisfactionAvailable(changes.satisfactionAvailable);
+    setSnap((s) => applyChanges(s, changes));
+  }, []);
 
   /** 변경분만 받아 합친다. 그 사이 저장이 있었으면 결과를 버리고 잠시 뒤 다시 받는다. */
   const refresh = useCallback(() => {
@@ -173,7 +181,7 @@ export function StoreProvider({
       if (pending.current > 0 || seq.current !== s0) throw new Error('busy');
       cursors.current = r.cursors;
       lastRefresh.current = Date.now();
-      setSnap((s) => applyChanges(s, r.changes));
+      applyRepoChanges(r.changes);
       setOffline(false);
     })()
       .catch((e) => {
@@ -189,7 +197,7 @@ export function StoreProvider({
       });
     refreshing.current = p;
     return p;
-  }, [repo]);
+  }, [repo, applyRepoChanges]);
 
   // 처음 불러오기: 전체를 한 번 읽고, 날짜 창이 비어 있으면 만든 뒤 변경분만 더 받는다
   const reload = useCallback(() => {
@@ -203,7 +211,8 @@ export function StoreProvider({
         if (!cached) throw e;
         const tz = cached.profiles.find((x) => x.userId === ownerId)?.timeZone ?? DEFAULT_TIME_ZONE;
         setToday(todayIn(tz));
-        setSnap(cached);
+        setSnap({ ...cached, dailySatisfaction: [] });
+        setSatisfactionAvailable(false);
         setOffline(true);
         return;
       }
@@ -212,18 +221,19 @@ export function StoreProvider({
       const tz = (ownerId ? s.profiles.find((x) => x.userId === ownerId) : s.profiles[0])?.timeZone ?? DEFAULT_TIME_ZONE;
       setToday(todayIn(tz));
       setSnap(s);
+      setSatisfactionAvailable(loaded.satisfactionAvailable ?? repo.mode === 'local');
       lastRefresh.current = Date.now();
       if (!readOnly && (await repo.ensureDays()) > 0) {
         const r = await repo.refresh(cursors.current);
         cursors.current = r.cursors;
-        setSnap((x) => applyChanges(x, r.changes));
+        applyRepoChanges(r.changes);
       }
     })().finally(() => {
       inflight.current = null;
     });
     inflight.current = p;
     return p;
-  }, [repo, readOnly, ownerId, cacheKey]);
+  }, [repo, readOnly, ownerId, cacheKey, applyRepoChanges]);
 
   useEffect(() => {
     reload()
@@ -284,9 +294,9 @@ export function StoreProvider({
       await repo.ensureDays(date, date);
       const r = await repo.refresh(cursors.current);
       cursors.current = r.cursors;
-      setSnap((s) => applyChanges(s, r.changes));
+      applyRepoChanges(r.changes);
     },
-    [snap.dailies, readOnly, repo],
+    [snap.dailies, readOnly, repo, applyRepoChanges],
   );
 
   const patch = useCallback<Store['patch']>(
@@ -426,6 +436,26 @@ export function StoreProvider({
       ownerName: ownerName || profile?.displayName || '',
       canComment: readOnly ? canComment : repo.mode === 'supabase',
       needsOnboarding,
+      satisfactionAvailable: !readOnly && satisfactionAvailable,
+      async saveSatisfaction(date, value) {
+        if (readOnly || !satisfactionAvailable) return;
+        const current = snap.dailySatisfaction.find((row) => row.localDate === date);
+        if ((current?.value ?? null) === value) return;
+        const table = 'daily_satisfaction';
+        await run(async () => {
+          if (current && value === null) {
+            await repo.remove(table, current.id);
+            removeLocal(table, current.id);
+          } else if (current) {
+            upsertLocal(table, await repo.update(table, current.id, { value }, current.version));
+          } else {
+            const at = new Date().toISOString();
+            const row = { id: crypto.randomUUID(), localDate: date, value, version: 1, createdAt: at, updatedAt: at };
+            await repo.insert(table, row);
+            upsertLocal(table, row);
+          }
+        }, undefined, false);
+      },
       offline,
       dismissStatus: () => setStatus({ kind: 'idle' }),
       reload,
@@ -544,7 +574,7 @@ export function StoreProvider({
       },
     }),
     [snap, today, timeZone, weekStart, profile, ledger, ready, loadError, status, repo, readOnly, base, ownerId, userId, ownerName, canComment,
-      needsOnboarding, offline, reload, refresh, ensureDay, patch, setWeekStart, run, insert, removeWithUndo, upsertLocal, removeLocal, markMuscleForTopSet],
+      needsOnboarding, satisfactionAvailable, offline, reload, refresh, ensureDay, patch, setWeekStart, run, insert, removeWithUndo, upsertLocal, removeLocal, markMuscleForTopSet],
   );
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
