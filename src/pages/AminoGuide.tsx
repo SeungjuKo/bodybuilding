@@ -15,7 +15,7 @@ const PAPERS: PaperRef[] = [
     citation: 'Areta 등 (2013, J Physiol)',
     url: 'https://pubmed.ncbi.nlm.nih.gov/23459753/',
     supports:
-      '저항운동 후 유청 단백질 80g을 1.5시간×10g(8회), 3시간×20g(4회), 6시간×40g(2회)로 나누어 비교했을 때, 3시간 간격 20g(4회) 분배에서 12시간 근원섬유 단백질 합성(MPS)이 가장 높았습니다.',
+      '저항운동 후 유청 단백질 80g을 1.5시간×10g(8회), 3시간×20g(4회), 6시간×40g(2회)로 나누어 비교한 연구에서 3시간 간격 20g(4회) 분배의 12시간 근원섬유 단백질 합성(MPS) 수치가 가장 높았던 것으로 보고되었습니다.',
     notSupports: '1g당 6분 선형 감소나 100g 상한, AMPK 활성 분 단위 전환은 뒷받침하지 않습니다.',
   },
   {
@@ -23,7 +23,7 @@ const PAPERS: PaperRef[] = [
     citation: 'Jäger 등 (2017, ISSN 단백질·운동 입장문, J Int Soc Sports Nutr)',
     url: 'https://pubmed.ncbi.nlm.nih.gov/28642676/',
     supports:
-      '운동하는 성인의 MPS 자극을 위해 1회 약 20~40g(0.25 g/kg, 류신 700~3,000mg 포함) 고품질 단백질을 하루 3~4시간 간격으로 분배할 것을 권고합니다. 앱의 20~30g × 6분 = 2~3시간과 대략적 간격 감각만 유사합니다.',
+      '운동하는 성인의 MPS 자극을 위해 1회 약 20~40g(0.25 g/kg, 류신 700~3,000mg 포함) 고품질 단백질을 하루 3~4시간 간격으로 분배하는 방향이 권장되는 것으로 알려져 있습니다. 앱의 20~30g × 6분 = 2~3시간과 대략적 간격 감각만 유사합니다.',
     notSupports: '체중·나이·음식 종류와 무관한 고정 6분/g 공식은 뒷받침하지 않습니다.',
   },
   {
@@ -31,7 +31,7 @@ const PAPERS: PaperRef[] = [
     citation: 'Atherton 등 (2010, Am J Clin Nutr)',
     url: 'https://pubmed.ncbi.nlm.nih.gov/20844073/',
     supports:
-      "48g 유청 섭취 후 혈중 아미노산과 mTORC1 신호(S6K1·4EBP1)가 높게 남아 있는데도 MPS는 45~90분 정점 후 120~180분경 기저 수준으로 내려오는 'muscle full' 현상과 신호–합성 불일치를 보였습니다. 즉, 아미노풀 추정치가 남아 있어도 실제 합성은 먼저 끝날 수 있습니다.",
+      "48g 유청 섭취 후 혈중 아미노산과 mTORC1 신호(S6K1·4EBP1)가 높게 남아 있는데도 MPS는 45~90분 정점 후 120~180분경 기저 수준으로 내려오는 'muscle full' 현상과 신호–합성 불일치가 관찰되었습니다. 즉, 아미노풀 추정치가 남아 있어도 실제 합성은 먼저 끝날 수 있는 것으로 알려져 있습니다.",
     notSupports: '아미노풀 잔여량과 실제 근단백질 합성 지속 시간이 비례한다는 뜻이 아닙니다.',
   },
   {
@@ -39,7 +39,7 @@ const PAPERS: PaperRef[] = [
     citation: 'Trommelen 등 (2023, Cell Rep Med)',
     url: 'https://pubmed.ncbi.nlm.nih.gov/38118410/',
     supports:
-      '운동 후 100g 단백질 섭취가 25g보다 12시간 이상 더 크고 긴 동화 반응을 일으킴을 보여, 한 끼 이용량 상한이 절대적으로 고정돼 있지 않음을 시사합니다.',
+      '운동 후 100g 단백질 섭취가 25g보다 12시간 이상 더 크고 긴 동화 반응 지표 변화를 보였다는 결과가 보고되어, 한 끼 이용량 상한이 절대적으로 고정돼 있지 않을 수 있음을 시사하는 것으로 알려져 있습니다.',
     notSupports:
       '이 앱의 최대 100g 상한이 생리학적 최대 한계라는 뜻이 아닙니다(100g · 6분/g · 5g 알림은 이 앱에서 정한 값입니다).',
   },
@@ -48,7 +48,7 @@ const PAPERS: PaperRef[] = [
     citation: 'Gwinn 등 (2008, Mol Cell)',
     url: 'https://pubmed.ncbi.nlm.nih.gov/18439900/',
     supports:
-      '에너지 고갈 신호인 AMPK가 Raptor 인산화를 통해 mTORC1을 억제하는 세포 내 경로를 규명했습니다(공복 추정 구간을 AMPK, 섭취 후 추정 구간을 mTOR로 대비하는 개념적 배경).',
+      '에너지 고갈 신호인 AMPK가 Raptor 인산화를 통해 mTORC1을 억제하는 세포 내 경로가 보고되어 있습니다(공복 추정 구간을 AMPK, 섭취 후 추정 구간을 mTOR로 대비해 참고하는 개념적 배경).',
     notSupports: '식단 입력 시각만으로 개인의 실제 AMPK/mTOR 활성 시간을 분 단위로 계산할 수 있음은 뒷받침하지 않습니다.',
   },
 ];
@@ -134,6 +134,9 @@ export function AminoGuide() {
           ))}
         </div>
       </section>
+      <p className="muted" style={{ fontSize: 12, textAlign: 'center', margin: '14px 0 0' }}>
+        이 앱은 의료기기가 아닙니다. 건강에 문제가 있으면 의사와 상의하세요.
+      </p>
     </div>
   );
 }

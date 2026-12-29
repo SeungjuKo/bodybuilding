@@ -20,6 +20,7 @@ import { WeightPage } from './pages/WeightPage';
 // 자주 쓰지 않는 화면은 필요할 때 불러온다 (첫 화면을 빠르게)
 const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
   lazy(() => load().then((m) => ({ default: m[name] })));
+const AccountDeletion = named(() => import('./pages/AccountDeletion'), 'AccountDeletion');
 const AminoGuide = named(() => import('./pages/AminoGuide'), 'AminoGuide');
 const GroupsList = named(() => import('./pages/Groups'), 'GroupsList');
 const GroupDetail = named(() => import('./pages/Groups'), 'GroupDetail');
@@ -36,6 +37,7 @@ const Privacy = named(() => import('./pages/Privacy'), 'Privacy');
 const ResetPassword = lazy(() => import('./pages/ResetPassword').then((m) => ({ default: m.ResetPassword })));
 const Settings = named(() => import('./pages/Settings'), 'Settings');
 const Sharing = named(() => import('./pages/Sharing'), 'Sharing');
+const Terms = named(() => import('./pages/Terms'), 'Terms');
 const TopSets = named(() => import('./pages/TopSets'), 'TopSets');
 const Pending = () => <div className="center muted">불러오는 중…</div>;
 
@@ -206,6 +208,8 @@ export function App() {
   }, [userId]);
 
   if (pathname === '/privacy') return <Suspense fallback={<Pending />}><Privacy /></Suspense>;
+  if (pathname === '/terms') return <Suspense fallback={<Pending />}><Terms /></Suspense>;
+  if (pathname === '/account-deletion') return <Suspense fallback={<Pending />}><AccountDeletion /></Suspense>;
   if (MODE === 'supabase') {
     if (!checked) return <div className="center muted">…</div>;
     if (!resetDone && (recovery || pathname === '/reset-password'))

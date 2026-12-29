@@ -56,17 +56,17 @@ const FIG_TOP = 2;
 const FIG_H = 153.4;
 
 function statusText({ poolG, emptyAt, alertAt }: AminoState, now: number) {
-  if (poolG <= 0) return '비었어요 — AMPK 활성 상태';
+  if (poolG <= 0) return '비었어요 — 공복 추정 구간';
   if (poolG <= AMINO_ALERT_G && emptyAt) {
     const minutes = Math.max(1, Math.ceil((Date.parse(emptyAt) - now) / 60_000));
-    return `단백질 충전 타이밍! ${minutes}분 안에 mTOR가 꺼져요`;
+    return `충전 알림 구간 · 약 ${minutes}분 뒤 추정치 소진`;
   }
   if (!alertAt) return '';
   const minutes = Math.max(1, Math.ceil((Date.parse(alertAt) - now) / 60_000));
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   const duration = [hours && `${hours}시간`, rest && `${rest}분`].filter(Boolean).join(' ');
-  return `약 ${duration} 뒤 충전 타이밍`;
+  return `약 ${duration} 뒤 보충 참고 시각`;
 }
 
 export function useAminoClock() {

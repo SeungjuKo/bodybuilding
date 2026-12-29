@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHead } from '../components/ui';
+import { clearAccountLocalData } from '../data/accountCleanup';
 import { authErrorKo, rpcErrorKo } from '../data/authErrors';
 import { cloud, type BlockedUser } from '../data/cloud';
 import { useBodyFigure, writeBodyFigure, type BodyFigure } from '../data/bodyFigure';
@@ -10,7 +11,6 @@ import { importLocal } from '../data/localRepo';
 import { currentSubscription, disablePush, enablePush, pushSupported } from '../data/push';
 import { errMsg, useStore } from '../data/store';
 import { supabase } from '../data/supabaseRepo';
-import { clearWeekStartCache } from '../data/weekStart';
 import { isValidTimeZone, type WeekStart } from '../domain/dates';
 import { pressSoundOn, setPressSound, subscribePressSound } from '../pressSound';
 import { MarbleSwitch } from '../components/MarbleSwitch';
@@ -37,7 +37,10 @@ export function Settings() {
       {mode === 'supabase' && <BlockSection />}
       <DangerSection />
       <p className="muted" style={{ fontSize: 12, textAlign: 'center' }}>
-        {mode === 'supabase' ? '클라우드 저장' : '로컬 저장'} · {ENV} · {appVersion} · <Link to="/privacy" className="link">개인정보 처리방침</Link>
+        {mode === 'supabase' ? '클라우드 저장' : '로컬 저장'} · {ENV} · {appVersion} · <Link to="/terms" className="link">이용약관</Link> · <Link to="/privacy" className="link">개인정보 처리방침</Link> · <Link to="/account-deletion" className="link">탈퇴 안내</Link>
+      </p>
+      <p className="muted" style={{ fontSize: 12, textAlign: 'center', marginTop: 4 }}>
+        이 앱은 의료기기가 아닙니다. 건강에 문제가 있으면 의사와 상의하세요.
       </p>
     </>
   );
@@ -372,15 +375,14 @@ function DangerSection() {
     setBusy(true);
     setMsg(null);
     try {
+      const exerciseIds = snap.exercises.map((ex) => ex.id);
       if (mode === 'local') {
-        localStorage.removeItem('bodybuilding-log:v2');
-        localStorage.removeItem('bodybuilding-log:v1');
-        clearWeekStartCache(null);
+        await clearAccountLocalData({ mode: 'local', userId: null, exerciseIds });
         location.href = '/';
         return;
       }
       const r = await cloud.deleteMyAccount();
-      clearWeekStartCache(userId);
+      await clearAccountLocalData({ mode: 'supabase', userId, exerciseIds });
       alert(r === 'deleted'
         ? '모든 기록과 계정을 삭제했습니다.'
         : '모든 기록을 삭제했습니다. 로그인 계정(이메일)은 운영자가 확인 후 삭제합니다.');
@@ -408,9 +410,10 @@ function DangerSection() {
                 <b>지워지는 것</b>
                 <ul>
                   <li>일일 기록 <span className="num">{snap.dailies.length}</span>일 · 음식 <span className="num">{snap.foods.length}</span>건 · 탑세트 <span className="num">{snap.topSets.length}</span>건 · 목표 · 프로필{mode === 'supabase' ? ' · 알림 구독' : ''}</li>
+                  <li>이 기기에 남은 내 머신 사진 · 작은 그림 · 이 앱의 설정</li>
                   {mode === 'supabase' && (
                     <>
-                      <li>내가 만든(그룹장인) 그룹 전체와 남의 그룹에서 내 참여 기록</li>
+                      <li>내가 만든(그룹장·관리자인) 그룹·헬스장 전체와 남의 그룹·헬스장에서 내 참여 기록</li>
                       <li>내 기록에 남이 쓴 댓글 및 내가 쓴 댓글, 신고·차단 기록</li>
                     </>
                   )}

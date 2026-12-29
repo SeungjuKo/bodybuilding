@@ -36,7 +36,9 @@ export function More() {
       )}
       <section className="card" style={{ padding: '4px 16px' }}>
         {row('/settings', '설정', mode === 'supabase' ? '계정 · 시간대 · 알림 · 내보내기 · 탈퇴' : '시간대 · 내보내기 · 백업')}
+        {row('/terms', '이용약관')}
         {row('/privacy', '개인정보 처리방침')}
+        {row('/account-deletion', '회원 탈퇴 안내')}
         <p className="muted" style={{ fontSize: 13 }}>석상: Doryphoros, SMK(덴마크 국립미술관), CC0<br />캐릭터 바탕: Blender Studio Human Base Meshes, CC0</p>
       </section>
     </>
