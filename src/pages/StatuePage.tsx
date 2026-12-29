@@ -169,6 +169,7 @@ export function StatuePage() {
   }, [confirmOpen, statueStart]);
 
   function applyPreset(value: number) {
+    facedPartRef.current = null;
     setDraft({
       chest: value,
       back: value,
@@ -180,11 +181,13 @@ export function StatuePage() {
     });
   }
 
+  function facePart(code: StatuePartCode) {
+    facedPartRef.current = code;
+    statue.current?.face(angles[code] ?? 0);
+  }
+
   function updatePart(code: StatuePartCode, value: number) {
-    if (facedPartRef.current !== code) {
-      facedPartRef.current = code;
-      statue.current?.face(angles[code] ?? 0);
-    }
+    if (facedPartRef.current !== code) facePart(code);
     setDraft((prev) => ({ ...(prev ?? initialDraft), [code]: value }));
   }
 
@@ -221,7 +224,7 @@ export function StatuePage() {
   return (
     <>
       <PageHead title="내 석상" back="/" />
-      <section className="card statue-stage">
+      <section className={`card statue-stage${editingStart ? ' is-configuring' : ''}`}>
         <canvas
           key={attempt}
           ref={canvas}
@@ -260,7 +263,7 @@ export function StatuePage() {
               <button
                 key={label}
                 type="button"
-                className={`raised-btn statue-preset${activePreset === value ? ' done' : ''}`}
+                className={`raised-btn statue-preset${activePreset === value ? ' on' : ''}`}
                 aria-pressed={activePreset === value}
                 onClick={() => applyPreset(value)}
               >
@@ -286,6 +289,8 @@ export function StatuePage() {
                     value={value}
                     aria-label={`${label} 시작 크기`}
                     aria-valuetext={`${value}%`}
+                    onPointerDown={() => facePart(part)}
+                    onFocus={() => facePart(part)}
                     onChange={(event) => updatePart(part, event.currentTarget.valueAsNumber)}
                   />
                 </label>

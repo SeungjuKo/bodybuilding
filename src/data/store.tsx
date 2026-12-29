@@ -214,21 +214,35 @@ export function StoreProvider({
       } catch (e) {
         const cached = readSnapCache(cacheKey);
         if (!cached) throw e;
-        const tz = cached.profiles.find((x) => x.userId === ownerId)?.timeZone ?? DEFAULT_TIME_ZONE;
-        setToday(todayIn(tz));
-        setSnap({ ...cached, dailySatisfaction: [] });
-        setSatisfactionAvailable(false);
-        setStatueStartAvailable(false);
+        const offlineState = resolveOfflineCacheState(cached, ownerId);
+        setToday(offlineState.today);
+        setSnap(offlineState.snap);
+        setSatisfactionAvailable(offlineState.satisfactionAvailable);
+        setStatueStartAvailable(offlineState.statueStartAvailable);
         setOffline(true);
         return;
       }
       const { snap: s, cursors: c } = loaded;
+      const cached = readSnapCache(cacheKey);
+      const preserveSat = loaded.satisfactionAvailable === undefined && repo.mode !== 'local';
+      const preserveStart = loaded.statueStartAvailable === undefined && repo.mode !== 'local';
+      const fallbackSat = cached?.dailySatisfaction ?? [];
+      const fallbackStart = cached?.statueStarts ?? [];
       cursors.current = c;
       const tz = (ownerId ? s.profiles.find((x) => x.userId === ownerId) : s.profiles[0])?.timeZone ?? DEFAULT_TIME_ZONE;
       setToday(todayIn(tz));
-      setSnap(s);
-      setSatisfactionAvailable(loaded.satisfactionAvailable ?? repo.mode === 'local');
-      setStatueStartAvailable(loaded.statueStartAvailable ?? repo.mode === 'local');
+      setSnap((prev) => ({
+        ...s,
+        ...(preserveSat ? { dailySatisfaction: fallbackSat.length ? fallbackSat : prev.dailySatisfaction } : {}),
+        ...(preserveStart ? { statueStarts: fallbackStart.length ? fallbackStart : prev.statueStarts } : {}),
+      }));
+      setSatisfactionAvailable((prev) =>
+        loaded.satisfactionAvailable ?? (repo.mode === 'local' ? true : prev || fallbackSat.length > 0),
+      );
+      setStatueStartAvailable((prev) =>
+        loaded.statueStartAvailable ?? (repo.mode === 'local' ? true : prev),
+      );
+      setOffline(false);
       lastRefresh.current = Date.now();
       if (!readOnly && (await repo.ensureDays()) > 0) {
         const r = await repo.refresh(cursors.current);
@@ -659,6 +673,15 @@ function readSnapCache(key: string | null): Snapshot | null {
   } catch {
     return null;
   }
+}
+export function resolveOfflineCacheState(cached: Snapshot, ownerId: string | null) {
+  const tz = cached.profiles.find((x) => x.userId === ownerId)?.timeZone ?? DEFAULT_TIME_ZONE;
+  return {
+    today: todayIn(tz),
+    snap: cached,
+    satisfactionAvailable: cached.dailySatisfaction.length > 0,
+    statueStartAvailable: false,
+  };
 }
 /** 로그아웃·탈퇴 시 이 기기에 남긴 기록을 지운다 */
 export function clearSnapCaches() {

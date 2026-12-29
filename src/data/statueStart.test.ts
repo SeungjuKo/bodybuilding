@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { emptySnapshot, type Snapshot, type StatueStart } from '../domain/types';
 import { exportJson } from './exportData';
 import { importLocal, localRepo } from './localRepo';
 import { applyChanges, type Row } from './repo';
+import { resolveOfflineCacheState } from './store';
+import { isUnavailableOptionalError, makeSupabaseRepo } from './supabaseRepo';
 
 function installMemoryStorage(initial: Record<string, string> = {}) {
   const store = new Map(Object.entries(initial));
@@ -96,5 +99,124 @@ describe('시작 몸(statueStarts) 저장소·동기화·내보내기', () => {
     const parsed = JSON.parse(exported) as Snapshot;
     expect(parsed.statueStarts).toHaveLength(1);
     expect(parsed.statueStarts[0]).toMatchObject({ startDate: '2026-12-29', chest: 60 });
+  });
+});
+
+function makeMockClient(
+  responder: (table: string) => { data: unknown[] | null; error: unknown } | Promise<{ data: unknown[] | null; error: unknown }>,
+) {
+  return {
+    from(table: string) {
+      const chain = {
+        select() { return chain; },
+        eq() { return chain; },
+        gte() { return chain; },
+        order() { return chain; },
+        range() { return Promise.resolve(responder(table)); },
+      };
+      return chain;
+    },
+  } as unknown as SupabaseClient;
+}
+
+describe('시작 몸·만족도 일시적 읽기 실패 보호', () => {
+  it('표 없음(PGRST205/42P01)과 권한 없음(42501)만 비활성 오류로 판정하고 네트워크·서버 오류는 일시 오류로 본다', () => {
+    expect(isUnavailableOptionalError({ code: 'PGRST205', message: 'Could not find the table' })).toBe(true);
+    expect(isUnavailableOptionalError({ code: '42P01', message: 'relation does not exist' })).toBe(true);
+    expect(isUnavailableOptionalError({ code: '42501', message: 'permission denied for table statue_starts' })).toBe(true);
+    expect(isUnavailableOptionalError(new TypeError('Failed to fetch'))).toBe(false);
+    expect(isUnavailableOptionalError({ code: '502', message: 'Bad Gateway' })).toBe(false);
+  });
+
+  it('refresh 중 잠깐의 네트워크 실패에서는 앞서 읽은 시작 몸과 만족도를 지우지 않고 그대로 유지한다', async () => {
+    let transientFail = false;
+    const client = makeMockClient((table) => {
+      if (transientFail && (table === 'statue_starts' || table === 'daily_satisfaction')) {
+        throw new TypeError('Failed to fetch');
+      }
+      if (table === 'statue_starts') {
+        return {
+          data: [{
+            user_id: 'u1', start_date: '2026-12-29',
+            chest: 60, back: 55, legs: 70, shoulders: 50, biceps: 45, triceps: 40, abs: 35,
+          }],
+          error: null,
+        };
+      }
+      if (table === 'daily_satisfaction') {
+        return {
+          data: [{ id: 'sat-1', local_date: '2026-12-29', value: 80, version: 1, created_at: '', updated_at: '' }],
+          error: null,
+        };
+      }
+      return { data: [], error: null };
+    });
+
+    const repo = makeSupabaseRepo('u1', ['statue_starts', 'daily_satisfaction'], client);
+    const initial = await repo.loadAll();
+    expect(initial.statueStartAvailable).toBe(true);
+    expect(initial.satisfactionAvailable).toBe(true);
+    expect(initial.snap.statueStarts).toHaveLength(1);
+    expect(initial.snap.dailySatisfaction).toHaveLength(1);
+
+    transientFail = true;
+    const refreshed = await repo.refresh(initial.cursors);
+    expect(refreshed.changes.statueStartAvailable).toBeUndefined();
+    expect(refreshed.changes.satisfactionAvailable).toBeUndefined();
+    expect(refreshed.changes.rows.statue_starts).toBeUndefined();
+    expect(refreshed.changes.ids.statue_starts).toBeUndefined();
+    expect(refreshed.changes.rows.daily_satisfaction).toBeUndefined();
+    expect(refreshed.changes.ids.daily_satisfaction).toBeUndefined();
+
+    const after = applyChanges(initial.snap, refreshed.changes);
+    expect(after.statueStarts).toHaveLength(1);
+    expect(after.statueStarts[0].chest).toBe(60);
+    expect(after.dailySatisfaction).toHaveLength(1);
+    expect(after.dailySatisfaction[0].value).toBe(80);
+  });
+
+  it('표 없음(PGRST205)이나 권한 없음(42501)일 때는 비활성으로 숨기고 비운다', async () => {
+    const client = makeMockClient((table) => {
+      if (table === 'statue_starts') {
+        return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.statue_starts'" } };
+      }
+      if (table === 'daily_satisfaction') {
+        return { data: null, error: { code: '42501', message: 'permission denied for table daily_satisfaction' } };
+      }
+      return { data: [], error: null };
+    });
+
+    const repo = makeSupabaseRepo('u1', ['statue_starts', 'daily_satisfaction'], client);
+    const loaded = await repo.loadAll();
+    expect(loaded.statueStartAvailable).toBe(false);
+    expect(loaded.satisfactionAvailable).toBe(false);
+    expect(loaded.snap.statueStarts).toEqual([]);
+    expect(loaded.snap.dailySatisfaction).toEqual([]);
+
+    const refreshed = await repo.refresh({});
+    expect(refreshed.changes.statueStartAvailable).toBe(false);
+    expect(refreshed.changes.satisfactionAvailable).toBe(false);
+    expect(refreshed.changes.ids.statue_starts).toEqual([]);
+    expect(refreshed.changes.ids.daily_satisfaction).toEqual([]);
+  });
+
+  it('기기 캐시(오프라인 폴백)에서 시작 몸과 만족도를 모두 유지한다', () => {
+    const cached: Snapshot = {
+      ...emptySnapshot(),
+      statueStarts: [{
+        userId: 'u1', startDate: '2026-12-28',
+        chest: 65, back: 60, legs: 70, shoulders: 55, biceps: 50, triceps: 45, abs: 40,
+      }],
+      dailySatisfaction: [{
+        id: 'sat-1', localDate: '2026-12-28', value: 85, version: 1, createdAt: '', updatedAt: '',
+      }],
+    };
+    const offlineState = resolveOfflineCacheState(cached, 'u1');
+    expect(offlineState.snap.statueStarts).toHaveLength(1);
+    expect(offlineState.snap.statueStarts[0].chest).toBe(65);
+    expect(offlineState.snap.dailySatisfaction).toHaveLength(1);
+    expect(offlineState.snap.dailySatisfaction[0].value).toBe(85);
+    expect(offlineState.satisfactionAvailable).toBe(true);
+    expect(offlineState.statueStartAvailable).toBe(false);
   });
 });

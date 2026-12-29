@@ -142,28 +142,52 @@ describe('비공개 시작 몸 설정(statue_starts)', () => {
     await expect(as(owner, 'delete from public.statue_starts where user_id = $1', [owner]))
       .rejects.toMatchObject({ code: '42501' });
 
-    // truncate / update / delete 테이블 권한 없음 확인
+    // truncate / update / delete 테이블 권한 없음 및 created_at insert 권한 차단(칸 단위 insert 권한) 확인
     const { rows: [privs] } = await db.query<{
       can_select: boolean;
-      can_insert: boolean;
+      can_insert_table: boolean;
+      can_insert_user_id: boolean;
+      can_insert_start_date: boolean;
+      can_insert_created_at: boolean;
       can_update: boolean;
       can_delete: boolean;
       can_truncate: boolean;
     }>(`
       select
         has_table_privilege('authenticated', 'public.statue_starts', 'select') as can_select,
-        has_table_privilege('authenticated', 'public.statue_starts', 'insert') as can_insert,
+        has_table_privilege('authenticated', 'public.statue_starts', 'insert') as can_insert_table,
+        has_column_privilege('authenticated', 'public.statue_starts', 'user_id', 'insert') as can_insert_user_id,
+        has_column_privilege('authenticated', 'public.statue_starts', 'start_date', 'insert') as can_insert_start_date,
+        has_column_privilege('authenticated', 'public.statue_starts', 'created_at', 'insert') as can_insert_created_at,
         has_table_privilege('authenticated', 'public.statue_starts', 'update') as can_update,
         has_table_privilege('authenticated', 'public.statue_starts', 'delete') as can_delete,
         has_table_privilege('authenticated', 'public.statue_starts', 'truncate') as can_truncate
     `);
     expect(privs).toEqual({
       can_select: true,
-      can_insert: true,
+      can_insert_table: false,
+      can_insert_user_id: true,
+      can_insert_start_date: true,
+      can_insert_created_at: false,
       can_update: false,
       can_delete: false,
       can_truncate: false,
     });
+    for (const col of partColumns) {
+      const { rows: [colPriv] } = await db.query<{ can_insert: boolean }>(
+        "select has_column_privilege('authenticated', 'public.statue_starts', $1, 'insert') as can_insert",
+        [col],
+      );
+      expect(colPriv.can_insert).toBe(true);
+    }
+
+    // 사용자는 created_at을 임의로 넣을 수 없다 (42501)
+    await expect(as(
+      stranger,
+      `insert into public.statue_starts (start_date, chest, back, legs, shoulders, biceps, triceps, abs, created_at)
+       values ($1, 10, 10, 10, 10, 10, 10, 10, '2020-01-01T00:00:00Z')`,
+      [utcToday],
+    )).rejects.toMatchObject({ code: '42501' });
   });
 
   it('다른 사용자·공유 초대를 수락한 사람·비로그인(anon)의 모든 읽기/쓰기/수정/삭제를 거부한다', async () => {
@@ -231,10 +255,14 @@ describe('비공개 시작 몸 설정(statue_starts)', () => {
 
     for (const badDate of [utcMinus2, utcPlus2]) {
       await expect(as(boundaryUser, insertSql, [badDate, ...validParts()]))
-        .rejects.toMatchObject({ code: '23514' });
+        .rejects.toMatchObject({ code: '42501' });
     }
     await expect(as(boundaryUser, insertSql, [null, ...validParts()]))
-      .rejects.toMatchObject({ code: '23502' });
+      .rejects.toMatchObject({ code: '42501' });
+    await expect(db.query(
+      'insert into public.statue_starts (user_id, start_date, chest, back, legs, shoulders, biceps, triceps, abs) values ($1, null, 10, 10, 10, 10, 10, 10, 10)',
+      [boundaryUser],
+    )).rejects.toMatchObject({ code: '23502' });
 
     await as(boundaryUser, insertSql, [utcMinus1, ...validParts()]);
     await as(stranger, insertSql, [utcPlus1, ...validParts()]);
@@ -242,6 +270,24 @@ describe('비공개 시작 몸 설정(statue_starts)', () => {
       .toEqual([{ start_date: utcMinus1 }]);
     expect((await as(stranger, 'select start_date::text as start_date from public.statue_starts')).rows)
       .toEqual([{ start_date: utcPlus1 }]);
+  });
+
+  it('관리자 권한으로는 백업 되살리기용 지난 날짜와 created_at을 그대로 넣을 수 있다', async () => {
+    const restoredUser = '10000000-0000-4000-8000-000000000099';
+    await db.query('insert into auth.users values ($1)', [restoredUser]);
+    const pastDate = '2020-01-15';
+    const pastCreatedAt = '2020-01-15T09:30:00.000Z';
+    await db.query(
+      `insert into public.statue_starts (user_id, start_date, chest, back, legs, shoulders, biceps, triceps, abs, created_at)
+       values ($1, $2, 20, 25, 30, 35, 40, 45, 50, $3)`,
+      [restoredUser, pastDate, pastCreatedAt],
+    );
+    const { rows: [restored] } = await as(
+      restoredUser,
+      'select start_date::text as start_date, chest, abs from public.statue_starts where user_id = $1',
+      [restoredUser],
+    );
+    expect(restored).toEqual({ start_date: pastDate, chest: 20, abs: 50 });
   });
 
   it('인증 계정 삭제 권한이 없어도 탈퇴자의 시작 몸 설정만 지우고, 일반 탈퇴도 처리한다', async () => {

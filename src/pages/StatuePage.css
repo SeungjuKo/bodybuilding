@@ -5,6 +5,13 @@
   overflow: hidden;
 }
 
+.statue-stage.card.is-configuring {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 10;
+  box-shadow: var(--elev-card), 0 8px 18px rgba(0, 0, 0, 0.12);
+}
+
 .statue-stage canvas {
   position: relative;
   display: block;
@@ -12,6 +19,10 @@
   height: clamp(340px, 118vw, 540px);
   cursor: grab;
   touch-action: pan-y;
+}
+
+.statue-stage.is-configuring canvas {
+  height: clamp(220px, 42dvh, 360px);
 }
 
 .statue-stage canvas:active { cursor: grabbing; }
@@ -133,9 +144,32 @@
   min-width: 0;
 }
 
+.statue-preset.raised-btn.on {
+  --socket-bg: var(--well-bg);
+  --socket-shadow: var(--elev-recessed);
+  --lift: 0px;
+}
+
+.statue-preset.raised-btn.on::before,
+.statue-preset.raised-btn.on::after {
+  opacity: 0;
+}
+
 .statue-preset.raised-btn .t-cap {
   padding: 6px 8px;
   font-size: 14px;
+}
+
+.statue-preset.raised-btn.on .t-cap {
+  background-color: var(--recessed-surface);
+  background-image: var(--latched-bg);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, var(--stone-tile-size);
+  background-position: 0 0, var(--stone-pos, 0px 0px);
+  box-shadow: var(--latched-inset-shadow);
+  color: var(--accent-text);
+  font-weight: 800;
+  animation: none !important;
 }
 
 .statue-sliders {

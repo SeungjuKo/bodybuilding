@@ -3,9 +3,7 @@ begin;
 
 create table if not exists public.statue_starts (
   user_id uuid primary key default auth.uid() references auth.users (id) on delete cascade,
-  start_date date not null check (
-    start_date between ((now() at time zone 'UTC')::date - 1) and ((now() at time zone 'UTC')::date + 1)
-  ),
+  start_date date not null,
   chest smallint not null check (chest between 0 and 100),
   back smallint not null check (back between 0 and 100),
   legs smallint not null check (legs between 0 and 100),
@@ -18,7 +16,9 @@ create table if not exists public.statue_starts (
 
 alter table public.statue_starts enable row level security;
 revoke all on public.statue_starts from public, anon, authenticated;
-grant select, insert on public.statue_starts to authenticated;
+grant select on public.statue_starts to authenticated;
+grant insert (user_id, start_date, chest, back, legs, shoulders, biceps, triceps, abs)
+  on public.statue_starts to authenticated;
 
 drop policy if exists own_select on public.statue_starts;
 create policy own_select on public.statue_starts for select to authenticated
@@ -26,7 +26,10 @@ create policy own_select on public.statue_starts for select to authenticated
 
 drop policy if exists own_insert on public.statue_starts;
 create policy own_insert on public.statue_starts for insert to authenticated
-  with check (user_id = (select auth.uid()));
+  with check (
+    user_id = (select auth.uid())
+    and start_date between ((now() at time zone 'UTC')::date - 1) and ((now() at time zone 'UTC')::date + 1)
+  );
 
 -- 인증 계정을 지울 권한이 없어도 본인 시작 몸 설정은 삭제한다.
 create or replace function public.delete_my_account() returns text
