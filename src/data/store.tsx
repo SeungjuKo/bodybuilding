@@ -9,7 +9,7 @@ import {
   type Comment, type DailyLog, type Exercise, type FavoriteFood, type Food, type Goal, type Profile, type Snapshot, type StatueStart, type TopSet,
 } from '../domain/types';
 import { logError } from './errorLog';
-import { localRepo } from './localRepo';
+import { localRepo, LOCAL_STORAGE_KEY } from './localRepo';
 import { applyChanges, ConflictError, rowKey, TABLE_KEY, type Cursors, type Repo, type Row, type Table } from './repo';
 import { makeSupabaseRepo, supabase } from './supabaseRepo';
 import { persistWeekStart, resolveWeekStart, tryWriteWeekStartCache, weekStartFromMetadata } from './weekStart';
@@ -85,6 +85,10 @@ export const errMsg = (e: unknown) => {
   if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message);
   return String(e);
 };
+
+export function shouldRefreshLocalOnStorageKey(key: string | null): boolean {
+  return key === null || key === LOCAL_STORAGE_KEY;
+}
 const asRow = <T,>(x: T) => x as unknown as Row;
 const REFRESH_THROTTLE_MS = 15_000;
 
@@ -279,6 +283,18 @@ export function StoreProvider({
     return () => window.removeEventListener('online', onOnline);
   }, [refresh]);
 
+  // 다른 탭에서 로컬 저장소(체중·만족도·시작 몸 등)를 고치면 즉시 새로 읽는다
+  useEffect(() => {
+    if (!ready || repo.mode !== 'local') return;
+    const onStorage = (e: StorageEvent) => {
+      if (shouldRefreshLocalOnStorageKey(e.key)) {
+        void refresh().catch(() => {});
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [ready, repo.mode, refresh]);
+
   // 시간대가 바뀌면 오늘도 다시 계산
   useEffect(() => setToday(todayIn(timeZone)), [timeZone]);
 
@@ -463,6 +479,25 @@ export function StoreProvider({
         const current = snap.dailySatisfaction.find((row) => row.localDate === date);
         if ((current?.value ?? null) === value) return;
         const table = 'daily_satisfaction';
+        const onConflict = (e: ConflictError) => {
+          if (e.latest) upsertLocal(table, e.latest as Row);
+          setStatus({
+            kind: 'conflict',
+            message: '다른 기기에서 먼저 수정했습니다. 최신값을 표시 중입니다.',
+            reapply: () => {
+              const latest = e.latest as { id?: string; version?: number } | null;
+              if (!latest?.id) return;
+              void run(async () => {
+                if (value === null) {
+                  await repo.remove(table, latest.id!);
+                  removeLocal(table, latest.id!);
+                } else {
+                  upsertLocal(table, await repo.update(table, latest.id!, { value }, latest.version));
+                }
+              }, onConflict, false).catch(() => {});
+            },
+          });
+        };
         await run(async () => {
           if (current && value === null) {
             await repo.remove(table, current.id);
@@ -475,7 +510,7 @@ export function StoreProvider({
             await repo.insert(table, row);
             upsertLocal(table, row);
           }
-        }, undefined, false);
+        }, onConflict, false);
       },
       statueStartAvailable: !readOnly && statueStartAvailable,
       async saveStatueStart(values, startDate = today) {

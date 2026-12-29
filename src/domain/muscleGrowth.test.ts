@@ -9,6 +9,7 @@ import {
   growthAt,
   growthSeries,
   muscleGrowth,
+  muscleGrowthFromDates,
   startValuesFromGrowth,
   trainedDates,
 } from './muscleGrowth';
@@ -566,5 +567,29 @@ describe('시작 몸(statueStarts) 성장 규칙', () => {
     expect(muscleGrowth(snap, utcDay).chest.level).toBe(0.5);
     expect(muscleGrowth(snap, kstDay).chest.level).toBeCloseTo(0.5 + (1 - 0.5) * GROWTH_GAIN, 10);
     expect(startValuesFromGrowth(muscleGrowth(snap, utcDay)).chest).toBe(50);
+  });
+
+  it('730일 기록 재생 시 muscleGrowthFromDates가 날짜별 muscleGrowth와 같은 값을 훨씬 빠르게 돌려준다', () => {
+    const snap = emptySnapshot();
+    const start = '2025-01-01';
+    const totalDays = 730;
+    const today = addDays(start, totalDays - 1);
+    for (let i = 0; i < totalDays; i += 2) {
+      addMuscle(snap, addDays(start, i), STAT_GROUPS[i % STAT_GROUPS.length].code);
+    }
+    snap.statueStarts.push(makeStart(addDays(start, 200)));
+
+    const datesByGroup = trainedDates(snap, today);
+    const rawStart = snap.statueStarts[0];
+    for (const dayOffset of [0, 100, 200, 365, 500, totalDays - 1]) {
+      const target = addDays(start, dayOffset);
+      expect(muscleGrowthFromDates(datesByGroup, rawStart, target)).toEqual(muscleGrowth(snap, target));
+    }
+
+    const t0 = performance.now();
+    for (let i = 0; i < 120; i++) {
+      muscleGrowthFromDates(datesByGroup, rawStart, addDays(start, i * 6));
+    }
+    expect(performance.now() - t0).toBeLessThan(100);
   });
 });

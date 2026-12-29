@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHead } from '../components/ui';
 import { authErrorKo, rpcErrorKo } from '../data/authErrors';
 import { cloud, type BlockedUser } from '../data/cloud';
-import { readBodyFigure, writeBodyFigure, type BodyFigure } from '../data/bodyFigure';
+import { useBodyFigure, writeBodyFigure, type BodyFigure } from '../data/bodyFigure';
 import { appVersion } from '../data/errorLog';
 import { exportCsv, exportJson } from '../data/exportData';
 import { importLocal } from '../data/localRepo';
@@ -12,7 +12,7 @@ import { errMsg, useStore } from '../data/store';
 import { supabase } from '../data/supabaseRepo';
 import { clearWeekStartCache } from '../data/weekStart';
 import { isValidTimeZone, type WeekStart } from '../domain/dates';
-import { pressSoundOn, setPressSound } from '../pressSound';
+import { pressSoundOn, setPressSound, subscribePressSound } from '../pressSound';
 import { MarbleSwitch } from '../components/MarbleSwitch';
 
 const ZONES = ['Asia/Seoul', 'Asia/Tokyo', 'Asia/Shanghai', 'Asia/Singapore', 'Asia/Bangkok', 'Asia/Kolkata', 'Asia/Dubai',
@@ -88,8 +88,8 @@ function TimeZoneSection() {
 }
 
 function BodyFigureSection() {
-  const [value, setValue] = useState(readBodyFigure);
-  const pick = (next: BodyFigure) => { writeBodyFigure(next); setValue(next); };
+  const value = useBodyFigure();
+  const pick = (next: BodyFigure) => { writeBodyFigure(next); };
   return (
     <>
       <div className="section-title">내 모습</div>
@@ -105,14 +105,14 @@ function BodyFigureSection() {
 }
 
 function SoundSection() {
-  const [on, setOn] = useState(pressSoundOn);
+  const on = useSyncExternalStore(subscribePressSound, pressSoundOn, () => true);
   return (
     <>
       <div className="section-title">소리</div>
       <section className="card" style={{ display: 'grid', gap: 8 }}>
         <MarbleSwitch
           checked={on}
-          onCheckedChange={(next) => { setPressSound(next); setOn(next); }}
+          onCheckedChange={(next) => { setPressSound(next); }}
           label="버튼과 구슬 소리"
         />
         <p className="muted" style={{ fontSize: 13, margin: 0 }}>이 기기에만 적용됩니다.</p>

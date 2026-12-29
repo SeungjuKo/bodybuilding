@@ -3,6 +3,11 @@
 export const SWITCH_TRAVEL_PX = 22;
 export const SWITCH_DRAG_THRESHOLD_PX = 4;
 export const SWITCH_TOGGLE_DURATION_MS = 260;
+export const SWITCH_CLICK_SUPPRESS_MS = 350;
+
+export function shouldSuppressSwitchClick(suppressUntilMs: number, nowMs: number): boolean {
+  return suppressUntilMs > 0 && nowMs < suppressUntilMs;
+}
 
 export type SwitchGestureAxis = 'pending' | 'horizontal' | 'vertical';
 

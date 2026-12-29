@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { todayIn } from '../domain/dates';
 import { emptySnapshot, type DailySatisfaction, type Snapshot } from '../domain/types';
 import { importLocal, localRepo } from './localRepo';
-import { applyChanges, type Row } from './repo';
+import { applyChanges, ConflictError, type Row } from './repo';
+import { makeSupabaseRepo } from './supabaseRepo';
 
 function installMemoryStorage(initial: Record<string, string> = {}) {
   const store = new Map(Object.entries(initial));
@@ -48,7 +49,7 @@ describe('오늘의 만족도 로컬 저장소·동기화·시간대 동작', ()
       updatedAt: '2026-12-29T10:00:00.000Z',
     };
     await localRepo.insert('daily_satisfaction', row);
-    await expect(localRepo.insert('daily_satisfaction', { ...row, id: 's2', value: 50 })).rejects.toThrow();
+    await expect(localRepo.insert('daily_satisfaction', { ...row, id: 's2', value: 50 })).rejects.toBeInstanceOf(ConflictError);
 
     const updated = await localRepo.update('daily_satisfaction', 's1', { value: 100 }, 1);
     expect(updated.value).toBe(100);
@@ -57,6 +58,44 @@ describe('오늘의 만족도 로컬 저장소·동기화·시간대 동작', ()
     await localRepo.remove('daily_satisfaction', 's1');
     const { snap } = await localRepo.loadAll();
     expect(snap.dailySatisfaction).toEqual([]);
+  });
+
+  it('Supabase 저장소에서 같은 날짜 만족도 중복 삽입(23505) 시 최신 행을 담아 ConflictError를 던진다', async () => {
+    const serverRow = {
+      id: 'srv-1',
+      user_id: 'u1',
+      local_date: '2026-12-29',
+      value: 80,
+      version: 1,
+      created_at: '2026-12-29T10:00:00Z',
+      updated_at: '2026-12-29T10:00:00Z',
+    };
+    const client = {
+      from: () => ({
+        upsert: async () => ({ error: { code: '23505', message: 'duplicate key value' } }),
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({ data: serverRow, error: null }),
+            }),
+          }),
+        }),
+      }),
+    };
+    const repo = makeSupabaseRepo('u1', ['daily_satisfaction'], client as never);
+    await expect(
+      repo.insert('daily_satisfaction', {
+        id: 'cli-2',
+        localDate: '2026-12-29',
+        value: 60,
+        version: 1,
+        createdAt: '',
+        updatedAt: '',
+      }),
+    ).rejects.toMatchObject({
+      name: 'Error',
+      latest: expect.objectContaining({ id: 'srv-1', localDate: '2026-12-29', value: 80, version: 1 }),
+    });
   });
 
   it('applyChanges로 만족도 추가·수정·삭제를 반영한다', () => {

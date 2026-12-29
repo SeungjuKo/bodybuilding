@@ -14,7 +14,7 @@ import {
 } from '../../data/machinePhotos';
 import { useStore } from '../../data/store';
 import { TOPSET_GROUPS } from '../../domain/muscles';
-import { brandById, copyTextResult, gymGroupLabel, gymUrl, matchesGymMachine, shareGymLinkResult } from './gymHelpers';
+import { brandById, copyTextResult, createLatestRequestGuard, gymGroupLabel, gymUrl, matchesGymMachine, shareGymLinkResult } from './gymHelpers';
 import { MachineBulkAddSheet } from './MachineBulkAddSheet';
 import { MachineDetailSheet } from './MachineDetailSheet';
 
@@ -49,6 +49,7 @@ export function GymDetail() {
   const requestedPathsRef = useRef(new Set<string>());
   const pendingPathsRef = useRef(new Set<string>());
   const flushTimerRef = useRef<number | undefined>(undefined);
+  const loadGuardRef = useRef(createLatestRequestGuard());
 
   useEffect(() => {
     let cancelled = false;
@@ -60,12 +61,24 @@ export function GymDetail() {
     };
   }, [userId]);
 
+  useEffect(() => {
+    setSelectedMachine(null);
+    setAddOpen(false);
+    setRenaming(false);
+    setMsg(null);
+    setErrMsg(null);
+  }, [id]);
+
   const load = useCallback(async () => {
+    const ticket = loadGuardRef.current.next();
     if (mode !== 'supabase') return;
     setLoadErr(null);
     setOverview(undefined);
+    setMachines([]);
+    setInviteCode(null);
     try {
       const list = await cloud.gymOverview();
+      if (!loadGuardRef.current.isCurrent(ticket)) return;
       const found = list.find((g) => g.gymId === id) ?? null;
       if (!found) {
         setOverview(null);
@@ -77,17 +90,22 @@ export function GymDetail() {
         cloud.gymMachines(id),
         found.isOwner ? cloud.gymInviteCode(id) : Promise.resolve(null),
       ]);
+      if (!loadGuardRef.current.isCurrent(ticket)) return;
       setOverview(found);
       setRenameText(found.name);
       setMachines(ms);
       setInviteCode(code);
     } catch (e) {
+      if (!loadGuardRef.current.isCurrent(ticket)) return;
       setLoadErr(rpcErrorKo(e));
     }
   }, [id, mode]);
 
   useEffect(() => {
     void load();
+    return () => {
+      loadGuardRef.current.invalidate();
+    };
   }, [load]);
 
   useEffect(() => {

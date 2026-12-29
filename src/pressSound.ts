@@ -1,6 +1,7 @@
 // 고급 세단 실내 버튼처럼 낮고 짧은 소리. 음원 파일 없이 기기에서 바로 만든다.
 // 누르면 살짝 걸렸다가(bump) 바닥에 닿고, 떼면 작게 돌아온다. 음높이를 바꾸면 멜로디처럼 들리므로 결만 조금씩 다르게 한다.
 const KEY = 'press-sound';
+const CHANGE_EVENT = 'press-sound-change';
 const VOLUME = 0.75;
 const TAKES = 6;
 export const PREGEN_RATE = 48000;
@@ -13,6 +14,25 @@ export function setPressSound(on: boolean): void {
   try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* 저장이 막힌 환경: 이번 화면에서만 기본값 */ }
   if (on) startAudioWarmup();
   else stopAudioWarmup();
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new Event(CHANGE_EVENT));
+  }
+}
+export function subscribePressSound(listener: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === null || e.key === KEY) {
+      if (pressSoundOn()) startAudioWarmup();
+      else stopAudioWarmup();
+      listener();
+    }
+  };
+  window.addEventListener('storage', onStorage);
+  window.addEventListener(CHANGE_EVENT, listener);
+  return () => {
+    window.removeEventListener('storage', onStorage);
+    window.removeEventListener(CHANGE_EVENT, listener);
+  };
 }
 
 export type PressKind = 'down' | 'up';

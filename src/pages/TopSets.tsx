@@ -340,6 +340,8 @@ function ExerciseForm({
     loadBasis: prefill?.loadBasis ?? ('total' as LoadBasis),
   });
   const [err, setErr] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [source, setSource] = useState<'preset' | 'machine'>('preset');
   const [brandId, setBrandId] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<MachineCatalogEntry[]>([]);
@@ -506,9 +508,21 @@ function ExerciseForm({
     onPick(build(next));
   }
   async function save() {
+    if (savingRef.current) return;
     if (!f.name.trim()) return setErr('운동 이름을 입력하세요');
+    savingRef.current = true;
+    setSaving(true);
+    setErr(null);
     const ex = build(f);
-    await saveExercise(ex).then(() => onSaved(ex.id, ex.muscleGroup), () => {});
+    try {
+      await saveExercise(ex);
+      onSaved(ex.id, ex.muscleGroup);
+    } catch {
+      /* 저장소의 공통 상태 표시줄에서 오류를 알린다. */
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   }
   return (
     <Sheet title="종목 추가" onClose={onClose}>
@@ -635,7 +649,7 @@ function ExerciseForm({
         </label>
         <p className="muted" style={{ fontSize: 13, margin: 0 }}>기구나 중량 기준이 다르면 별도 종목으로 등록해야 그래프에서 섞이지 않습니다.</p>
         {err && <span className="err">{err}</span>}
-        <button className="btn primary block" onClick={save}><span className="t-cap">종목 저장</span></button>
+        <button type="button" className="btn primary block" disabled={saving} onClick={save}><span className="t-cap">{saving ? '저장 중…' : '종목 저장'}</span></button>
       </div>
     </Sheet>
   );

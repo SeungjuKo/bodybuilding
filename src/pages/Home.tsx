@@ -24,7 +24,7 @@ import {
   computeWeightDial, DIAL_R, DIAL_SETTLE_DURATION_MS, DIAL_START_DEG, DIAL_SWEEP_DEG,
   evalDialEndstopBumpDeg,
   interpolateDialProgress, polarOnDial, progressToAngleDeg, progressToTenths,
-  snappedProgressForTenths, startDialDrag, stepDialDrag, stepDialWheel, type DialDragState, type DialWheelState,
+  snappedProgressForTenths, startDialDrag, stepDialDrag, stepDialKey, stepDialWheel, type DialDragState, type DialWheelState,
 } from '../domain/weightDial';
 import { createRollingBall } from '../rollingBall';
 import { wakePressSound } from '../pressSound';
@@ -267,8 +267,13 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
   const knobGradId = useId();
   const knobShadowGradId = useId();
 
-  // 저장된 값이 바뀌면 (다른 기기 동기화 등) 따라간다
-  useEffect(() => { setDraft(Math.round(start * 10)); }, [start]);
+  // 저장된 값이 바뀌면 (다른 기기 동기화 등) 따라가되, 드래그·직접 입력 중에는 덮어쓰지 않는다
+  const typingRef = useRef(typing);
+  typingRef.current = typing;
+  useEffect(() => {
+    if (isDraggingRef.current || typingRef.current != null) return;
+    setDraft(Math.round(start * 10));
+  }, [start]);
 
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -671,29 +676,23 @@ function WeightHero({ measured, targetTenths, goal, goalType, lastKg, readOnly, 
     }
   }
 
+  const sliderBounds = dial.hasArc && dial.startKg != null && dial.targetKg != null
+    ? {
+        minTenths: Math.round(Math.min(dial.startKg, dial.targetKg) * 10),
+        maxTenths: Math.round(Math.max(dial.startKg, dial.targetKg) * 10),
+      }
+    : undefined;
+
   function onDialKeyDown(e: KeyboardEvent<SVGSVGElement>) {
     if (readOnly || !dial.hasArc) return;
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
-      e.preventDefault();
-      setDraft((d) => Math.max(1, d - 1));
-    } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      setDraft((d) => Math.min(3999, d + 1));
-    } else if (e.key === 'PageUp') {
-      e.preventDefault();
-      setDraft((d) => Math.min(3999, d + 5));
-    } else if (e.key === 'PageDown') {
-      e.preventDefault();
-      setDraft((d) => Math.max(1, d - 5));
-    }
+    const next = stepDialKey(draftRef.current, e.key, sliderBounds);
+    if (next == null) return;
+    e.preventDefault();
+    setDraft(next);
   }
 
-  const sliderMin = dial.hasArc && dial.startKg != null && dial.targetKg != null
-    ? Math.min(dial.startKg, dial.targetKg)
-    : undefined;
-  const sliderMax = dial.hasArc && dial.startKg != null && dial.targetKg != null
-    ? Math.max(dial.startKg, dial.targetKg)
-    : undefined;
+  const sliderMin = !readOnly && dial.hasArc ? 0.1 : undefined;
+  const sliderMax = !readOnly && dial.hasArc ? 399.9 : undefined;
 
   const stateNote = readOnly
     ? ''

@@ -187,10 +187,18 @@
       window.__splashStart = performance.now();
       setTimeout(() => {
         const splash = document.getElementById('splash');
-        if (!splash || splash.dataset.turning) return;
+        if (!splash || splash.dataset.turning || document.getElementById('root')?.firstElementChild) return;
         document.getElementById('launch-error').hidden = false;
         splash.remove();
       }, 3000);
+      setTimeout(() => {
+        const splash = document.getElementById('splash');
+        if (!splash || splash.dataset.turning) return;
+        if (!document.getElementById('root')?.firstElementChild) {
+          document.getElementById('launch-error').hidden = false;
+        }
+        splash.remove();
+      }, 10000);
     </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>

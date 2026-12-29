@@ -40,6 +40,35 @@ export function stepDialWheel(
   };
 }
 
+export const DIAL_MIN_TENTHS = 1;
+export const DIAL_MAX_TENTHS = 3999;
+
+/** 다이얼 키보드 조작(화살표·PageUp/Down·Home/End)에 따른 다음 체중(0.1kg 단위)을 계산한다 */
+export function stepDialKey(
+  draftTenths: number,
+  key: string,
+  bounds?: { minTenths: number; maxTenths: number },
+): number | null {
+  switch (key) {
+    case 'ArrowLeft':
+    case 'ArrowDown':
+      return Math.max(DIAL_MIN_TENTHS, draftTenths - 1);
+    case 'ArrowRight':
+    case 'ArrowUp':
+      return Math.min(DIAL_MAX_TENTHS, draftTenths + 1);
+    case 'PageUp':
+      return Math.min(DIAL_MAX_TENTHS, draftTenths + 5);
+    case 'PageDown':
+      return Math.max(DIAL_MIN_TENTHS, draftTenths - 5);
+    case 'Home':
+      return Math.max(DIAL_MIN_TENTHS, Math.min(DIAL_MAX_TENTHS, bounds?.minTenths ?? DIAL_MIN_TENTHS));
+    case 'End':
+      return Math.max(DIAL_MIN_TENTHS, Math.min(DIAL_MAX_TENTHS, bounds?.maxTenths ?? DIAL_MAX_TENTHS));
+    default:
+      return null;
+  }
+}
+
 export type DialGoalInput = Pick<Goal, 'baseWeightTenths' | 'targetKg'>;
 export type DialOutOfRange = 'before-start' | 'past-target' | null;
 

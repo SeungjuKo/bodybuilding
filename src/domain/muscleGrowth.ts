@@ -137,23 +137,37 @@ export function growthAt(dates: string[], date: string): number {
   return applyTailDecay(level, normalized[normalized.length - 1], date);
 }
 
-/** 오늘(today) 기준 7개 부위별 꾸준함 지수와 휴식 경과 상태를 반환한다. */
-export function muscleGrowth(snap: Snapshot, today: string): Record<string, MuscleGrowth> {
-  const datesByGroup = trainedDates(snap, today);
-  const rawStart: StatueStart | null = snap.statueStarts?.[0] ?? null;
-  const activeStart = rawStart && today >= rawStart.startDate ? rawStart : null;
+function sliceUpTo(sortedDates: string[], date: string): string[] {
+  if (sortedDates.length === 0 || sortedDates[sortedDates.length - 1] <= date) return sortedDates;
+  let lo = 0;
+  let hi = sortedDates.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (sortedDates[mid] <= date) lo = mid + 1;
+    else hi = mid;
+  }
+  return sortedDates.slice(0, lo);
+}
+
+/** 이미 모아 정렬해 둔 부위별 운동 날짜(<= today)를 재사용해 특정 날짜(date) 기준 성장 상태를 계산한다. */
+export function muscleGrowthFromDates(
+  datesByGroup: Record<string, string[]>,
+  rawStart: StatueStart | null,
+  date: string,
+): Record<string, MuscleGrowth> {
+  const activeStart = rawStart && date >= rawStart.startDate ? rawStart : null;
   const result: Record<string, MuscleGrowth> = {};
 
   for (const g of STAT_GROUPS) {
-    const dates = datesByGroup[g.code];
+    const dates = sliceUpTo(datesByGroup[g.code] ?? [], date);
     if (activeStart) {
       const startLevel = clamp01((activeStart[g.code as StatuePartCode] ?? 0) / 100);
       const hasOnStart = dates.includes(activeStart.startDate);
       const afterDates = dates.filter((d) => d > activeStart.startDate);
       if (afterDates.length === 0) {
-        const restDays = diffDays(today, activeStart.startDate);
+        const restDays = diffDays(date, activeStart.startDate);
         result[g.code] = {
-          level: applyTailDecay(startLevel, activeStart.startDate, today),
+          level: applyTailDecay(startLevel, activeStart.startDate, date),
           lastDate: null,
           restDays,
           state: restDays <= GROWTH_GRACE_DAYS ? 'waiting' : 'shrinking',
@@ -166,9 +180,9 @@ export function muscleGrowth(snap: Snapshot, today: string): Record<string, Musc
         level = applyWorkout(level, afterDates[i - 1], afterDates[i]);
       }
       const lastDate = afterDates[afterDates.length - 1];
-      const restDays = diffDays(today, lastDate);
+      const restDays = diffDays(date, lastDate);
       result[g.code] = {
-        level: applyTailDecay(level, lastDate, today),
+        level: applyTailDecay(level, lastDate, date),
         lastDate,
         restDays,
         state: restDays <= GROWTH_GRACE_DAYS ? 'growing' : 'shrinking',
@@ -182,10 +196,10 @@ export function muscleGrowth(snap: Snapshot, today: string): Record<string, Musc
     }
 
     const lastDate = dates[dates.length - 1];
-    const restDays = diffDays(today, lastDate);
+    const restDays = diffDays(date, lastDate);
     const state: GrowthState = restDays <= GROWTH_GRACE_DAYS ? 'growing' : 'shrinking';
     result[g.code] = {
-      level: growthAt(dates, today),
+      level: growthAt(dates, date),
       lastDate,
       restDays,
       state,
@@ -193,6 +207,11 @@ export function muscleGrowth(snap: Snapshot, today: string): Record<string, Musc
   }
 
   return result;
+}
+
+/** 오늘(today) 기준 7개 부위별 꾸준함 지수와 휴식 경과 상태를 반환한다. */
+export function muscleGrowth(snap: Snapshot, today: string): Record<string, MuscleGrowth> {
+  return muscleGrowthFromDates(trainedDates(snap, today), snap.statueStarts?.[0] ?? null, today);
 }
 
 /** 현재 계산된 성장 지수에서 일곱 부위 시작값(0~100 정수)을 뽑는다. */

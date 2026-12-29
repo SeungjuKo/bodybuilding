@@ -6,7 +6,9 @@ import {
   classifySwitchGesture,
   commitSwitchDrag,
   evalSwitchToggleProgress,
+  shouldSuppressSwitchClick,
   stepSwitchSpring,
+  SWITCH_CLICK_SUPPRESS_MS,
 } from './switchMotion';
 
 describe('MarbleSwitch 물리 움직임과 구조', () => {
@@ -85,5 +87,13 @@ describe('MarbleSwitch 물리 움직임과 구조', () => {
     expect(classifySwitchGesture(5, 14)).toBe('vertical');
     expect(classifySwitchGesture(10, 3)).toBe('horizontal');
     expect(classifySwitchGesture(4, 4)).toBe('horizontal');
+  });
+
+  it('드래그·세로 스크롤 직후 0ms보다 늦게 도착한 click도 억제 창 안에서는 차단한다', () => {
+    const until = 1000 + SWITCH_CLICK_SUPPRESS_MS;
+    expect(shouldSuppressSwitchClick(until, 1020)).toBe(true);
+    expect(shouldSuppressSwitchClick(until, 1150)).toBe(true);
+    expect(shouldSuppressSwitchClick(until, until)).toBe(false);
+    expect(shouldSuppressSwitchClick(0, 1020)).toBe(false);
   });
 });

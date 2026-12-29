@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ComponentType } from 'react';
 import { Link } from 'react-router-dom';
-import { figureTitle, readBodyFigure, type BodyFigure } from '../data/bodyFigure';
+import { figureTitle, useBodyFigure, type BodyFigure } from '../data/bodyFigure';
 import { useAminoIntakes } from '../data/selectors';
 import { useStore } from '../data/store';
 import { AMINO_ALERT_G, AMINO_MAX, aminoPoolAt, type AminoState } from '../domain/aminoPool';
@@ -144,7 +144,7 @@ export function AminoPool({ className }: { className?: string }) {
   const state = aminoPoolAt(intakes, new Date(now));
   const grams = Math.round(state.poolG * 10) / 10;
   const low = state.poolG <= AMINO_ALERT_G;
-  const figureKey = readBodyFigure();
+  const figureKey = useBodyFigure();
 
   const [MiniView, setMiniView] = useState<ComponentType<AminoMiniStatueProps> | null>(null);
   const [miniReady, setMiniReady] = useState(false);

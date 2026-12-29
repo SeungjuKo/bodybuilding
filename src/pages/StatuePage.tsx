@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PageHead } from '../components/ui';
-import { figureTitle, readBodyFigure, type BodyFigure } from '../data/bodyFigure';
+import { figureTitle, useBodyFigure, type BodyFigure } from '../data/bodyFigure';
 import { errMsg, useStore } from '../data/store';
 import { STAT_GROUPS } from '../domain/muscles';
 import {
-  muscleGrowth,
+  muscleGrowthFromDates,
   startValuesFromGrowth,
   trainedDates,
   type StatuePartCode,
@@ -73,9 +73,14 @@ function formatSaveError(err: unknown): string {
   return `시작 몸을 저장하지 못했습니다. (${msg})`;
 }
 
+/** 다른 탭에서 모습을 바꾸면 3D 화면을 처음부터 새로 연다. 한 번 닫은 캔버스는 다시 쓸 수 없다 */
 export function StatuePage() {
+  const figure = useBodyFigure();
+  return <FigureView key={figure} figure={figure} />;
+}
+
+function FigureView({ figure }: { figure: BodyFigure }) {
   const { snap, today, userId, readOnly, statueStartAvailable, saveStatueStart } = useStore();
-  const [figure] = useState(readBodyFigure);
   const text = FIGURES[figure];
   const title = figureTitle(figure);
   const statueStart = readOnly ? null : (snap.statueStarts[0] ?? null);
@@ -105,8 +110,14 @@ export function StatuePage() {
 
   const slider = range ? Math.min(range.days, offset ?? range.days) : 0;
   const date = range ? historyDate(range, slider) : today;
-  const current = useMemo(() => muscleGrowth(snap, today), [snap, today]);
-  const growth = useMemo(() => date === today ? current : muscleGrowth(snap, date), [snap, today, date, current]);
+  const current = useMemo(
+    () => muscleGrowthFromDates(datesByGroup, statueStart, today),
+    [datesByGroup, statueStart, today],
+  );
+  const growth = useMemo(
+    () => (date === today ? current : muscleGrowthFromDates(datesByGroup, statueStart, date)),
+    [datesByGroup, statueStart, today, date, current],
+  );
   const hasRecords = Object.values(current).some(({ state }) => state !== 'none');
   const initialDraft = useMemo(() => startValuesFromGrowth(current), [current]);
   const draftValues = draft ?? initialDraft;
@@ -308,8 +319,12 @@ export function StatuePage() {
         {status === 'error' && (
           <div className="statue-overlay statue-error" role="status">
             <p>{text.failed}</p>
+            {typeof navigator !== 'undefined' && !navigator.onLine && (
+              <p className="muted" style={{ fontSize: 13 }}>인터넷에 연결된 뒤 다시 시도해 주세요.</p>
+            )}
             <button type="button" className="raised-btn" onClick={() => {
               if (reloadOnRetry.current) {
+                if (typeof navigator !== 'undefined' && !navigator.onLine) return;
                 window.location.reload();
                 return;
               }
