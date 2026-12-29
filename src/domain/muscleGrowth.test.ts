@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, diffDays } from './dates';
+import { addDays, diffDays, todayIn } from './dates';
 import { STAT_GROUPS } from './muscles';
 import {
   CONSECUTIVE_DAY_FACTOR,
@@ -9,9 +9,10 @@ import {
   growthAt,
   growthSeries,
   muscleGrowth,
+  startValuesFromGrowth,
   trainedDates,
 } from './muscleGrowth';
-import { emptySnapshot, type DailyLog, type Exercise, type Snapshot, type TopSet } from './types';
+import { emptySnapshot, type DailyLog, type Exercise, type Snapshot, type StatueStart, type TopSet } from './types';
 
 let seq = 0;
 const nextId = () => `mg-${++seq}`;
@@ -476,5 +477,94 @@ describe('성능 기준', () => {
 
     expect(Object.keys(result)).toHaveLength(STAT_GROUPS.length);
     expect(elapsedMs).toBeLessThan(20);
+  });
+});
+
+describe('시작 몸(statueStarts) 성장 규칙', () => {
+  const makeStart = (startDate: string, overrides: Partial<StatueStart> = {}): StatueStart => ({
+    startDate,
+    chest: 50,
+    back: 40,
+    legs: 60,
+    shoulders: 30,
+    biceps: 20,
+    triceps: 10,
+    abs: 0,
+    ...overrides,
+  });
+
+  it('시작한 날의 값은 고른 값 그대로이고 시작 전·시작 당일 운동은 더하지 않는다', () => {
+    const snap = emptySnapshot();
+    const startDate = '2026-12-10';
+    addMuscle(snap, '2026-12-01', 'chest');
+    addMuscle(snap, '2026-12-05', 'back');
+    addMuscle(snap, startDate, 'chest');
+    addMuscle(snap, startDate, 'legs');
+    snap.statueStarts.push(makeStart(startDate));
+
+    const onStart = muscleGrowth(snap, startDate);
+    expect(onStart.chest).toEqual({ level: 0.5, lastDate: null, restDays: 0, state: 'waiting' });
+    expect(onStart.back).toEqual({ level: 0.4, lastDate: null, restDays: 0, state: 'waiting' });
+    expect(onStart.legs).toEqual({ level: 0.6, lastDate: null, restDays: 0, state: 'waiting' });
+    expect(onStart.abs).toEqual({ level: 0, lastDate: null, restDays: 0, state: 'waiting' });
+  });
+
+  it('시작 후 운동이 없으면 7일까지 유지되고 8일째부터 줄어든다', () => {
+    const snap = emptySnapshot();
+    const startDate = '2026-12-01';
+    snap.statueStarts.push(makeStart(startDate, { chest: 50, abs: 0 }));
+
+    const day7 = addDays(startDate, 7);
+    const g7 = muscleGrowth(snap, day7);
+    expect(g7.chest).toEqual({ level: 0.5, lastDate: null, restDays: 7, state: 'waiting' });
+    expect(g7.abs).toEqual({ level: 0, lastDate: null, restDays: 7, state: 'waiting' });
+
+    const day8 = addDays(startDate, 8);
+    const g8 = muscleGrowth(snap, day8);
+    expect(g8.chest.level).toBeCloseTo(0.5 * GROWTH_DECAY_RATE, 10);
+    expect(g8.chest.restDays).toBe(8);
+    expect(g8.chest.state).toBe('shrinking');
+    expect(g8.abs).toEqual({ level: 0, lastDate: null, restDays: 8, state: 'shrinking' });
+  });
+
+  it('시작한 날보다 뒤의 운동만 시작값에서 이어서 자란다 (시작일 운동 여부에 따른 연속일 포함)', () => {
+    const snap = emptySnapshot();
+    const startDate = '2026-12-10';
+    snap.statueStarts.push(makeStart(startDate, { chest: 50, back: 50 }));
+    addMuscle(snap, startDate, 'chest'); // 시작 당일 운동 있음
+    addMuscle(snap, '2026-12-11', 'chest'); // 연속일 -> 0.5배
+    addMuscle(snap, '2026-12-11', 'back'); // 시작 당일 운동 없음 -> 1배
+
+    const g = muscleGrowth(snap, '2026-12-11');
+    expect(g.chest.level).toBeCloseTo(0.5 + (1 - 0.5) * GROWTH_GAIN * CONSECUTIVE_DAY_FACTOR, 10);
+    expect(g.chest.state).toBe('growing');
+    expect(g.back.level).toBeCloseTo(0.5 + (1 - 0.5) * GROWTH_GAIN, 10);
+    expect(g.back.state).toBe('growing');
+
+    // 시작 후 9일째 첫 운동: 8일째 감쇠(1일)가 먼저 반영된 뒤 자란다
+    const snapIdle = emptySnapshot();
+    snapIdle.statueStarts.push(makeStart(startDate, { legs: 50 }));
+    const day9 = addDays(startDate, 9);
+    addMuscle(snapIdle, day9, 'legs');
+    const decayed = 0.5 * GROWTH_DECAY_RATE;
+    expect(muscleGrowth(snapIdle, day9).legs.level).toBeCloseTo(decayed + (1 - decayed) * GROWTH_GAIN, 10);
+  });
+
+  it('자정 전후 UTC와 Asia/Seoul 시간대 날짜 기준으로 시작일 경계를 구분한다', () => {
+    const beforeMidnightKst = new Date('2026-12-29T14:59:59.000Z');
+    const afterMidnightKst = new Date('2026-12-29T15:00:00.000Z');
+    const utcDay = todayIn('UTC', afterMidnightKst); // 2026-12-29
+    const kstDay = todayIn('Asia/Seoul', afterMidnightKst); // 2026-12-30
+    expect(todayIn('Asia/Seoul', beforeMidnightKst)).toBe('2026-12-29');
+    expect(utcDay).toBe('2026-12-29');
+    expect(kstDay).toBe('2026-12-30');
+
+    const snap = emptySnapshot();
+    snap.statueStarts.push(makeStart(utcDay, { chest: 50 }));
+    addMuscle(snap, '2026-12-30', 'chest');
+
+    expect(muscleGrowth(snap, utcDay).chest.level).toBe(0.5);
+    expect(muscleGrowth(snap, kstDay).chest.level).toBeCloseTo(0.5 + (1 - 0.5) * GROWTH_GAIN, 10);
+    expect(startValuesFromGrowth(muscleGrowth(snap, utcDay)).chest).toBe(50);
   });
 });

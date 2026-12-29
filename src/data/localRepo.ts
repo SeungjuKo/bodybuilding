@@ -1,6 +1,6 @@
 import { planDays, windowDates } from '../domain/calc';
 import { rangeDates, todayIn } from '../domain/dates';
-import { DEFAULT_TIME_ZONE, emptySnapshot, type Snapshot } from '../domain/types';
+import { DEFAULT_TIME_ZONE, emptySnapshot, type Snapshot, type StatueStart } from '../domain/types';
 import { ConflictError, rowKey, TABLE_KEY, TABLES, type Changes, type Repo, type Row, type Table } from './repo';
 
 const KEY = 'bodybuilding-log:v2';
@@ -60,6 +60,9 @@ export const localRepo: Repo = {
     if (table === 'daily_satisfaction' && list.some((r) => r.localDate === row.localDate)) {
       throw new Error('이 날짜의 만족도가 이미 있습니다. 기록을 새로고침해 주세요.');
     }
+    if (table === 'statue_starts' && list.length > 0) {
+      throw new Error('이미 시작 몸을 정했습니다.');
+    }
     list.push(row);
     write(s);
   },
@@ -96,6 +99,20 @@ export const localRepo: Repo = {
     s.profiles = [profile];
     write(s);
     return profile;
+  },
+  async saveStatueStart(start: StatueStart) {
+    const s = read();
+    if (s.statueStarts.length > 0) {
+      return { row: s.statueStarts[0], conflict: true };
+    }
+    const row: StatueStart = {
+      ...start,
+      userId: start.userId ?? 'local',
+      createdAt: start.createdAt ?? new Date().toISOString(),
+    };
+    s.statueStarts = [row];
+    write(s);
+    return { row, conflict: false };
   },
 };
 

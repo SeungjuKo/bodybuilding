@@ -42,4 +42,31 @@ describe('석상 화면의 성장 기록', () => {
       '2026-02-24', '2026-02-24', '2026-03-03', '2026-03-10', '2026-03-10',
     ]);
   });
+
+  it('시작 몸이 있을 때 상태 글과 되돌려 보기 범위를 시작한 날 기준으로 계산한다', () => {
+    const snapshot = emptySnapshot();
+    snapshot.dailyMuscles.push({ id: 'dm-old', dailyId: 'd-old', muscleCode: 'chest' });
+    snapshot.dailies.push({
+      id: 'd-old', localDate: '2026-01-01', weekId: 'w-old',
+      titleOverride: null, targetOverrideTenths: null, measuredKg: null,
+      cardioKcal: 0, legacyKcal: null, legacyProteinG: null, version: 1,
+    });
+    snapshot.statueStarts.push({
+      startDate: '2026-03-01',
+      chest: 50, back: 40, legs: 60, shoulders: 30, biceps: 20, triceps: 10, abs: 0,
+    });
+
+    const g7 = muscleGrowth(snapshot, '2026-03-08');
+    expect(growthStatus(g7.chest)).toBe('운동을 기다리는 중');
+    expect(growthStatus(g7.abs)).toBe('운동을 기다리는 중');
+
+    const g8 = muscleGrowth(snapshot, '2026-03-09');
+    expect(growthStatus(g8.chest)).toBe('8일 쉬어서 줄어드는 중');
+
+    expect(historyRange({ chest: ['2026-01-01'] }, '2026-03-14', '2026-03-01')).toBeNull();
+    expect(historyRange({ chest: ['2026-01-01'] }, '2026-03-15', '2026-03-01')).toEqual({
+      first: '2026-03-01',
+      days: 14,
+    });
+  });
 });

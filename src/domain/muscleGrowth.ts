@@ -1,14 +1,16 @@
 // 실제 근육량이 아니라 운동 꾸준함(0~1)을 나타내는 성장 지수 계산 규칙이다.
 import { addDays, diffDays } from './dates';
 import { REST, STAT_GROUPS, groupOf } from './muscles';
-import type { Snapshot } from './types';
+import type { Snapshot, StatueStart } from './types';
 
 export const GROWTH_GAIN = 0.04;
 export const CONSECUTIVE_DAY_FACTOR = 0.5;
 export const GROWTH_GRACE_DAYS = 7;
 export const GROWTH_DECAY_RATE = 0.985;
 
-export type GrowthState = 'none' | 'growing' | 'shrinking';
+export type GrowthState = 'none' | 'waiting' | 'growing' | 'shrinking';
+export type StatuePartCode = 'chest' | 'back' | 'legs' | 'shoulders' | 'biceps' | 'triceps' | 'abs';
+export type StatueStartValues = Record<StatuePartCode, number>;
 
 export interface MuscleGrowth {
   level: number;
@@ -57,7 +59,7 @@ function normalizeDates(dates: string[], maxDate?: string): string[] {
   return [...unique].sort();
 }
 
-function applyWorkout(level: number, prevDate: string | null, currDate: string): number {
+function applyWorkout(level: number, prevDate: string | null, currDate: string, allowConsecutive = true): number {
   let next = level;
   let factor = 1;
 
@@ -67,7 +69,7 @@ function applyWorkout(level: number, prevDate: string | null, currDate: string):
     if (idleDecayDays > 0) {
       next *= GROWTH_DECAY_RATE ** idleDecayDays;
     }
-    if (gap === 1) {
+    if (allowConsecutive && gap === 1) {
       factor = CONSECUTIVE_DAY_FACTOR;
     }
   }
@@ -138,10 +140,42 @@ export function growthAt(dates: string[], date: string): number {
 /** 오늘(today) 기준 7개 부위별 꾸준함 지수와 휴식 경과 상태를 반환한다. */
 export function muscleGrowth(snap: Snapshot, today: string): Record<string, MuscleGrowth> {
   const datesByGroup = trainedDates(snap, today);
+  const rawStart: StatueStart | null = snap.statueStarts?.[0] ?? null;
+  const activeStart = rawStart && today >= rawStart.startDate ? rawStart : null;
   const result: Record<string, MuscleGrowth> = {};
 
   for (const g of STAT_GROUPS) {
     const dates = datesByGroup[g.code];
+    if (activeStart) {
+      const startLevel = clamp01((activeStart[g.code as StatuePartCode] ?? 0) / 100);
+      const hasOnStart = dates.includes(activeStart.startDate);
+      const afterDates = dates.filter((d) => d > activeStart.startDate);
+      if (afterDates.length === 0) {
+        const restDays = diffDays(today, activeStart.startDate);
+        result[g.code] = {
+          level: applyTailDecay(startLevel, activeStart.startDate, today),
+          lastDate: null,
+          restDays,
+          state: restDays <= GROWTH_GRACE_DAYS ? 'waiting' : 'shrinking',
+        };
+        continue;
+      }
+
+      let level = applyWorkout(startLevel, activeStart.startDate, afterDates[0], hasOnStart);
+      for (let i = 1; i < afterDates.length; i++) {
+        level = applyWorkout(level, afterDates[i - 1], afterDates[i]);
+      }
+      const lastDate = afterDates[afterDates.length - 1];
+      const restDays = diffDays(today, lastDate);
+      result[g.code] = {
+        level: applyTailDecay(level, lastDate, today),
+        lastDate,
+        restDays,
+        state: restDays <= GROWTH_GRACE_DAYS ? 'growing' : 'shrinking',
+      };
+      continue;
+    }
+
     if (dates.length === 0) {
       result[g.code] = { level: 0, lastDate: null, restDays: null, state: 'none' };
       continue;
@@ -159,6 +193,15 @@ export function muscleGrowth(snap: Snapshot, today: string): Record<string, Musc
   }
 
   return result;
+}
+
+/** 현재 계산된 성장 지수에서 일곱 부위 시작값(0~100 정수)을 뽑는다. */
+export function startValuesFromGrowth(growth: Record<string, MuscleGrowth>): StatueStartValues {
+  const out = {} as StatueStartValues;
+  for (const g of STAT_GROUPS) {
+    out[g.code as StatuePartCode] = Math.round(clamp01(growth[g.code]?.level ?? 0) * 100);
+  }
+  return out;
 }
 
 /** from~to 구간의 꾸준함 지수 시계열을 한 번의 순회로 계산한다. */
