@@ -15,16 +15,29 @@ export function Trend() {
   const goal = useCurrentGoal();
   const est = useMemo(() => estimateMaintenance(snap, today, goal), [snap, today, goal]);
   const accrued = goal ? [...(ledger.get(goal.id) ?? [])].pop()?.accrued ?? null : null;
-  // 신체 치수: 부위별 최근 값과 90일 안 첫 값 대비 변화
+  // 신체 치수: 부위별 최근 값과 90일 안 첫 값 대비 변화 (단일 순회로 집계)
   const measures = useMemo(() => {
     const since = addDays(today, -89);
-    const sorted = [...snap.dailies].filter((d) => d.localDate <= today).sort((a, b) => (a.localDate < b.localDate ? -1 : 1));
-    return MEASURES.map((m) => {
-      const pts = sorted.filter((d) => d[m.key] != null).map((d) => ({ date: d.localDate, v: d[m.key] as number }));
-      const last = pts[pts.length - 1];
-      const first = pts.find((p) => p.date >= since);
-      return { ...m, last, change: last && first && first !== last ? Math.round((last.v - first.v) * 10) / 10 : null, firstDate: first?.date };
-    });
+    const acc = MEASURES.map((m) => ({
+      m,
+      last: undefined as { date: string; v: number } | undefined,
+      first: undefined as { date: string; v: number } | undefined,
+    }));
+    for (const d of snap.dailies) {
+      if (d.localDate > today) continue;
+      for (const item of acc) {
+        const v = d[item.m.key];
+        if (v == null) continue;
+        if (!item.last || d.localDate > item.last.date) item.last = { date: d.localDate, v };
+        if (d.localDate >= since && (!item.first || d.localDate < item.first.date)) item.first = { date: d.localDate, v };
+      }
+    }
+    return acc.map(({ m, last, first }) => ({
+      ...m,
+      last,
+      change: last && first && first.date !== last.date ? Math.round((last.v - first.v) * 10) / 10 : null,
+      firstDate: first?.date,
+    }));
   }, [snap.dailies, today]);
   const canApply = !readOnly && goal && est?.suggestedBudget != null && est.suggestedBudget !== goal.kcalBudget;
 
