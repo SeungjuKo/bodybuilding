@@ -46,7 +46,7 @@ async function fetchOk(url, init) {
 }
 
 async function cacheAssetIfNeeded(cache, path) {
-  const hit = await cache.match(path);
+  const hit = await cache.match(path, { ignoreVary: true });
   if (hit) return hit;
   const res = await fetchOk(path);
   const copy = res.clone();
@@ -69,7 +69,7 @@ async function collectAndCacheBuildAssets(cache, htmlAssets) {
       visited.add(path);
       if (!path.endsWith('.js') && !path.endsWith('.css')) continue;
       try {
-        const cached = await cache.match(path);
+        const cached = await cache.match(path, { ignoreVary: true });
         if (!cached) continue;
         const text = await cached.clone().text();
         for (const dep of extractTextAssets(text, path)) {
@@ -77,7 +77,7 @@ async function collectAndCacheBuildAssets(cache, htmlAssets) {
           if (visited.has(dep) || queue.includes(dep) || nextDeps.includes(dep)) continue;
           // 석상과 캐릭터는 화면을 연 뒤에만 받되, 이미 저장된 현재 판의 묶음은 지우지 않도록 계속 살핀다.
           if (FIGURE_ASSET_RE.test(dep)) {
-            if (await cache.match(dep)) queue.push(dep);
+            if (await cache.match(dep, { ignoreVary: true })) queue.push(dep);
             continue;
           }
           nextDeps.push(dep);

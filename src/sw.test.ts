@@ -6,17 +6,23 @@ import { describe, expect, it, vi } from 'vitest';
 const SW_SOURCE = readFileSync(resolve(process.cwd(), 'public/sw.js'), 'utf8');
 
 class MemCache {
-  readonly map = new Map<string, Response>();
+  readonly map = new Map<string, { res: Response; origin: string | null }>();
   private keyOf(req: Request | string): string {
     if (typeof req === 'string') return new URL(req, 'https://app.test').href;
     return new URL(req.url, 'https://app.test').href;
   }
-  async match(req: Request | string): Promise<Response | undefined> {
-    const hit = this.map.get(this.keyOf(req));
-    return hit ? hit.clone() : undefined;
+  async match(req: Request | string, opts?: CacheQueryOptions): Promise<Response | undefined> {
+    const entry = this.map.get(this.keyOf(req));
+    if (!entry) return undefined;
+    if (!opts?.ignoreVary && entry.res.headers.get('vary')?.toLowerCase().includes('origin')) {
+      const reqOrigin = typeof req === 'string' ? null : req.headers.get('origin');
+      if (reqOrigin !== entry.origin) return undefined;
+    }
+    return entry.res.clone();
   }
   async put(req: Request | string, res: Response): Promise<void> {
-    this.map.set(this.keyOf(req), res);
+    const origin = typeof req === 'string' ? null : req.headers.get('origin');
+    this.map.set(this.keyOf(req), { res, origin });
   }
   async add(url: string): Promise<void> {
     const res = await fetch(url);
@@ -36,7 +42,7 @@ function createSwHarness(initialFiles: Record<string, string>, oldCacheName?: st
   const store = new Map<string, MemCache>();
   if (oldCacheName) {
     const old = new MemCache();
-    old.map.set('https://app.test/index.html', new Response('<html>old</html>'));
+    old.map.set('https://app.test/index.html', { res: new Response('<html>old</html>'), origin: null });
     store.set(oldCacheName, old);
   }
 
@@ -77,7 +83,10 @@ function createSwHarness(initialFiles: Record<string, string>, oldCacheName?: st
           : pathname.endsWith('.webp')
             ? 'image/webp'
             : 'application/json';
-    return new Response(files[pathname], { status: 200, headers: { 'content-type': contentType } });
+    return new Response(files[pathname], {
+      status: 200,
+      headers: { 'content-type': contentType, ...(pathname.endsWith('.js') ? { vary: 'Origin' } : {}) },
+    });
   });
 
   const listeners = new Map<string, ((ev: any) => void)[]>();
@@ -119,14 +128,16 @@ function createSwHarness(initialFiles: Record<string, string>, oldCacheName?: st
     await Promise.all(waits);
   }
 
-  async function dispatchFetch(pathname: string, opts?: { mode?: 'navigate' | 'cors'; origin?: string }) {
+  async function dispatchFetch(pathname: string, opts?: { mode?: 'navigate' | 'cors'; origin?: string; reqOrigin?: string }) {
     const url = `${opts?.origin ?? 'https://app.test'}${pathname}`;
     const waits: Promise<unknown>[] = [];
     let respondWithPromise: Promise<Response> | undefined;
+    const reqHeaders = new Headers(opts?.reqOrigin ? { origin: opts.reqOrigin } : undefined);
     const req: any = {
       method: 'GET',
       url,
       mode: opts?.mode ?? 'cors',
+      headers: reqHeaders,
     };
     for (const cb of listeners.get('fetch') ?? []) {
       cb({
@@ -356,14 +367,14 @@ describe('public/sw.js 오프라인 새 판·캐시·푸시 검증', () => {
     await h.dispatchLifecycle('activate');
     const shell = h.store.get('shell-v4')!;
     for (const path of [page, style, renderer, heroine, stage]) {
-      expect(await shell.match(path)).toBeUndefined();
-      expect((await h.dispatchFetch(path)).res?.ok).toBe(true);
+      expect(await shell.match(path, { ignoreVary: true })).toBeUndefined();
+      expect((await h.dispatchFetch(path, { reqOrigin: 'https://app.test' })).res?.ok).toBe(true);
     }
 
-    // 한 번 연 뒤 같은 판에서 '/'로 돌아가도 이미 받은 석상·무대 청크가 지워지지 않는다
+    // 한 번 연 뒤 같은 판에서 '/'로 돌아가도 Vary: Origin 응답으로 저장된 석상·무대 청크가 지워지지 않는다
     await h.dispatchFetch('/', { mode: 'navigate' });
     for (const path of [page, style, renderer, heroine, stage]) {
-      expect(await shell.match(path)).toBeDefined();
+      expect(await shell.match(path, { ignoreVary: true })).toBeDefined();
     }
 
     // 새 판으로 바뀌면 옛 석상 청크는 정리된다
@@ -371,7 +382,7 @@ describe('public/sw.js 오프라인 새 판·캐시·푸시 검증', () => {
     h.files['/assets/index-V2.js'] = 'import("./StatuePage-V2.js")';
     await h.dispatchFetch('/', { mode: 'navigate' });
     for (const path of [page, style, renderer, heroine, stage]) {
-      expect(await shell.match(path)).toBeUndefined();
+      expect(await shell.match(path, { ignoreVary: true })).toBeUndefined();
     }
   });
 
