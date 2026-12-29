@@ -1,6 +1,8 @@
-import { useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { diffDays, shortDate } from '../domain/dates';
 import type { WeightPoint } from '../domain/calc';
+
+const DOT_PATH_THRESHOLD = 60;
 
 /** 체중 추세: 실측 점 · 7일 평균선 · 목표 경로(점선) */
 export function TrendChart({ from, to, measured, average, target, compact }: {
@@ -8,18 +10,42 @@ export function TrendChart({ from, to, measured, average, target, compact }: {
 }) {
   const [sel, setSel] = useState<string | null>(null);
   const W = 340, H = compact ? 168 : 210, L = 36, R = 56, T = 16, B = 26;
-  const all = [...measured, ...average, ...target].map((p) => p.kg);
-  if (!all.length) return <div className="empty" style={{ padding: 16 }}>체중을 기록하면 추세가 보입니다.</div>;
+  const geom = useMemo(() => {
+    const all = [...measured, ...average, ...target].map((p) => p.kg);
+    if (!all.length) return null;
 
-  let min = Math.min(...all), max = Math.max(...all);
-  if (max - min < 1) { min -= 0.5; max += 0.5; }
-  const pad = (max - min) * 0.1;
-  min -= pad; max += pad;
-  const span = Math.max(diffDays(to, from), 1);
-  const x = (d: string) => L + (diffDays(d, from) / span) * (W - L - R);
-  const y = (v: number) => T + (1 - (v - min) / (max - min)) * (H - T - B);
-  const path = (pts: WeightPoint[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${y(p.kg).toFixed(1)}`).join(' ');
-  const ticks = [min + pad, (min + max) / 2, max - pad];
+    let min = Math.min(...all), max = Math.max(...all);
+    if (max - min < 1) { min -= 0.5; max += 0.5; }
+    const pad = (max - min) * 0.1;
+    min -= pad; max += pad;
+    const span = Math.max(diffDays(to, from), 1);
+    const x = (d: string) => L + (diffDays(d, from) / span) * (W - L - R);
+    const y = (v: number) => T + (1 - (v - min) / (max - min)) * (H - T - B);
+    const path = (pts: WeightPoint[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${y(p.kg).toFixed(1)}`).join(' ');
+    const ticks = [min + pad, (min + max) / 2, max - pad];
+    const targetPath = target.length > 1 ? path(target) : null;
+    const avgPath = average.length > 1 ? path(average) : null;
+
+    let dotsPath: string | null = null;
+    if (measured.length > DOT_PATH_THRESHOLD) {
+      const r = compact ? 2.8 : 3.4;
+      const d2 = (r * 2).toFixed(1);
+      const seen = new Set<number>();
+      const parts: string[] = [];
+      for (const p of measured) {
+        const cx = x(p.date), cy = y(p.kg);
+        const key = Math.round(cx * 2) * 4096 + Math.round(cy * 2);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        parts.push(`M${(cx - r).toFixed(1)},${cy.toFixed(1)}a${r},${r} 0 1,0 ${d2},0a${r},${r} 0 1,0 -${d2},0`);
+      }
+      dotsPath = parts.join('');
+    }
+    return { x, y, ticks, targetPath, avgPath, dotsPath };
+  }, [from, to, measured, average, target, compact, W, H, L, R, T, B]);
+
+  if (!geom) return <div className="empty" style={{ padding: 16 }}>체중을 기록하면 추세가 보입니다.</div>;
+  const { x, y, ticks, targetPath, avgPath, dotsPath } = geom;
 
   // 선 끝 값 표시 (범례 대신). 두 값이 겹치면 위아래로 벌린다
   const lastAvg = average[average.length - 1];
@@ -107,12 +133,17 @@ export function TrendChart({ from, to, measured, average, target, compact }: {
             {e.key === 'avg' ? '평균 ' : '목표 '}{e.kg.toFixed(1)}
           </text>
         ))}
-        {target.length > 1 && <path d={path(target)} className="target-line" />}
-        {average.length > 1 && <path d={path(average)} className="line" />}
+        {targetPath && <path d={targetPath} className="target-line" />}
+        {avgPath && <path d={avgPath} className="line" />}
         {selected && (
           <line className="sel-guide" x1={x(selected.date)} x2={x(selected.date)} y1={T} y2={H - B} />
         )}
-        {measured.map((p) => {
+        {dotsPath ? (
+          <>
+            <path className="dot" d={dotsPath} />
+            {selected && <circle className="dot sel" cx={x(selected.date)} cy={y(selected.kg)} r={4} />}
+          </>
+        ) : measured.map((p) => {
           const isSel = selected?.date === p.date;
           return (
             <circle

@@ -336,6 +336,42 @@ describe('public/sw.js 오프라인 새 판·캐시·푸시 검증', () => {
     expect((await h.dispatchFetch('/brands/cybex.png')).text).toBe('logo-v2');
   });
 
+  it('2단계 상대경로(./hammer-*.js) 머신 목록까지 선캐시하고, 하나를 못 받아도 설치가 성공하며, 브랜드 로고는 미리 받지 않고, 새 판 교체 시 옛 2단계 파일도 지운다', async () => {
+    const h = createSwHarness({
+      ...ALL_TEXTURES,
+      '/brands/hammer-strength.svg': '<svg></svg>',
+      '/index.html': '<script src="/assets/index-V1.js"></script><link href="/assets/index-V1.css">',
+      '/assets/index-V1.js': 'import("./TopSets-V1.js")',
+      '/assets/index-V1.css': 'body{}',
+      '/assets/TopSets-V1.js': 'const a=import(`./hammer-V1.js`);const b=import(`./missing-V1.js`);const logo="/brands/hammer-strength.svg";',
+      '/assets/hammer-V1.js': 'hammer-catalog-v1',
+    });
+
+    await h.dispatchLifecycle('install');
+    await h.dispatchLifecycle('activate');
+
+    const shell = h.store.get('shell-v4')!;
+    expect(await shell.match('/assets/TopSets-V1.js')).toBeDefined();
+    expect(await shell.match('/assets/hammer-V1.js')).toBeDefined();
+    expect(await shell.match('/brands/hammer-strength.svg')).toBeUndefined();
+
+    // 오프라인 전환 후에도 2단계 머신 목록 파일 반환 확인
+    h.setOnline(false);
+    expect((await h.dispatchFetch('/assets/hammer-V1.js')).text).toBe('hammer-catalog-v1');
+
+    // 새 판 v2로 교체 시 옛 2단계 머신 목록(hammer-V1.js)도 정리
+    h.setOnline(true);
+    h.files['/index.html'] = '<script src="/assets/index-V2.js"></script>';
+    h.files['/assets/index-V2.js'] = 'import("./TopSets-V2.js")';
+    h.files['/assets/TopSets-V2.js'] = 'import(`./hammer-V2.js`)';
+    h.files['/assets/hammer-V2.js'] = 'hammer-catalog-v2';
+
+    await h.dispatchFetch('/', { mode: 'navigate' });
+    expect(await shell.match('/assets/hammer-V2.js')).toBeDefined();
+    expect(await shell.match('/assets/hammer-V1.js')).toBeUndefined();
+    expect(await shell.match('/assets/TopSets-V1.js')).toBeUndefined();
+  });
+
   it('push 수신과 notificationclick 동작을 유지한다', async () => {
     const h = createSwHarness({
       ...ALL_TEXTURES,
