@@ -1,14 +1,10 @@
-import { useEffect, useId, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useState, type ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 import { readBodyFigure, type BodyFigure } from '../data/bodyFigure';
 import { useAminoIntakes } from '../data/selectors';
 import { useStore } from '../data/store';
 import { AMINO_ALERT_G, AMINO_MAX, aminoPoolAt, type AminoState } from '../domain/aminoPool';
-import { muscleGrowth } from '../domain/muscleGrowth';
-import { FIGURE_CATALOG } from '../statue/figureCatalog';
-import { MUSCLE_GROUPS, statueLevels } from '../statue/history';
-import { loadMiniStatue } from '../statue/miniCache';
-import { computeAminoFillLayout, pickMiniStep, shouldUseCustomMini } from '../statue/miniRules';
+import type { AminoMiniStatueProps } from './AminoMiniStatue';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // 정면을 보고 선 몸. 머리는 따로 그려 목과 겹친다
@@ -59,15 +55,6 @@ const FIGURES = {
 const FIG_TOP = 2;
 const FIG_H = 153.4;
 
-interface ResolvedMiniVisual {
-  key: string;
-  imageUrl: string;
-  maskUrl: string;
-  footRatio: number;
-  headRatio: number;
-  isCustom: boolean;
-}
-
 function statusText({ poolG, emptyAt, alertAt }: AminoState, now: number) {
   if (poolG <= 0) return '비었어요 — AMPK 활성 상태';
   if (poolG <= AMINO_ALERT_G && emptyAt) {
@@ -89,33 +76,6 @@ export function useAminoClock() {
     return () => window.clearInterval(timer);
   }, []);
   return Date.now();
-}
-
-function preloadObjectUrl(url: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => resolve(img.naturalWidth > 0);
-    img.onerror = () => resolve(false);
-    img.src = url;
-  });
-}
-
-async function fetchBlobUrl(url: string, signal: AbortSignal): Promise<string | null> {
-  try {
-    const res = await fetch(url, { signal });
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    if (signal.aborted || blob.size === 0) return null;
-    const objUrl = URL.createObjectURL(blob);
-    const decoded = await preloadObjectUrl(objUrl);
-    if (!decoded || signal.aborted) {
-      URL.revokeObjectURL(objUrl);
-      return null;
-    }
-    return objUrl;
-  } catch {
-    return null;
-  }
 }
 
 function FallbackSvg({
@@ -185,136 +145,38 @@ export function AminoPool({ className }: { className?: string }) {
   const grams = Math.round(state.poolG * 10) / 10;
   const low = state.poolG <= AMINO_ALERT_G;
   const figureKey = readBodyFigure();
-  const catalogEntry = readOnly ? { kind: 'svg' as const } : FIGURE_CATALOG[figureKey];
 
-  const currentLevels = useMemo(() => {
-    if (catalogEntry.kind !== 'mini') return null;
-    return statueLevels(muscleGrowth(snap, today));
-  }, [catalogEntry.kind, snap, today]);
+  const [MiniView, setMiniView] = useState<ComponentType<AminoMiniStatueProps> | null>(null);
+  const [miniReady, setMiniReady] = useState(false);
 
-  const levelsKey = currentLevels
-    ? MUSCLE_GROUPS.map((group) => currentLevels[group].toFixed(2)).join(',')
-    : '';
-  const latestLevels = useMemo(() => currentLevels, [levelsKey]);
-
-  const [mini, setMini] = useState<ResolvedMiniVisual | null>(null);
-
+  // 첫 화면 묶음을 가볍게 유지하기 위해 홈이 그려진 뒤 작은 석상 모듈을 받는다
   useEffect(() => {
-    if (catalogEntry.kind !== 'mini' || !latestLevels) {
-      setMini(null);
+    if (readOnly) {
+      setMiniReady(false);
       return;
     }
+    let active = true;
+    void import('./AminoMiniStatue').then((mod) => {
+      if (active) setMiniView(() => mod.AminoMiniStatue);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [readOnly]);
 
-    const controller = new AbortController();
-    const objectUrls: string[] = [];
-    const fallbackStep = pickMiniStep(latestLevels);
-    const fallbackAsset = catalogEntry.steps[fallbackStep];
-
-    const resolveVisual = async () => {
-      const saved = await loadMiniStatue(userId, figureKey);
-      if (controller.signal.aborted) return;
-
-      if (saved && shouldUseCustomMini(saved.levels, latestLevels)) {
-        const customImageUrl = URL.createObjectURL(saved.image);
-        const customMaskUrl = URL.createObjectURL(saved.mask);
-        objectUrls.push(customImageUrl, customMaskUrl);
-        const [okImg, okMask] = await Promise.all([
-          preloadObjectUrl(customImageUrl),
-          preloadObjectUrl(customMaskUrl),
-        ]);
-        if (controller.signal.aborted) return;
-        if (okImg && okMask) {
-          setMini({
-            key: `custom:${saved.accountKey}:${saved.savedAt}`,
-            imageUrl: customImageUrl,
-            maskUrl: customMaskUrl,
-            footRatio: saved.footRatio,
-            headRatio: saved.headRatio,
-            isCustom: true,
-          });
-          return;
-        }
-      }
-
-      const [imgUrl, maskUrl] = await Promise.all([
-        fetchBlobUrl(fallbackAsset.image, controller.signal),
-        fetchBlobUrl(fallbackAsset.mask, controller.signal),
-      ]);
-      if (imgUrl) objectUrls.push(imgUrl);
-      if (maskUrl) objectUrls.push(maskUrl);
-      if (controller.signal.aborted) return;
-
-      if (imgUrl && maskUrl) {
-        setMini({
-          key: `preset:${figureKey}:${fallbackStep}`,
-          imageUrl: imgUrl,
-          maskUrl,
-          footRatio: fallbackAsset.footRatio,
-          headRatio: fallbackAsset.headRatio,
-          isCustom: false,
-        });
-      } else {
-        setMini(null);
-      }
-    };
-
-    void resolveVisual();
-
-    return () => {
-      controller.abort();
-      for (const url of objectUrls) URL.revokeObjectURL(url);
-    };
-  }, [catalogEntry, figureKey, latestLevels, userId]);
-
-  const fillLayout = mini
-    ? computeAminoFillLayout(state.poolG, AMINO_MAX, mini.headRatio, mini.footRatio)
-    : null;
-
-  const maskStyle = mini
-    ? ({
-        WebkitMaskImage: `url(${mini.maskUrl})`,
-        maskImage: `url(${mini.maskUrl})`,
-      } as CSSProperties)
-    : undefined;
-
-  const wallShadowStyle = mini
-    ? ({
-        WebkitMaskImage: `url(${mini.imageUrl})`,
-        maskImage: `url(${mini.imageUrl})`,
-      } as CSSProperties)
-    : undefined;
-
-  const bodyFillStyle = fillLayout
-    ? ({
-        top: `${fillLayout.headTopPct.toFixed(3)}%`,
-        height: `${fillLayout.bodyHeightPct.toFixed(3)}%`,
-        '--amino-clip-top': `${fillLayout.clipTopInBodyPct.toFixed(3)}%`,
-        '--amino-surface-top': `${fillLayout.clipTopInBodyPct.toFixed(3)}%`,
-      } as CSSProperties)
-    : undefined;
-
-  const emptyClass = state.poolG <= 0 ? ' is-empty' : '';
-
-  const visualContent = mini && fillLayout ? (
-    <div className="amino-niche" data-mini-source={mini.isCustom ? 'custom' : 'preset'} data-mini-key={mini.key}>
-      <div className="amino-statue-frame">
-        <div className="amino-wall-shadow" style={wallShadowStyle} aria-hidden="true" />
-        <div className="amino-foot-shadow" aria-hidden="true" />
-        <div className="amino-statue-isolate">
-          <img className="amino-statue-img" src={mini.imageUrl} alt="" aria-hidden="true" decoding="async" />
-          <div className="amino-mask-layer" style={maskStyle} aria-hidden="true">
-            <div className="amino-body-bounds" style={bodyFillStyle}>
-              <div className={`amino-fill-tint${emptyClass}`} />
-              <div className={`amino-fill-glow${emptyClass}`} />
-              <div className={`amino-surface-line${emptyClass}`} />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  ) : (
+  const visualContent = (
     <div className="amino-figure-slot">
-      <FallbackSvg figureKey={figureKey} poolG={state.poolG} low={low} grams={grams} />
+      {!miniReady && <FallbackSvg figureKey={figureKey} poolG={state.poolG} low={low} grams={grams} />}
+      {MiniView && !readOnly && (
+        <MiniView
+          figureKey={figureKey}
+          poolG={state.poolG}
+          maxG={AMINO_MAX}
+          low={low}
+          snap={snap}
+          today={today}
+          userId={userId}
+          onReadyChange={setMiniReady}
+        />
+      )}
     </div>
   );
 

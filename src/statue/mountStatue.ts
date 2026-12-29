@@ -185,6 +185,7 @@ export function mount(canvas: HTMLCanvasElement, options: Options) {
   let contactMesh: THREE.Mesh | undefined;
   let meshes: THREE.Mesh[] = [];
   let maskBodyMat: THREE.ShaderMaterial | undefined;
+  let maskClothMat: THREE.MeshBasicMaterial | undefined;
   let maskOccludeMat: THREE.MeshBasicMaterial | undefined;
   let frame = 0;
   let introStart: number | undefined;
@@ -434,6 +435,7 @@ export function mount(canvas: HTMLCanvasElement, options: Options) {
         }
       `,
     }));
+    maskClothMat = own(new THREE.MeshBasicMaterial({ color: 0x0000ff }));
     maskOccludeMat = own(new THREE.MeshBasicMaterial({ color: 0x000000 }));
     if (preview) {
       preview.dispose();
@@ -454,7 +456,7 @@ export function mount(canvas: HTMLCanvasElement, options: Options) {
 
   async function snapshot(snapshotOptions: SnapshotOptions = {}): Promise<StatueSnapshot> {
     await readyPromise;
-    if (abort.signal.aborted || !renderer || !assets || !uniforms || meshes.length < 3 || !maskBodyMat || !maskOccludeMat) {
+    if (abort.signal.aborted || !renderer || !assets || !uniforms || meshes.length < 3 || !maskBodyMat || !maskClothMat || !maskOccludeMat) {
       throw new Error('석상이 아직 준비되지 않았습니다.');
     }
 
@@ -508,12 +510,12 @@ export function mount(canvas: HTMLCanvasElement, options: Options) {
       colorCtx.clearRect(0, 0, width, height);
       colorCtx.drawImage(canvas, 0, 0, width, height);
 
-      // 2. 사람 몸만 흰색(alpha=255), 나무 기둥·천·받침·배경은 투명(alpha=0)인 마스크
+      // 2. 몸(흰색)과 팬티(파랑)를 구분하고 나무 기둥·받침·배경은 투명(alpha=0)으로 만든다
       if (contactMesh) contactMesh.visible = false;
       scene.environment = null;
       renderer.toneMapping = THREE.NoToneMapping;
       meshes[0].material = maskBodyMat;
-      meshes[1].material = maskOccludeMat;
+      meshes[1].material = maskClothMat;
       meshes[2].material = maskOccludeMat;
       renderer.setClearColor(0x000000, 1);
       renderer.render(scene, camera);
@@ -528,15 +530,17 @@ export function mount(canvas: HTMLCanvasElement, options: Options) {
         const row = y * width;
         for (let x = 0; x < width; x++) {
           const i = (row + x) * 4;
-          const v = data[i];
-          if (v >= 128) {
+          const bodyCov = data[i];
+          const totalCov = Math.max(bodyCov, data[i + 2]);
+          if (bodyCov >= 128) {
             if (y < minY) minY = y;
             if (y > maxY) maxY = y;
           }
-          data[i] = 255;
-          data[i + 1] = 255;
+          const bodyShare = totalCov > 0 ? Math.min(255, Math.round((bodyCov / totalCov) * 255)) : 0;
+          data[i] = bodyShare;
+          data[i + 1] = bodyShare;
           data[i + 2] = 255;
-          data[i + 3] = v;
+          data[i + 3] = totalCov;
         }
       }
       maskCtx.putImageData(imgData, 0, 0);

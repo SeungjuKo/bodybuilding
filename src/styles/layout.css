@@ -343,7 +343,7 @@
 .amino-statue-link {
   display: block;
   flex: none;
-  border-radius: 42px 42px 16px 16px;
+  border-radius: 48px 48px 16px 16px;
   transition: transform 80ms ease;
 }
 .amino-statue-link:active { transform: translateY(1px); }
@@ -351,25 +351,25 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 84px;
-  height: 136px;
+  width: 96px;
+  height: 144px;
   flex: none;
 }
-.amino-figure { display: block; width: 71px; height: 132px; flex: none; }
+.amino-figure { display: block; width: 74px; height: 136px; flex: none; }
 .amino-muscle { stroke: var(--groove-rim-lo); opacity: 0.5; }
 .amino-low .amino-status { color: var(--red); font-weight: 700; }
 
-/* 판에 얕게 판 둥근 벽감 + 대리석 미니 석상 + 곱하기 합성 아미노산 수위 */
+/* 판에 얕게 판 둥근 벽감 + 대리석 미니 석상 (호박색 돌 명암은 canvas에서 계산) */
 .amino-niche {
   position: relative;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  width: 84px;
-  height: 136px;
+  width: 96px;
+  height: 144px;
   flex: none;
-  padding: 5px 2px 3px;
-  border-radius: 42px 42px 16px 16px;
+  padding: 0;
+  border-radius: 48px 48px 16px 16px;
   overflow: hidden;
   background:
     radial-gradient(ellipse 84% 48% at 54% 18%, rgba(48, 34, 20, 0.16) 0%, transparent 72%),
@@ -384,112 +384,31 @@
 }
 .amino-statue-frame {
   position: relative;
-  width: 80px;
-  height: 128px;
+  width: 94px;
+  height: 138px;
+  margin-bottom: -1px;
   flex: none;
-}
-.amino-wall-shadow {
-  position: absolute;
-  inset: 0;
-  background: rgba(44, 30, 18, 0.34);
-  -webkit-mask-size: 100% 100%;
-  mask-size: 100% 100%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  mask-position: center;
-  transform: translate(3.5px, 2.5px);
-  filter: blur(2.6px);
-  pointer-events: none;
 }
 .amino-foot-shadow {
   position: absolute;
-  left: 12%;
-  right: 12%;
-  bottom: 2%;
+  left: 11%;
+  right: 11%;
+  bottom: 1px;
   height: 10px;
   border-radius: 50%;
   background: radial-gradient(ellipse at center, rgba(38, 24, 12, 0.44) 0%, rgba(38, 24, 12, 0.16) 56%, transparent 80%);
   pointer-events: none;
 }
-.amino-statue-isolate {
+.amino-statue-canvas {
   position: relative;
-  width: 100%;
-  height: 100%;
-  isolation: isolate;
-}
-.amino-statue-img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(3px 2.5px 2.4px rgba(44, 30, 18, 0.38));
   user-select: none;
   pointer-events: none;
-}
-.amino-mask-layer {
-  position: absolute;
-  inset: 0;
-  -webkit-mask-size: 100% 100%;
-  mask-size: 100% 100%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  mask-position: center;
-  pointer-events: none;
-}
-.amino-body-bounds {
-  position: absolute;
-  left: 0;
-  right: 0;
-  overflow: hidden;
-}
-.amino-fill-tint {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to top, #FAF2DC 0%, #F3B368 36%, #DB793A 68%, #A04220 100%);
-  mix-blend-mode: multiply;
-  clip-path: inset(var(--amino-clip-top, 100%) 0 0 0);
-  transition: clip-path 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
-}
-.amino-low .amino-fill-tint {
-  background: var(--red-bar);
-}
-.amino-fill-glow {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: var(--amino-surface-top, 100%);
-  height: 28%;
-  background: linear-gradient(to bottom, rgba(255, 248, 224, 0.72) 0%, rgba(246, 186, 108, 0.30) 44%, transparent 100%);
-  mix-blend-mode: screen;
-  transition: top 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
-}
-.amino-low .amino-fill-glow {
-  background: linear-gradient(to bottom, rgba(255, 214, 206, 0.58) 0%, rgba(240, 106, 94, 0.26) 44%, transparent 100%);
-}
-.amino-surface-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: var(--amino-surface-top, 100%);
-  height: 2px;
-  transform: translateY(-1px);
-  background: linear-gradient(to right, rgba(255, 248, 228, 0.40), rgba(255, 253, 246, 0.96) 48%, rgba(255, 244, 214, 0.45));
-  box-shadow:
-    0 0 4px rgba(255, 232, 182, 0.80),
-    0 1px 0 rgba(160, 66, 32, 0.24);
-  mix-blend-mode: screen;
-  transition: top 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
-}
-.amino-low .amino-surface-line {
-  box-shadow:
-    0 0 4px rgba(255, 190, 180, 0.78),
-    0 1px 0 rgba(160, 32, 24, 0.28);
-}
-.amino-fill-tint.is-empty,
-.amino-fill-glow.is-empty,
-.amino-surface-line.is-empty {
-  opacity: 0;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -505,32 +424,25 @@
       inset -1.5px -2px 3px rgba(255, 224, 192, 0.12),
       0 1px 0 var(--groove-rim-hi);
   }
-  .amino-wall-shadow {
-    background: rgba(0, 0, 0, 0.72);
-  }
+  .amino-statue-canvas { filter: drop-shadow(3px 2.5px 3px rgba(0, 0, 0, 0.7)); }
   .amino-foot-shadow {
     background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.34) 56%, transparent 80%);
   }
-  /* isolation 내부 img에 filter/opacity를 주면 WebKit에서 블렌딩이 깨지므로 벽감 위쪽 비네팅으로 톤을 맞춘다 */
   .amino-niche::after {
     content: '';
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background: radial-gradient(ellipse 95% 95% at 50% 45%, rgba(16, 11, 8, 0.10) 40%, rgba(10, 7, 5, 0.32) 100%);
+    background: radial-gradient(ellipse 95% 95% at 50% 45%, transparent 48%, rgba(10, 7, 5, 0.26) 100%);
     pointer-events: none;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .amino-low .amino-figure { animation: amino-pulse 2.4s ease-in-out infinite alternate; }
-  .amino-low .amino-fill-glow { animation: amino-pulse 2.4s ease-in-out infinite alternate; }
   @keyframes amino-pulse { to { opacity: 0.72; } }
 }
 @media (prefers-reduced-motion: reduce) {
-  .amino-fill-tint,
-  .amino-fill-glow,
-  .amino-surface-line,
   .amino-statue-link {
     transition: none;
   }
