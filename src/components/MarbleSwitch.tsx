@@ -15,7 +15,9 @@ import {
   classifySwitchGesture,
   commitSwitchDrag,
   evalSwitchToggleProgress,
+  shouldSuppressSwitchClick,
   stepSwitchSpring,
+  SWITCH_CLICK_SUPPRESS_MS,
   SWITCH_TOGGLE_DURATION_MS,
   SWITCH_TRAVEL_PX,
   type SwitchGestureAxis,
@@ -57,6 +59,7 @@ export function MarbleSwitch({
   const [pressed, setPressed] = useState(false);
   const [dragging, setDragging] = useState(false);
   const effectiveChecked = pendingTarget ?? checked;
+  const isDisabled = disabled || pendingTarget !== null;
 
   const trackRef = useRef<HTMLSpanElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -77,7 +80,7 @@ export function MarbleSwitch({
     moved: boolean;
   } | null>(null);
   const cleanupDragListenersRef = useRef<(() => void) | null>(null);
-  const suppressClickRef = useRef(false);
+  const suppressUntilRef = useRef(0);
   const latestCheckedRef = useRef(checked);
   latestCheckedRef.current = checked;
 
@@ -183,7 +186,7 @@ export function MarbleSwitch({
 
   const commitChange = useCallback(
     (next: boolean) => {
-      if (disabled || next === effectiveChecked) return;
+      if (isDisabled || next === effectiveChecked) return;
       setPendingTarget(next);
       try {
         const res = onCheckedChange(next);
@@ -203,7 +206,7 @@ export function MarbleSwitch({
         setPendingTarget(null);
       }
     },
-    [disabled, effectiveChecked, onCheckedChange],
+    [isDisabled, effectiveChecked, onCheckedChange],
   );
 
   const finishDrag = useCallback(
@@ -217,19 +220,13 @@ export function MarbleSwitch({
       setDragging(false);
 
       if (d.axis === 'vertical') {
-        suppressClickRef.current = true;
-        window.setTimeout(() => {
-          suppressClickRef.current = false;
-        }, 0);
+        suppressUntilRef.current = performance.now() + SWITCH_CLICK_SUPPRESS_MS;
         return;
       }
 
       if (!d.moved) return;
 
-      suppressClickRef.current = true;
-      window.setTimeout(() => {
-        suppressClickRef.current = false;
-      }, 0);
+      suppressUntilRef.current = performance.now() + SWITCH_CLICK_SUPPRESS_MS;
 
       if (cancelled) {
         animateSpringTo(d.startedChecked);
@@ -250,8 +247,9 @@ export function MarbleSwitch({
   );
 
   function onControlPointerDown(e: PointerEvent<HTMLSpanElement>) {
-    if (disabled) return;
+    if (isDisabled) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    suppressUntilRef.current = 0;
     stopAnim();
     velRef.current = 0;
     cleanupDragListenersRef.current?.();
@@ -312,9 +310,9 @@ export function MarbleSwitch({
       data-checked={effectiveChecked ? 'true' : 'false'}
       data-pressed={pressed ? 'true' : 'false'}
       data-dragging={dragging ? 'true' : 'false'}
-      data-disabled={disabled ? 'true' : undefined}
+      data-disabled={isDisabled ? 'true' : undefined}
       onClick={(e) => {
-        if (suppressClickRef.current) {
+        if (shouldSuppressSwitchClick(suppressUntilRef.current, performance.now())) {
           e.preventDefault();
           e.stopPropagation();
         }
@@ -330,15 +328,15 @@ export function MarbleSwitch({
           role="switch"
           className="switch-input"
           checked={effectiveChecked}
-          disabled={disabled}
+          disabled={isDisabled}
           onClick={(e) => {
-            if (suppressClickRef.current) {
+            if (shouldSuppressSwitchClick(suppressUntilRef.current, performance.now())) {
               e.preventDefault();
               e.stopPropagation();
             }
           }}
           onChange={(e) => {
-            if (suppressClickRef.current) {
+            if (shouldSuppressSwitchClick(suppressUntilRef.current, performance.now())) {
               e.preventDefault();
               return;
             }

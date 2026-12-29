@@ -83,7 +83,7 @@ export function Sharing() {
       <section className="card" style={{ padding: '4px 16px' }}>
         {viewers.map((p) => (
           <div key={p.userId} className="list-row">
-            <span style={{ flex: 1 }}>
+            <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
               <div style={{ fontWeight: 600 }}>{p.displayName}</div>
               <MarbleSwitch
                 style={{ fontSize: 13 }}
