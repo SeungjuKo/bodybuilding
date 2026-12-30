@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { MorphIcon, useMorphConfirm } from '../components/MorphIcon';
+import { BlockOwnerSheet, MoreMenu, ReportSheet } from '../components/ReportSheet';
 import { PageHead, Signed } from '../components/ui';
 import { rpcErrorKo } from '../data/authErrors';
 import { cloud, type Group, type GroupMember, type LeaderRow } from '../data/cloud';
@@ -71,28 +72,44 @@ export function GroupDetail() {
   const [period, setPeriod] = useState<Period>('week');
   const [sort, setSort] = useState<SortKey>('total');
   const [msg, setMsg] = useState<string | null>(null);
+  const [reportReady, setReportReady] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [blockOpen, setBlockOpen] = useState(false);
   const inviteMorph = useMorphConfirm();
   const [from, to] = periodRange(period, today);
 
+  useEffect(() => {
+    setReportOpen(false);
+    setBlockOpen(false);
+  }, [id]);
+
   const load = useCallback(async () => {
     try {
+      setReportReady(false);
       const gs = await cloud.groups();
       const g = gs.find((x) => x.id === id) ?? null;
       setGroup(g);
       if (!g) return;
-      const [m, lb] = await Promise.all([cloud.members(id), cloud.leaderboard(id, from, to)]);
+      const isGroupOwner = g.ownerId === userId;
+      const [m, lb, canReport] = await Promise.all([
+        cloud.members(id),
+        cloud.leaderboard(id, from, to),
+        isGroupOwner ? Promise.resolve(false) : cloud.contentReportReady(),
+      ]);
       setMembers(m);
       setRows(lb);
+      setReportReady(canReport);
     } catch (e) {
       setMsg(rpcErrorKo(e));
     }
-  }, [id, from, to]);
+  }, [id, from, to, userId]);
   useEffect(() => void load(), [load]);
 
   if (group === null && rows === null && !msg) return <><PageHead back="/groups" title="그룹" /><div className="center muted">불러오는 중…</div></>;
   if (!group) return <><PageHead back="/groups" title="그룹" /><p className="err">{msg ?? '그룹을 찾을 수 없습니다.'}</p></>;
 
   const isOwner = group.ownerId === userId;
+  const ownerName = members.find((m) => m.isOwner)?.displayName ?? '방장';
   const elapsed = Math.max(0, diffDays(today < to ? today : to, from) + 1);
   const score = (r: LeaderRow) => r.foodDays + r.workoutDays + r.weighDays;
   const sorted = [...(rows ?? [])].sort((a, b) =>
@@ -100,7 +117,21 @@ export function GroupDetail() {
 
   return (
     <>
-      <PageHead back="/groups" title={group.name} />
+      <PageHead
+        back="/groups"
+        title={group.name}
+        right={
+          !isOwner && reportReady ? (
+            <MoreMenu
+              label="그룹 더보기"
+              items={[
+                { label: '신고', onClick: () => setReportOpen(true) },
+                { label: '방장 차단', danger: true, onClick: () => setBlockOpen(true) },
+              ]}
+            />
+          ) : undefined
+        }
+      />
       <div className="seg wide" style={{ marginBottom: 8 }}>
         <button className={period === 'week' ? 'on' : ''} onClick={() => setPeriod('week')}><span className="t-cap">이번 주</span></button>
         <button className={period === 'month' ? 'on' : ''} onClick={() => setPeriod('month')}><span className="t-cap">이번 달</span></button>
@@ -192,6 +223,32 @@ export function GroupDetail() {
         )}
       </section>
       {msg && <p className="muted" role="status">{msg}</p>}
+      {reportOpen && (
+        <ReportSheet
+          title="그룹 신고"
+          targetLabel={group.name}
+          onSubmit={(reason, detail) => cloud.reportGroup(id, reason, detail)}
+          onClose={() => setReportOpen(false)}
+        />
+      )}
+      {blockOpen && (
+        <BlockOwnerSheet
+          title="방장 차단"
+          question={`${ownerName}님(방장)을 차단하고 그룹에서 나갈까요?`}
+          effects={[
+            '이 그룹에서 즉시 나가게 됩니다.',
+            '같은 사람이 방장인 다른 그룹이나 주인인 헬스장에서도 함께 나갑니다.',
+            '차단한 사람의 초대 코드로는 다시 들어갈 수 없습니다.',
+            '서로의 기록 공유와 댓글도 함께 끊어집니다.',
+            '설정 > 차단한 사람에서 언제든 차단을 해제할 수 있습니다.',
+          ]}
+          onConfirm={async () => {
+            await cloud.blockUser(group.ownerId);
+            nav('/groups', { replace: true });
+          }}
+          onClose={() => setBlockOpen(false)}
+        />
+      )}
     </>
   );
 }

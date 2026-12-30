@@ -20,7 +20,7 @@ export function PageHead({ title, back, right }: { title: ReactNode; back?: stri
   );
 }
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, onClose, right, children }: { title: string; onClose: () => void; right?: ReactNode; children: ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -36,7 +36,10 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       <div className="sheet" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
           <h2>{title}</h2>
-          <button className="btn small ghost" onClick={onClose}><span className="t-cap">닫기</span></button>
+          <div className="sheet-head-actions">
+            {right}
+            <button className="btn small ghost" onClick={onClose}><span className="t-cap">닫기</span></button>
+          </div>
         </div>
         {children}
       </div>

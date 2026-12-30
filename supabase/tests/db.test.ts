@@ -379,21 +379,24 @@ describe('댓글 신고 · 사용자 차단 (0007)', () => {
     expect((await as(B, `select * from peek_share_invite($1)`, [invToken])).rows).toEqual([]);
     await expect(as(B, `select accept_share_invite($1)`, [invToken])).rejects.toThrow(/blocked_user/);
 
-    // 그룹 목록·순위에서 차단한 A의 display_name 이 '차단한 사용자'로 마스킹됨 (A에게는 B가 정상 표시)
-    const membersAsB = (await as<{ user_id: string; display_name: string }>(B, `select user_id, display_name from group_member_list($1)`, [gid])).rows;
-    const boardAsB = (await as<{ user_id: string; display_name: string }>(B, `select user_id, display_name from group_leaderboard($1, $2, $3)`, [gid, from, to])).rows;
-    expect(membersAsB.find((r) => r.user_id === A)?.display_name).toBe('차단한 사용자');
-    expect(boardAsB.find((r) => r.user_id === A)?.display_name).toBe('차단한 사용자');
+    // 방장(A)을 차단한 B는 그룹에서 나가게 되며, 방장(A)이 일반 멤버(B)를 차단하면 목록·순위에서 이름이 가려진다 (0013 반영)
+    await expect(as(B, `select * from group_member_list($1)`, [gid])).rejects.toThrow(/not_a_member/);
+    await as(B, `select unblock_user($1)`, [A]);
+    const groupCode = (await one<{ invite_code: string }>(A, `select invite_code from groups where id = $1`, [gid])).invite_code;
+    await as(B, `select join_group($1)`, [groupCode]);
 
+    await as(A, `select block_user($1)`, [B]);
     const membersAsA = (await as<{ user_id: string; display_name: string }>(A, `select user_id, display_name from group_member_list($1)`, [gid])).rows;
-    expect(membersAsA.find((r) => r.user_id === B)?.display_name).toBe('비');
+    const boardAsA = (await as<{ user_id: string; display_name: string }>(A, `select user_id, display_name from group_leaderboard($1, $2, $3)`, [gid, from, to])).rows;
+    expect(membersAsA.find((r) => r.user_id === B)?.display_name).toBe('차단한 사용자');
+    expect(boardAsA.find((r) => r.user_id === B)?.display_name).toBe('차단한 사용자');
 
     // 차단 해제 후 그룹 이름·초대 링크·댓글 기능 복원
-    await as(B, `select unblock_user($1)`, [A]);
-    const membersAfter = (await as<{ user_id: string; display_name: string }>(B, `select user_id, display_name from group_member_list($1)`, [gid])).rows;
-    const boardAfter = (await as<{ user_id: string; display_name: string }>(B, `select user_id, display_name from group_leaderboard($1, $2, $3)`, [gid, from, to])).rows;
-    expect(membersAfter.find((r) => r.user_id === A)?.display_name).toBe('에이');
-    expect(boardAfter.find((r) => r.user_id === A)?.display_name).toBe('에이');
+    await as(A, `select unblock_user($1)`, [B]);
+    const membersAfter = (await as<{ user_id: string; display_name: string }>(A, `select user_id, display_name from group_member_list($1)`, [gid])).rows;
+    const boardAfter = (await as<{ user_id: string; display_name: string }>(A, `select user_id, display_name from group_leaderboard($1, $2, $3)`, [gid, from, to])).rows;
+    expect(membersAfter.find((r) => r.user_id === B)?.display_name).toBe('비');
+    expect(boardAfter.find((r) => r.user_id === B)?.display_name).toBe('비');
 
     // 소비되지 않았던 초대 토큰이 정상 동작
     expect(await one(B, `select * from peek_share_invite($1)`, [invToken])).toEqual({

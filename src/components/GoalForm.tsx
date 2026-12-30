@@ -176,6 +176,9 @@ export function GoalForm({ goal, onSaved, onCancel, submitLabel }: {
         {onCancel && <button type="button" className="btn ghost" onClick={onCancel}><span className="t-cap">취소</span></button>}
         <button className="btn primary" disabled={saving}><span className="t-cap">{saving ? '저장 중…' : submitLabel ?? (goal ? '목표 저장' : '목표 만들기')}</span></button>
       </div>
+      <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+        이 앱은 의료기기가 아닙니다. 건강에 문제가 있으면 의사와 상의하세요.
+      </p>
     </form>
   );
 }

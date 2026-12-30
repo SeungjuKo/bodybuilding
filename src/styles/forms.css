@@ -352,6 +352,7 @@ input[data-pad-on='fresh'] { background-color: var(--accent-weak); }
   padding: 18px 16px calc(env(safe-area-inset-bottom) + 28px);
   box-shadow: var(--elev-sheet);
 }
-.sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-.sheet-head h2 { margin: 0; font-size: 18px; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.sheet-head h2 { margin: 0; font-size: 18px; min-width: 0; overflow-wrap: anywhere; }
+.sheet-head-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 

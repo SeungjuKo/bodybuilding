@@ -23,7 +23,7 @@ export function Login() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!supabase) return;
-    if (mode === 'up' && !agree) return setMsg({ text: '개인정보 수집·이용에 동의해야 가입할 수 있습니다.' });
+    if (mode === 'up' && !agree) return setMsg({ text: '만 14세 이상이며 이용약관과 개인정보 수집·이용에 동의해야 가입할 수 있습니다.' });
     if (mode === 'up' && password.length < 8) return setMsg({ text: '비밀번호는 8자 이상으로 정하세요.' });
     if (captchaEnabled && !captcha) return setMsg({ text: '봇 확인을 마쳐 주세요.' });
     setBusy(true);
@@ -77,6 +77,7 @@ export function Login() {
             <label className="check-row">
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
               <span>
+                만 14세 이상이며 <Link to="/terms" target="_blank" className="link">이용약관</Link>과{' '}
                 <Link to="/privacy" target="_blank" className="link">개인정보 수집·이용</Link>에 동의합니다 (필수).
                 이메일과 직접 입력한 체중·식단·운동 기록을 기록 보관 목적으로 저장합니다.
               </span>
@@ -84,7 +85,7 @@ export function Login() {
           )}
           <Turnstile onToken={onToken} resetKey={resetKey} />
           {msg && <span className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</span>}
-          <button className="btn primary block" disabled={busy}>
+          <button className="btn primary block" disabled={busy || (mode === 'up' && !agree)}>
             <span className="t-cap">{busy ? '처리 중…' : mode === 'in' ? '로그인' : mode === 'up' ? '가입하기' : '재설정 메일 보내기'}</span>
           </button>
           {KAKAO && mode === 'in' && (
@@ -97,7 +98,11 @@ export function Login() {
           </div>
           {!SIGNUP_OPEN && mode === 'in' && <p className="muted" style={{ fontSize: 13, margin: 0 }}>지금은 초대받은 사람만 가입할 수 있습니다.</p>}
         </form>
-        <Link to="/privacy" className="muted" style={{ fontSize: 13, minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 10px' }}>개인정보 처리방침</Link>
+        <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 4 }}>
+          <Link to="/terms" className="muted" style={{ fontSize: 13, minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 10px' }}>이용약관</Link>
+          <Link to="/privacy" className="muted" style={{ fontSize: 13, minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 10px' }}>개인정보 처리방침</Link>
+          <Link to="/account-deletion" className="muted" style={{ fontSize: 13, minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 10px' }}>탈퇴 안내</Link>
+        </div>
       </div>
     </div>
   );
