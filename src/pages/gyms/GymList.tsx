@@ -4,6 +4,7 @@ import { PageHead } from '../../components/ui';
 import { rpcErrorKo } from '../../data/authErrors';
 import { cloud, type GymOverview } from '../../data/cloud';
 import { useStore } from '../../data/store';
+import { containsProfanity, maskProfanity, WORD_FILTER_ERROR } from '../../domain/wordFilter';
 import { extractGymCode } from './gymHelpers';
 
 export function GymsList() {
@@ -12,6 +13,7 @@ export function GymsList() {
   const [gyms, setGyms] = useState<GymOverview[] | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const [nameErr, setNameErr] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [creating, setCreating] = useState(false);
   const [actionErr, setActionErr] = useState<string | null>(null);
@@ -45,6 +47,11 @@ export function GymsList() {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed || creating) return;
+    if (containsProfanity(trimmed)) {
+      setNameErr(WORD_FILTER_ERROR);
+      return;
+    }
+    setNameErr(null);
     setCreating(true);
     setActionErr(null);
     try {
@@ -82,7 +89,7 @@ export function GymsList() {
         ) : (
           gyms.map((g) => (
             <Link key={g.gymId} to={`/gyms/${g.gymId}`} className="list-row gym-list-row">
-              <span className="gym-list-name">{g.name}</span>
+              <span className="gym-list-name">{g.isOwner ? g.name : maskProfanity(g.name)}</span>
               <span className="gym-list-meta num">
                 기구 {g.machineCount}대
               </span>
@@ -97,12 +104,18 @@ export function GymsList() {
           <label className="field">
             <span>헬스장 이름</span>
             <input
+              className={nameErr ? 'invalid' : undefined}
+              aria-invalid={nameErr ? true : undefined}
               value={name}
               maxLength={40}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (nameErr) setNameErr(null);
+              }}
               placeholder="예: 우리 동네 헬스장"
             />
           </label>
+          {nameErr && <span className="err" role="alert">{nameErr}</span>}
           <button type="submit" className="btn primary" disabled={creating || !name.trim()}>
             <span className="t-cap">{creating ? '만드는 중…' : '만들기'}</span>
           </button>

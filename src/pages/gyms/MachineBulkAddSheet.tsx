@@ -14,6 +14,7 @@ import {
   type MachineCatalogEntry,
 } from '../../domain/machines';
 import { TOPSET_GROUPS } from '../../domain/muscles';
+import { containsProfanity, WORD_FILTER_ERROR } from '../../domain/wordFilter';
 
 const MAX_MACHINES_PER_GYM = 500;
 
@@ -51,6 +52,7 @@ export function MachineBulkAddSheet({
 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [fieldErrs, setFieldErrs] = useState<{ name?: string; label?: string; guide?: string }>({});
 
   const [thumbUrls, setThumbUrls] = useState<Record<string, string>>({});
   const observerRef = useRef<IntersectionObserver | null>(null);
@@ -234,22 +236,24 @@ export function MachineBulkAddSheet({
     e.preventDefault();
     if (busy) return;
     const trimmedName = customName.trim();
-    if (!trimmedName) {
-      setErr('기구 이름을 입력해 주세요.');
+    const trimmedLabel = customLabel.trim();
+    const nextFieldErrs: { name?: string; label?: string; guide?: string } = {};
+    if (!trimmedName) nextFieldErrs.name = '기구 이름을 입력해 주세요.';
+    else if (trimmedName.length > 60) nextFieldErrs.name = '기구 이름은 60자 이하로 입력해 주세요.';
+    else if (containsProfanity(trimmedName)) nextFieldErrs.name = WORD_FILTER_ERROR;
+
+    if (trimmedLabel.length > 20) nextFieldErrs.label = '번호나 자리는 20자 이하로 입력해 주세요.';
+    else if (trimmedLabel && containsProfanity(trimmedLabel)) nextFieldErrs.label = WORD_FILTER_ERROR;
+
+    if (customGuide.length > 2000) nextFieldErrs.guide = '운동 방법은 2,000자 이하로 입력해 주세요.';
+    else if (customGuide.trim() && containsProfanity(customGuide)) nextFieldErrs.guide = WORD_FILTER_ERROR;
+
+    if (Object.keys(nextFieldErrs).length > 0) {
+      setFieldErrs(nextFieldErrs);
+      setErr(null);
       return;
     }
-    if (trimmedName.length > 60) {
-      setErr('기구 이름은 60자 이하로 입력해 주세요.');
-      return;
-    }
-    if (customLabel.trim().length > 20) {
-      setErr('번호나 자리는 20자 이하로 입력해 주세요.');
-      return;
-    }
-    if (customGuide.length > 2000) {
-      setErr('운동 방법은 2,000자 이하로 입력해 주세요.');
-      return;
-    }
+    setFieldErrs({});
     setBusy(true);
     setErr(null);
     try {
@@ -257,7 +261,7 @@ export function MachineBulkAddSheet({
         name: trimmedName,
         muscleGroup: customGroup,
         brandId: customBrandId || null,
-        label: customLabel.trim(),
+        label: trimmedLabel,
         guide: customGuide,
       });
       onAdded([added]);
@@ -451,12 +455,18 @@ export function MachineBulkAddSheet({
             <label className="field">
               <span>기구 이름 *</span>
               <input
+                className={fieldErrs.name ? 'invalid' : undefined}
+                aria-invalid={fieldErrs.name ? true : undefined}
                 value={customName}
                 maxLength={60}
-                onChange={(e) => setCustomName(e.target.value)}
+                onChange={(e) => {
+                  setCustomName(e.target.value);
+                  if (fieldErrs.name) setFieldErrs((prev) => ({ ...prev, name: undefined }));
+                }}
                 placeholder="예: 스미스 머신"
               />
             </label>
+            {fieldErrs.name && <span className="err" role="alert">{fieldErrs.name}</span>}
             <label className="field">
               <span>부위 *</span>
               <select value={customGroup} onChange={(e) => setCustomGroup(e.target.value)}>
@@ -468,12 +478,18 @@ export function MachineBulkAddSheet({
             <label className="field">
               <span>번호나 자리 (선택)</span>
               <input
+                className={fieldErrs.label ? 'invalid' : undefined}
+                aria-invalid={fieldErrs.label ? true : undefined}
                 value={customLabel}
                 maxLength={20}
-                onChange={(e) => setCustomLabel(e.target.value)}
+                onChange={(e) => {
+                  setCustomLabel(e.target.value);
+                  if (fieldErrs.label) setFieldErrs((prev) => ({ ...prev, label: undefined }));
+                }}
                 placeholder="예: 2번, 2층 창가"
               />
             </label>
+            {fieldErrs.label && <span className="err" role="alert">{fieldErrs.label}</span>}
             <label className="field">
               <span>회사 (선택)</span>
               <select value={customBrandId} onChange={(e) => setCustomBrandId(e.target.value)}>
@@ -486,12 +502,18 @@ export function MachineBulkAddSheet({
             <label className="field">
               <span>운동 방법 (선택 · {customGuide.length}/2,000자)</span>
               <textarea
+                className={fieldErrs.guide ? 'invalid' : undefined}
+                aria-invalid={fieldErrs.guide ? true : undefined}
                 value={customGuide}
                 maxLength={2000}
-                onChange={(e) => setCustomGuide(e.target.value)}
+                onChange={(e) => {
+                  setCustomGuide(e.target.value);
+                  if (fieldErrs.guide) setFieldErrs((prev) => ({ ...prev, guide: undefined }));
+                }}
                 placeholder="세팅, 동작, 주의할 점을 적어 주세요"
               />
             </label>
+            {fieldErrs.guide && <span className="err" role="alert">{fieldErrs.guide}</span>}
             {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
             <button type="submit" className="btn primary block" disabled={busy || !customName.trim()}>
               <span className="t-cap">{busy ? '넣는 중…' : '기구 더하기'}</span>

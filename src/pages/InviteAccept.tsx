@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { PageHead } from '../components/ui';
 import { rpcErrorKo } from '../data/authErrors';
 import { cloud } from '../data/cloud';
+import { maskProfanity } from '../domain/wordFilter';
 
 export function InviteAccept() {
   const { token = '' } = useParams();
@@ -38,9 +39,9 @@ export function InviteAccept() {
           : info.expired ? <p className="err" style={{ margin: 0 }}>{rpcErrorKo('invite_expired')}</p>
           : (
             <>
-              <p style={{ margin: 0 }}><b>{info.ownerName}</b>님이 운동 기록을 공유했습니다.</p>
+              <p style={{ margin: 0 }}><b>{maskProfanity(info.ownerName)}</b>님이 운동 기록을 공유했습니다.</p>
               <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-                수락하면 {info.ownerName}님의 체중·식단·운동 기록을 읽기 전용으로 볼 수 있습니다{info.canComment ? ' (댓글 가능)' : ''}.
+                수락하면 {maskProfanity(info.ownerName)}님의 체중·식단·운동 기록을 읽기 전용으로 볼 수 있습니다{info.canComment ? ' (댓글 가능)' : ''}.
                 내 기록은 공유되지 않습니다.
               </p>
               <button className="btn primary block" disabled={busy} onClick={accept}><span className="t-cap">수락하고 보기</span></button>

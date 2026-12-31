@@ -4,6 +4,7 @@ import { PageHead } from '../../components/ui';
 import { rpcErrorKo } from '../../data/authErrors';
 import { cloud, type GymPreview } from '../../data/cloud';
 import { useStore } from '../../data/store';
+import { maskProfanity } from '../../domain/wordFilter';
 
 export function GymInvite() {
   const { code = '' } = useParams();
@@ -62,7 +63,7 @@ export function GymInvite() {
         ) : (
           <>
             <p style={{ margin: 0, fontSize: 16 }}>
-              <b>{info.name}</b> <span className="muted num">· 기구 {info.machineCount}대</span>
+              <b>{maskProfanity(info.name)}</b> <span className="muted num">· 기구 {info.machineCount}대</span>
             </p>
             {info.alreadyMember ? (
               <>

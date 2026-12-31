@@ -12,6 +12,7 @@ import { currentSubscription, disablePush, enablePush, pushSupported } from '../
 import { errMsg, useStore } from '../data/store';
 import { supabase } from '../data/supabaseRepo';
 import { isValidTimeZone, type WeekStart } from '../domain/dates';
+import { isBlockedOnEdit, maskProfanity, WORD_FILTER_ERROR } from '../domain/wordFilter';
 import { pressSoundOn, setPressSound, subscribePressSound } from '../pressSound';
 import { MarbleSwitch } from '../components/MarbleSwitch';
 
@@ -50,20 +51,49 @@ function AccountSection() {
   const { profile, saveProfile } = useStore();
   const [email, setEmail] = useState('');
   const [name, setName] = useState(profile?.displayName ?? '');
+  const [nameErr, setNameErr] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     supabase?.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ''));
   }, []);
+  async function saveName() {
+    const trimmed = name.trim();
+    if (!trimmed || trimmed === profile?.displayName || saving) return;
+    if (isBlockedOnEdit(trimmed, profile?.displayName)) {
+      setNameErr(WORD_FILTER_ERROR);
+      return;
+    }
+    setNameErr(null);
+    setSaving(true);
+    try {
+      await saveProfile({ displayName: trimmed });
+    } catch (e) {
+      setNameErr(errMsg(e));
+    } finally {
+      setSaving(false);
+    }
+  }
   return (
     <>
       <div className="section-title">계정</div>
       <section className="card" style={{ display: 'grid', gap: 10 }}>
         <div className="muted" style={{ fontSize: 14 }}>로그인 이메일 · <b style={{ color: 'var(--text)' }}>{email || '…'}</b></div>
         <label className="field"><span>표시 이름 (공유·그룹·댓글에 보임)</span>
-          <input value={name} maxLength={30} onChange={(e) => setName(e.target.value)} />
+          <input
+            className={nameErr ? 'invalid' : undefined}
+            aria-invalid={nameErr ? true : undefined}
+            value={name}
+            maxLength={30}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (nameErr) setNameErr(null);
+            }}
+          />
         </label>
+        {nameErr && <span className="err" role="alert">{nameErr}</span>}
         <div className="form-actions">
-          <button className="btn primary" disabled={!name.trim() || name.trim() === profile?.displayName}
-            onClick={() => saveProfile({ displayName: name.trim() }).catch(() => {})}><span className="t-cap">이름 저장</span></button>
+          <button className="btn primary" disabled={saving || !name.trim() || name.trim() === profile?.displayName}
+            onClick={saveName}><span className="t-cap">{saving ? '저장 중…' : '이름 저장'}</span></button>
         </div>
         <button className="btn block" onClick={() => supabase?.auth.signOut()}><span className="t-cap">로그아웃</span></button>
       </section>
@@ -302,13 +332,14 @@ function BlockSection() {
 
   async function unblock(b: BlockedUser) {
     if (busyId) return;
-    if (!confirm(`${b.displayName}님의 차단을 해제할까요?`)) return;
+    const shownName = maskProfanity(b.displayName);
+    if (!confirm(`${shownName}님의 차단을 해제할까요?`)) return;
     setBusyId(b.blockedId);
     setMsg(null);
     try {
       await cloud.unblockUser(b.blockedId);
       setBlocks((prev) => (prev ? prev.filter((item) => item.blockedId !== b.blockedId) : prev));
-      setMsg({ text: `${b.displayName}님의 차단을 해제했습니다.` });
+      setMsg({ text: `${shownName}님의 차단을 해제했습니다.` });
       reload().catch(() => {});
     } catch (e) {
       setMsg({ err: true, text: rpcErrorKo(e) });
@@ -334,7 +365,7 @@ function BlockSection() {
           blocks.map((b) => (
             <div key={b.blockedId} className="list-row">
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{b.displayName}</div>
+                <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{maskProfanity(b.displayName)}</div>
                 <div className="muted num" style={{ fontSize: 12 }}>
                   {new Date(b.createdAt).toLocaleDateString('ko-KR')} 차단
                 </div>

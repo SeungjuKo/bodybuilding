@@ -9,6 +9,7 @@ import { rpcErrorKo } from './data/authErrors';
 import { cloud, type Peer } from './data/cloud';
 import { clearMachinePhotoCache } from './data/machinePhotos';
 import { MODE, OwnStoreProvider, SharedStoreProvider, useSession, useStore } from './data/store';
+import { maskProfanity } from './domain/wordFilter';
 import { DailyDetail } from './pages/DailyDetail';
 import { DailyList } from './pages/DailyList';
 import { GoalNew, GoalPage, GoalsList } from './pages/GoalPage';
@@ -175,10 +176,11 @@ function SharedArea() {
       </main>
     );
   if (peer === undefined) return <main className="app"><div className="center muted">불러오는 중…</div></main>;
+  const shownOwnerName = maskProfanity(peer.displayName);
   return (
-    <SharedStoreProvider key={ownerId} ownerId={ownerId} userId={userId!} weekStart={weekStart} canComment={peer.iCanComment} ownerName={peer.displayName}>
+    <SharedStoreProvider key={ownerId} ownerId={ownerId} userId={userId!} weekStart={weekStart} canComment={peer.iCanComment} ownerName={shownOwnerName}>
       <main className="app">
-        <p className="banner shared">읽기 전용 · <b>{peer.displayName}</b>님의 기록</p>
+        <p className="banner shared">읽기 전용 · <b>{shownOwnerName}</b>님의 기록</p>
         <Loaded>
           <Routes>
             <Route index element={<Home />} />

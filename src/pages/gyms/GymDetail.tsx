@@ -15,6 +15,7 @@ import {
 } from '../../data/machinePhotos';
 import { useStore } from '../../data/store';
 import { TOPSET_GROUPS } from '../../domain/muscles';
+import { isBlockedOnEdit, maskProfanity, WORD_FILTER_ERROR } from '../../domain/wordFilter';
 import { brandById, copyTextResult, createLatestRequestGuard, gymGroupLabel, gymUrl, matchesGymMachine, shareGymLinkResult } from './gymHelpers';
 import { MachineBulkAddSheet } from './MachineBulkAddSheet';
 import { MachineDetailSheet } from './MachineDetailSheet';
@@ -42,6 +43,7 @@ export function GymDetail() {
 
   const [renaming, setRenaming] = useState(false);
   const [renameText, setRenameText] = useState('');
+  const [renameErr, setRenameErr] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
@@ -71,6 +73,7 @@ export function GymDetail() {
     setReportOpen(false);
     setBlockOpen(false);
     setRenaming(false);
+    setRenameErr(null);
     setMsg(null);
     setErrMsg(null);
   }, [id]);
@@ -241,12 +244,18 @@ export function GymDetail() {
   }
 
   const isOwner = overview.isOwner;
+  const shownGymName = isOwner ? overview.name : maskProfanity(overview.name);
 
   async function handleRename(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = renameText.trim();
     if (!trimmed || busyAction) return;
+    if (isBlockedOnEdit(trimmed, overview?.name)) {
+      setRenameErr(WORD_FILTER_ERROR);
+      return;
+    }
     setBusyAction(true);
+    setRenameErr(null);
     setErrMsg(null);
     setMsg(null);
     try {
@@ -310,7 +319,7 @@ export function GymDetail() {
     <div className="gym-page">
       <PageHead
         back="/gyms"
-        title={overview.name}
+        title={shownGymName}
         right={
           isOwner ? (
             <button type="button" className="btn small primary" onClick={() => setAddOpen(true)}>
@@ -386,6 +395,7 @@ export function GymDetail() {
               <GymMachineRow
                 key={m.id}
                 machine={m}
+                maskText={!isOwner}
                 photoPath={photoPath}
                 thumbUrl={photoPath ? thumbUrls[photoPath] : undefined}
                 observeEl={observeThumb}
@@ -409,7 +419,7 @@ export function GymDetail() {
                 type="button"
                 className="btn primary"
                 disabled={!inviteCode || busyAction}
-                onClick={() => inviteCode && shareGymLinkResult(gymUrl(inviteCode), `${overview.name} 헬스장 초대`).then(
+                onClick={() => inviteCode && shareGymLinkResult(gymUrl(inviteCode), `${shownGymName} 헬스장 초대`).then(
                   (r) => { setMsg(r.message); if (r.ok) shareMorph.trigger(); },
                   () => setErrMsg('공유하지 못했습니다.'),
                 )}
@@ -452,11 +462,17 @@ export function GymDetail() {
                 <label className="field">
                   <span>헬스장 이름</span>
                   <input
+                    className={renameErr ? 'invalid' : undefined}
+                    aria-invalid={renameErr ? true : undefined}
                     value={renameText}
                     maxLength={40}
-                    onChange={(e) => setRenameText(e.target.value)}
+                    onChange={(e) => {
+                      setRenameText(e.target.value);
+                      if (renameErr) setRenameErr(null);
+                    }}
                   />
                 </label>
+                {renameErr && <span className="err" role="alert">{renameErr}</span>}
                 <div className="form-actions">
                   <button
                     type="button"
@@ -464,6 +480,7 @@ export function GymDetail() {
                     disabled={busyAction}
                     onClick={() => {
                       setRenameText(overview.name);
+                      setRenameErr(null);
                       setRenaming(false);
                     }}
                   >
@@ -481,6 +498,7 @@ export function GymDetail() {
                 disabled={busyAction}
                 onClick={() => {
                   setRenameText(overview.name);
+                  setRenameErr(null);
                   setRenaming(true);
                 }}
               >
@@ -542,7 +560,7 @@ export function GymDetail() {
       {reportOpen && (
         <ReportSheet
           title="헬스장 신고"
-          targetLabel={overview.name}
+          targetLabel={shownGymName}
           onSubmit={(reason, detail) => cloud.reportGym(id, reason, detail)}
           onClose={() => setReportOpen(false)}
         />
@@ -551,7 +569,7 @@ export function GymDetail() {
       {blockOpen && (
         <BlockOwnerSheet
           title="헬스장 주인 차단"
-          question={`‘${overview.name}’ 헬스장의 주인을 차단하고 나갈까요?`}
+          question={`‘${shownGymName}’ 헬스장의 주인을 차단하고 나갈까요?`}
           effects={[
             '이 헬스장에서 즉시 나가게 됩니다.',
             '같은 사람이 주인인 다른 헬스장이나 방장인 그룹에서도 함께 나갑니다.',
@@ -586,20 +604,24 @@ export function GymDetail() {
 
 const GymMachineRow = memo(function GymMachineRow({
   machine,
+  maskText = false,
   photoPath,
   thumbUrl,
   observeEl,
   onSelect,
 }: {
   machine: GymMachine;
+  maskText?: boolean;
   photoPath: string | null;
   thumbUrl?: string;
   observeEl: (rowId: string, el: HTMLSpanElement | null) => void;
   onSelect: (machine: GymMachine) => void;
 }) {
   const brand = brandById(machine.brandId);
+  const shownName = maskText ? maskProfanity(machine.name) : machine.name;
+  const shownLabel = machine.label ? (maskText ? maskProfanity(machine.label) : machine.label) : null;
   const subParts = [
-    machine.label || null,
+    shownLabel,
     brand?.label ?? null,
     gymGroupLabel(machine.muscleGroup) || null,
   ].filter(Boolean);
@@ -619,7 +641,7 @@ const GymMachineRow = memo(function GymMachineRow({
         observeEl={observeEl}
       />
       <span className="gym-machine-info">
-        <span className="gym-machine-name">{machine.name}</span>
+        <span className="gym-machine-name">{shownName}</span>
         {subParts.length > 0 && (
           <span className="gym-machine-sub">{subParts.join(' · ')}</span>
         )}

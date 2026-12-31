@@ -14,6 +14,7 @@ import { useCurrentGoal, useDailyView } from '../data/selectors';
 import { useStore } from '../data/store';
 import { musclesByDaily, recentPRs, recommendFromRecovery, todayRecovery, weekStats } from '../domain/calc';
 import { dRemaining, shortDate, weekStartOf } from '../domain/dates';
+import { maskProfanity } from '../domain/wordFilter';
 import { useWeightTrend } from './WeightPage';
 
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
@@ -44,7 +45,7 @@ export function Home() {
     <div className="home">
       <header className="home-head">
         <div className="head-meta">
-          <div className="home-date">{readOnly ? `${ownerName || '공유받은'}님의 기록` : longDate(today)}</div>
+          <div className="home-date">{readOnly ? `${maskProfanity(ownerName) || '공유받은'}님의 기록` : longDate(today)}</div>
           {goal ? (
             <Link to={`${base}/goals/${goal.id}`} className="home-goal">
               {goal.name} · {upcoming ? `${shortDate(goal.linkStart)} 시작` : dRemaining(goal.endDate, today)}
