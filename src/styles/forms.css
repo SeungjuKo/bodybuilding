@@ -56,7 +56,7 @@ a.card:active { background-color: var(--surface-2); transform: translateY(1.5px)
   outline-offset: 1px;
   border-color: transparent;
 }
-.inline-input.invalid, .field input.invalid { border-color: var(--red); }
+.inline-input.invalid, .field input.invalid, .field textarea.invalid, textarea.invalid { border-color: var(--red); }
 .err { color: var(--red); font-size: 13px; }
 
 .mini-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 16px; }

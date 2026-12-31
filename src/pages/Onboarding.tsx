@@ -6,6 +6,7 @@ import { errMsg, useStore } from '../data/store';
 import { supabase } from '../data/supabaseRepo';
 import { DEFAULT_TIME_ZONE } from '../domain/types';
 import { isValidTimeZone } from '../domain/dates';
+import { containsProfanity, WORD_FILTER_ERROR } from '../domain/wordFilter';
 
 /** 처음 사용하는 사람: (클라우드) 동의·이름 → 첫 목표 */
 export function Onboarding() {
@@ -38,12 +39,15 @@ function ProfileStep() {
   }, []);
   async function next() {
     if (!agree) return setErr('만 14세 이상이며 이용약관과 개인정보 수집·이용에 동의해야 사용할 수 있습니다.');
-    if (!name.trim()) return setErr('표시 이름을 입력하세요.');
+    const trimmed = name.trim();
+    if (!trimmed) return setErr('표시 이름을 입력하세요.');
+    if (containsProfanity(trimmed)) return setErr(WORD_FILTER_ERROR);
+    setErr(null);
     const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
     setBusy(true);
     try {
       await saveProfile({
-        displayName: name.trim().slice(0, 30),
+        displayName: trimmed.slice(0, 30),
         timeZone: profile?.timeZone ?? (isValidTimeZone(device) ? device : DEFAULT_TIME_ZONE),
         privacyAcceptedAt: new Date().toISOString(),
       });
@@ -56,7 +60,17 @@ function ProfileStep() {
   return (
     <section className="card" style={{ display: 'grid', gap: 12 }}>
       <label className="field"><span>표시 이름 (공유·그룹·댓글에 보이는 이름)</span>
-        <input value={name} maxLength={30} onChange={(e) => setName(e.target.value)} autoFocus />
+        <input
+          className={err === WORD_FILTER_ERROR ? 'invalid' : undefined}
+          aria-invalid={err === WORD_FILTER_ERROR ? true : undefined}
+          value={name}
+          maxLength={30}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (err === WORD_FILTER_ERROR) setErr(null);
+          }}
+          autoFocus
+        />
       </label>
       <label className="check-row">
         <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
@@ -66,7 +80,7 @@ function ProfileStep() {
           이메일과 직접 입력한 체중·식단·운동 기록을 저장하며, 내가 허락한 사람에게만 공유됩니다.
         </span>
       </label>
-      {err && <span className="err">{err}</span>}
+      {err && <span className="err" role="alert">{err}</span>}
       <button className="btn primary block" disabled={busy || !agree} onClick={next}><span className="t-cap">{busy ? '저장 중…' : '다음'}</span></button>
       <button className="btn ghost small" onClick={() => supabase?.auth.signOut()}><span className="t-cap">다른 계정으로 로그인</span></button>
     </section>

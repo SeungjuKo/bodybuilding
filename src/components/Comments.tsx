@@ -5,6 +5,7 @@ import { Sheet } from './ui';
 import { rpcErrorKo } from '../data/authErrors';
 import { cloud } from '../data/cloud';
 import { useStore } from '../data/store';
+import { containsProfanity, maskProfanity, WORD_FILTER_ERROR } from '../domain/wordFilter';
 import type { Comment } from '../domain/types';
 
 /** 날짜별 댓글 (공유받은 사람·코치가 남기고, 기록 주인이 읽고 답한다) */
@@ -12,6 +13,7 @@ export function Comments({ date }: { date: string }) {
   const { snap, canComment, userId, ownerId, readOnly, addComment, deleteComment, removeCommentsByAuthor, syncNow, mode } = useStore();
   const nav = useNavigate();
   const [text, setText] = useState('');
+  const [commentErr, setCommentErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [menuId, setMenuId] = useState<string | null>(null);
@@ -49,6 +51,11 @@ export function Comments({ date }: { date: string }) {
 
   async function send() {
     if (!text.trim() || busy) return;
+    if (containsProfanity(text)) {
+      setCommentErr(WORD_FILTER_ERROR);
+      return;
+    }
+    setCommentErr(null);
     setBusy(true);
     try {
       await addComment(date, text);
@@ -111,10 +118,12 @@ export function Comments({ date }: { date: string }) {
         const canModerate = !isMine && !!c.authorId;
         const hasMenu = canDelete || canModerate;
         const menuOpen = menuId === c.id;
+        const shownAuthor = isMine ? '나' : maskProfanity(c.authorName);
+        const shownBody = isMine ? c.body : maskProfanity(c.body);
         return (
           <div key={c.id} className="comment">
             <div className="comment-head">
-              <b className="comment-author">{isMine ? '나' : c.authorName}</b>
+              <b className="comment-author">{shownAuthor}</b>
               <span className="muted num">{new Date(c.createdAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
               {hasMenu && (
                 <div className="comment-more" ref={menuOpen ? menuWrapRef : undefined}>
@@ -158,22 +167,36 @@ export function Comments({ date }: { date: string }) {
                 </div>
               )}
             </div>
-            <p>{c.body}</p>
+            <p>{shownBody}</p>
           </div>
         );
       })}
       {!list.length && <p className="muted" style={{ margin: '0 0 10px', fontSize: 14 }}>{readOnly ? '응원이나 조언을 남겨 보세요.' : '아직 댓글이 없습니다.'}</p>}
       {canComment && (
-        <div className="comment-form">
-          <textarea value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder="댓글 입력" rows={2} />
-          <button className="btn primary" disabled={busy || !text.trim()} onClick={send}><span className="t-cap">등록</span></button>
-        </div>
+        <>
+          <div className="comment-form">
+            <textarea
+              className={commentErr ? 'invalid' : undefined}
+              aria-invalid={commentErr ? true : undefined}
+              value={text}
+              maxLength={1000}
+              onChange={(e) => {
+                setText(e.target.value);
+                if (commentErr) setCommentErr(null);
+              }}
+              placeholder="댓글 입력"
+              rows={2}
+            />
+            <button className="btn primary" disabled={busy || !text.trim()} onClick={send}><span className="t-cap">등록</span></button>
+          </div>
+          {commentErr && <span className="err" role="alert" style={{ display: 'block', marginTop: 6 }}>{commentErr}</span>}
+        </>
       )}
 
       {reportTarget && (
         <ReportSheet
           title="댓글 신고"
-          targetLabel={reportTarget.authorName}
+          targetLabel={maskProfanity(reportTarget.authorName)}
           onSubmit={(r, d) => cloud.reportComment(reportTarget.id, r, d)}
           onClose={() => setReportTarget(null)}
         />
@@ -184,7 +207,7 @@ export function Comments({ date }: { date: string }) {
           {blockShareEnded ? (
             <div style={{ display: 'grid', gap: 14 }}>
               <p role="status" style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }}>
-                <b>{blockTarget.authorName}</b>님을 차단했습니다. 기록 공유가 즉시 끊어져 공유 화면으로 이동합니다.
+                <b>{maskProfanity(blockTarget.authorName)}</b>님을 차단했습니다. 기록 공유가 즉시 끊어져 공유 화면으로 이동합니다.
               </p>
               <div className="sheet-actions">
                 <button type="button" className="btn primary" onClick={closeBlock}><span className="t-cap">공유 화면으로 이동</span></button>
@@ -193,7 +216,7 @@ export function Comments({ date }: { date: string }) {
           ) : (
             <div style={{ display: 'grid', gap: 12 }}>
               <p style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
-                {blockTarget.authorName}님을 차단할까요?
+                {maskProfanity(blockTarget.authorName)}님을 차단할까요?
               </p>
               <ul className="block-effects">
                 <li>서로의 댓글이 보이지 않습니다.</li>

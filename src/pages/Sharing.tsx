@@ -6,6 +6,7 @@ import { PageHead } from '../components/ui';
 import { rpcErrorKo } from '../data/authErrors';
 import { cloud, type Invite, type Peer } from '../data/cloud';
 import { useStore } from '../data/store';
+import { maskProfanity } from '../domain/wordFilter';
 
 const inviteUrl = (token: string) => `${window.location.origin}/invite/${token}`;
 
@@ -66,25 +67,30 @@ export function Sharing() {
 
       <div className="section-title">공유받은 기록</div>
       <section className="card" style={{ padding: '4px 16px' }}>
-        {owners.map((p) => (
+        {owners.map((p) => {
+          const shownName = maskProfanity(p.displayName);
+          return (
           <div key={p.userId} className="list-row">
             <Link to={`/shared/${p.userId}`} style={{ flex: 1, minHeight: 44, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-              <div style={{ fontWeight: 600 }}>{p.displayName}</div>
+              <div style={{ fontWeight: 600 }}>{shownName}</div>
               <div className="muted" style={{ fontSize: 13 }}>{p.iCanComment ? '읽기 · 댓글 가능' : '읽기 전용'}</div>
             </Link>
-            <button className="btn small ghost" onClick={() => confirm(`${p.displayName}님의 기록을 더 이상 보지 않을까요?`) && act(() => cloud.leaveShare(p.userId, userId!))}><span className="t-cap">그만 보기</span></button>
+            <button className="btn small ghost" onClick={() => confirm(`${shownName}님의 기록을 더 이상 보지 않을까요?`) && act(() => cloud.leaveShare(p.userId, userId!))}><span className="t-cap">그만 보기</span></button>
           </div>
-        ))}
+          );
+        })}
         {peers && !owners.length && <div className="empty">공유받은 기록이 없습니다. 상대가 보낸 초대 링크를 열면 여기에 나타납니다.</div>}
         {!peers && <div className="empty">불러오는 중…</div>}
       </section>
 
       <div className="section-title">내 기록을 보는 사람</div>
       <section className="card" style={{ padding: '4px 16px' }}>
-        {viewers.map((p) => (
+        {viewers.map((p) => {
+          const shownName = maskProfanity(p.displayName);
+          return (
           <div key={p.userId} className="list-row">
             <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-              <div style={{ fontWeight: 600 }}>{p.displayName}</div>
+              <div style={{ fontWeight: 600 }}>{shownName}</div>
               <MarbleSwitch
                 style={{ fontSize: 13 }}
                 checked={p.canCommentOnMe}
@@ -95,9 +101,10 @@ export function Sharing() {
                 label="댓글 허용"
               />
             </span>
-            <button className="btn small danger ghost" onClick={() => confirm(`${p.displayName}님이 더 이상 내 기록을 보지 못하게 할까요?`) && act(() => cloud.revokeViewer(p.userId, userId!))}><span className="t-cap">공유 중단</span></button>
+            <button className="btn small danger ghost" onClick={() => confirm(`${shownName}님이 더 이상 내 기록을 보지 못하게 할까요?`) && act(() => cloud.revokeViewer(p.userId, userId!))}><span className="t-cap">공유 중단</span></button>
           </div>
-        ))}
+          );
+        })}
         {peers && !viewers.length && <div className="empty">아직 아무도 내 기록을 보지 않습니다.</div>}
       </section>
 

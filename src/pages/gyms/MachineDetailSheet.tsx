@@ -8,6 +8,7 @@ import { cloud, type GymMachine } from '../../data/cloud';
 import { isBrandPhotoEnabled, requestMachinePhotoUrls, type MachinePhotoAccess } from '../../data/machinePhotos';
 import { useStore } from '../../data/store';
 import { TOPSET_GROUPS } from '../../domain/muscles';
+import { isBlockedOnEdit, maskProfanity, WORD_FILTER_ERROR } from '../../domain/wordFilter';
 import { brandById, gymGroupLabel, resolveGymMachineNavigation } from './gymHelpers';
 
 export function MachineDetailSheet({
@@ -46,6 +47,7 @@ export function MachineDetailSheet({
   const [busy, setBusy] = useState(false);
   const [navBusy, setNavBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [fieldErrs, setFieldErrs] = useState<{ name?: string; label?: string; guide?: string }>({});
   const [photoUrl, setPhotoUrl] = useState<string | null>(initialPhotoUrl ?? null);
   const [photoFailed, setPhotoFailed] = useState(false);
 
@@ -60,6 +62,7 @@ export function MachineDetailSheet({
     setEditing(false);
     setSubView(null);
     setErr(null);
+    setFieldErrs({});
     setPhotoUrl(initialPhotoUrl ?? null);
     setPhotoFailed(false);
   }, [machine, initialPhotoUrl]);
@@ -86,22 +89,23 @@ export function MachineDetailSheet({
     if (busy) return;
     const trimmedName = name.trim();
     const trimmedLabel = label.trim();
-    if (!trimmedName) {
-      setErr('기구 이름을 입력해 주세요.');
+    const nextFieldErrs: { name?: string; label?: string; guide?: string } = {};
+    if (!trimmedName) nextFieldErrs.name = '기구 이름을 입력해 주세요.';
+    else if (trimmedName.length > 60) nextFieldErrs.name = '기구 이름은 60자 이하로 입력해 주세요.';
+    else if (isBlockedOnEdit(trimmedName, machine.name)) nextFieldErrs.name = WORD_FILTER_ERROR;
+
+    if (trimmedLabel.length > 20) nextFieldErrs.label = '번호나 자리는 20자 이하로 입력해 주세요.';
+    else if (isBlockedOnEdit(trimmedLabel, machine.label)) nextFieldErrs.label = WORD_FILTER_ERROR;
+
+    if (guide.length > 2000) nextFieldErrs.guide = '운동 방법은 2,000자 이하로 입력해 주세요.';
+    else if (isBlockedOnEdit(guide, machine.guide)) nextFieldErrs.guide = WORD_FILTER_ERROR;
+
+    if (Object.keys(nextFieldErrs).length > 0) {
+      setFieldErrs(nextFieldErrs);
+      setErr(null);
       return;
     }
-    if (trimmedName.length > 60) {
-      setErr('기구 이름은 60자 이하로 입력해 주세요.');
-      return;
-    }
-    if (trimmedLabel.length > 20) {
-      setErr('번호나 자리는 20자 이하로 입력해 주세요.');
-      return;
-    }
-    if (guide.length > 2000) {
-      setErr('운동 방법은 2,000자 이하로 입력해 주세요.');
-      return;
-    }
+    setFieldErrs({});
     setBusy(true);
     setErr(null);
     try {
@@ -158,8 +162,12 @@ export function MachineDetailSheet({
     }
   }
 
+  const shownName = isOwner ? machine.name : maskProfanity(machine.name);
+  const shownLabel = machine.label ? (isOwner ? machine.label : maskProfanity(machine.label)) : '';
+  const shownGuide = isOwner ? machine.guide : maskProfanity(machine.guide);
+
   const metaParts = [
-    machine.label || null,
+    shownLabel || null,
     brand?.label ?? null,
     gymGroupLabel(machine.muscleGroup) || null,
   ].filter(Boolean);
@@ -170,7 +178,7 @@ export function MachineDetailSheet({
       ? '기구 신고'
       : subView === 'block'
         ? '헬스장 주인 차단'
-        : machine.name;
+        : shownName;
 
   return (
     <Sheet
@@ -190,7 +198,7 @@ export function MachineDetailSheet({
     >
       {subView === 'report' ? (
         <ReportFormBody
-          targetLabel={machine.label ? `${machine.name} (${machine.label})` : machine.name}
+          targetLabel={shownLabel ? `${shownName} (${shownLabel})` : shownName}
           onSubmit={(reason, detail) => cloud.reportGymMachine(machine.id, reason, detail)}
           onClose={() => setSubView(null)}
         />
@@ -216,11 +224,17 @@ export function MachineDetailSheet({
           <label className="field">
             <span>기구 이름 *</span>
             <input
+              className={fieldErrs.name ? 'invalid' : undefined}
+              aria-invalid={fieldErrs.name ? true : undefined}
               value={name}
               maxLength={60}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (fieldErrs.name) setFieldErrs((prev) => ({ ...prev, name: undefined }));
+              }}
             />
           </label>
+          {fieldErrs.name && <span className="err" role="alert">{fieldErrs.name}</span>}
           <label className="field">
             <span>부위</span>
             <select value={muscleGroup} onChange={(e) => setMuscleGroup(e.target.value)}>
@@ -232,21 +246,33 @@ export function MachineDetailSheet({
           <label className="field">
             <span>번호나 자리 (선택)</span>
             <input
+              className={fieldErrs.label ? 'invalid' : undefined}
+              aria-invalid={fieldErrs.label ? true : undefined}
               value={label}
               maxLength={20}
-              onChange={(e) => setLabel(e.target.value)}
+              onChange={(e) => {
+                setLabel(e.target.value);
+                if (fieldErrs.label) setFieldErrs((prev) => ({ ...prev, label: undefined }));
+              }}
               placeholder="예: 2번, 2층 창가"
             />
           </label>
+          {fieldErrs.label && <span className="err" role="alert">{fieldErrs.label}</span>}
           <label className="field">
             <span>운동 방법 ({guide.length}/2,000자)</span>
             <textarea
+              className={fieldErrs.guide ? 'invalid' : undefined}
+              aria-invalid={fieldErrs.guide ? true : undefined}
               value={guide}
               maxLength={2000}
-              onChange={(e) => setGuide(e.target.value)}
+              onChange={(e) => {
+                setGuide(e.target.value);
+                if (fieldErrs.guide) setFieldErrs((prev) => ({ ...prev, guide: undefined }));
+              }}
               placeholder="세팅, 동작, 주의할 점을 적어 주세요"
             />
           </label>
+          {fieldErrs.guide && <span className="err" role="alert">{fieldErrs.guide}</span>}
           {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
           <div className="form-actions">
             <button
@@ -259,6 +285,7 @@ export function MachineDetailSheet({
                 setLabel(machine.label);
                 setGuide(machine.guide);
                 setErr(null);
+                setFieldErrs({});
                 setEditing(false);
               }}
             >
@@ -277,7 +304,7 @@ export function MachineDetailSheet({
                 <div className="mp-trigger" style={{ cursor: 'default' }}>
                   <img
                     src={photoUrl}
-                    alt={`${machine.name} 사진`}
+                    alt={`${shownName} 사진`}
                     onError={() => setPhotoFailed(true)}
                   />
                 </div>
@@ -298,8 +325,8 @@ export function MachineDetailSheet({
 
           <div className="gym-guide-box">
             <div className="gym-guide-label">운동 방법</div>
-            {machine.guide.trim() ? (
-              <p className="gym-guide-text">{machine.guide}</p>
+            {shownGuide.trim() ? (
+              <p className="gym-guide-text">{shownGuide}</p>
             ) : (
               <p className="muted gym-guide-empty">아직 적힌 운동 방법이 없습니다</p>
             )}
