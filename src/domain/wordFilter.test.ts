@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXERCISE_PRESETS } from './exercises';
 import { loadBrandCatalog, MACHINE_BRANDS } from './machines';
@@ -247,5 +249,210 @@ describe('wordFilter - 금칙어 거르기 (차단 및 가림)', () => {
     expect(isBlockedOnEdit('정상 기구', '씨발')).toBe(false);
     expect(isBlockedOnEdit('씨발')).toBe(true);
     expect(isBlockedOnEdit('정상 댓글')).toBe(false);
+  });
+
+  it('오탐 보고된 정상 한국어·영어 문구와 띄어쓰기 생략형을 모두 통과시킨다', () => {
+    const safeKoreanPhrases = [
+      '죽어라 운동했어요',
+      '죽어라 뛰었다',
+      '건강간식 추천',
+      '건강간편식',
+      '최강간',
+      '요강간',
+      '기존만 못해요',
+      '기존내용 유지',
+      '의존만',
+      '공존만',
+      '생존만',
+      '잔존내',
+      '3개년 계획',
+      '5개년',
+      '번개년',
+      '부상 후 재기해서 돌아옴',
+      '재기해요',
+      '다시발목',
+      '출시발표',
+      '3시발차',
+      '7시발표',
+      '역시발이',
+      '택시발판',
+      '접시발',
+      '도시발전',
+      '혹시발',
+      '표시발',
+      '아저씨발목',
+      '다시팔운동',
+      '역시팔',
+      '혹시팔',
+      '다시빨리',
+      '다시빨래',
+      '몇시빨리',
+      '역시빨라',
+      '글씨바꿈',
+      '날씨바람',
+      '아가씨바지',
+      '유니섹스 티',
+      '질병신고',
+      '화병신경',
+      '분야동료',
+      '이불알러지',
+      '고창남자',
+      '안성폭행사',
+      '제염병원',
+      '엄창민',
+      '윤간호사',
+      '슈발리에',
+      '맘충분',
+      '맘충전',
+      '틀딱충치',
+      '김치녀석',
+      '아기 새 끼니',
+      '염병',
+      '김씨 18회',
+      '아저씨 18kg',
+      '야 동작 좋아',
+      '야동작',
+      '강간호사',
+      '3시 발차',
+      '다시 발목',
+      '시빨간',
+      '개시발표',
+      '아씨발목이살짝접질렸어요',
+      '이씨발표자료언제올라오나요',
+      '이씨팔운동어떻게하나요',
+      '아씨바지사이즈가안맞네요',
+      '이시발생원인좀알려주세요',
+      '시발생기초체력훈련',
+    ];
+    for (const s of safeKoreanPhrases) {
+      expect(containsProfanity(s), `should allow raw: ${s}`).toBe(false);
+      expect(maskProfanity(s)).toBe(s);
+      const compact = s.replace(/\s+/g, '');
+      expect(containsProfanity(compact), `should allow compact: ${compact}`).toBe(false);
+      expect(maskProfanity(compact)).toBe(compact);
+    }
+
+    const safeEnglishPhrases = [
+      'is hit a',
+      'flame retardant',
+      'retardation',
+      'flame r e t a r d a n t',
+      'This mishit on the heavy bag hurt my wrist.',
+    ];
+    for (const s of safeEnglishPhrases) {
+      expect(containsProfanity(s), `should allow EN: ${s}`).toBe(false);
+      expect(maskProfanity(s)).toBe(s);
+    }
+  });
+
+  it('계속 막혀야 하는 핵심 욕설·혐오·우회 표현을 모두 막는다', () => {
+    const mustBlock = [
+      '씨발',
+      '시발',
+      '시발놈아',
+      '개시발',
+      '아씨발',
+      '이씨발',
+      '진짜씨발',
+      'ㅅㅂ',
+      'ㅅ ㅂ놈',
+      '씨 발',
+      '씨.발',
+      '씨1발',
+      'ㅆㅣㅂㅏㄹ',
+      '개새끼',
+      '이새끼야',
+      '병신',
+      '병 신아',
+      '지랄하네',
+      '개지랄',
+      '존나',
+      '좆같네',
+      '섹스하자',
+      '야동',
+      '창녀',
+      '강간',
+      'fuck',
+      'f.u.c.k',
+      'f u ck',
+      'shit',
+      'bitch',
+      'nigger',
+      '안녕?씨발',
+      'you f u ck',
+      'retard',
+      'retarded',
+      'retards',
+      'r.e.t.a.r.d',
+      'r e t a r d',
+      '재기해라',
+      '아 씨 발',
+      '이 새 끼야',
+      '진짜 씨발',
+      'ㅆ1ㅂㅏㄹ',
+      'ㅆ.ㅂㅏㄹ',
+      'ㅅ1ㅂㅏㄹ',
+      'ㅆ ㅂㅏㄹ',
+      '너 개 새 끼',
+      '참 병 신',
+      '왜 씨 발',
+      '아 이 씨 발놈',
+      '야 이 씨 발놈',
+      'd i c k is',
+      'r e t a r d you',
+    ];
+    for (const s of mustBlock) {
+      expect(containsProfanity(s), `must block: ${s}`).toBe(true);
+      expect(maskProfanity(s), `must mask: ${s}`).toContain('○○');
+    }
+  });
+
+  it('앱 안의 한국어 문구(src 화면 글자·운동·기구·약관)를 공백 포함·제거 두 가지로 돌려 하나도 걸리지 않는다', () => {
+    const srcRoot = resolve(process.cwd(), 'src');
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const p = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(p);
+        } else if (
+          /\.(ts|tsx)$/.test(entry.name) &&
+          !entry.name.includes('.test.') &&
+          !p.endsWith('/wordFilter.ts') &&
+          !p.endsWith('\\wordFilter.ts')
+        ) {
+          files.push(p);
+        }
+      }
+    };
+    walk(srcRoot);
+
+    const violations: string[] = [];
+    let checkedLines = 0;
+    for (const file of files) {
+      const lines = readFileSync(file, 'utf8').split(/\r?\n/);
+      lines.forEach((line, idx) => {
+        if (!/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(line)) return;
+        checkedLines++;
+        const compact = line.replace(/\s+/g, '');
+        if (containsProfanity(line)) {
+          violations.push(`${file}:${idx + 1} [raw] ${line.trim()}`);
+        }
+        if (containsProfanity(compact)) {
+          violations.push(`${file}:${idx + 1} [compact] ${compact}`);
+        }
+        const segments = line.match(/[가-힣ㄱ-ㅎㅏ-ㅣ0-9A-Za-z ,.!?·~()-]+/g) ?? [];
+        for (const seg of segments) {
+          if (!/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(seg)) continue;
+          const segCompact = seg.replace(/\s+/g, '');
+          if (containsProfanity(seg) || containsProfanity(segCompact)) {
+            violations.push(`${file}:${idx + 1} [segment] ${seg.trim()}`);
+          }
+        }
+      });
+    }
+
+    expect(checkedLines).toBeGreaterThan(2000);
+    expect(violations).toEqual([]);
   });
 });
